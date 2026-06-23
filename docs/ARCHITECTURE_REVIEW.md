@@ -74,16 +74,20 @@ Chain paths emitted by `canonicalChainService.ts`:
 Severity and IDs preserved from issue #1. "Verified" = re-checked against the
 current source on 2026-06-23.
 
+> **Status (2026-06-23):** all eight defects + the portability finding are
+> implemented on branch `agent/architecture-hardening` (tsc + eslint clean).
+> Awaiting human review/merge. Per-item notes below.
+
 | ID | Defect | Severity | File | Status |
 |----|--------|----------|------|--------|
-| **C1** | Claude API key stored plaintext in SQLite | Medium-High (secret-at-rest) | `services/apiKeyStore.ts` → `database/operations.ts` | **Open — verified** |
-| **C2** | `open-path` IPC has no policy gate / containment check | Medium (security) | `ipc/runtimeStatusIpc.ts` | **Open — verified** |
-| **C3** | Model stream fetch has no connect/idle timeout | Medium (reliability) | `ipc/modelStreamingIpc.ts` | **Open — verified** |
-| **C4** | Close handler can deadlock on unresponsive renderer | Medium (reliability) | `windows/windowManager.ts` | **Open — verified** |
-| **C5** | OpenClaw gateway default timeout is 5 minutes | Low-Medium (UX) | `integrations/openclaw/runtime.ts` | **Open — verified** |
-| **C6** | Export vault write is synchronous on the main thread | Low (polish) | `ipc/memoryIpc.ts` | **Open — verified** |
-| **C7** | DB multi-statement writes not wrapped in a transaction | Low (durability) | `database/operations.ts` | **Open — verified** |
-| **C8** | No persistent degraded-stage indicator in the UI | Low (UX) | renderer Routing/Trace panels | **Open — needs visual check** |
+| **C1** | Claude API key stored plaintext in SQLite | Medium-High (secret-at-rest) | `services/apiKeyStore.ts` → `database/operations.ts` | **Fixed** — safeStorage + plaintext migration |
+| **C2** | `open-path` IPC has no policy gate / containment check | Medium (security) | `ipc/runtimeStatusIpc.ts` | **Fixed** — execute gate + `isPathInsideApprovedRoots` |
+| **C3** | Model stream fetch has no connect/idle timeout | Medium (reliability) | `ipc/modelStreamingIpc.ts` | **Fixed** — connect + idle timeouts |
+| **C4** | Close handler can deadlock on unresponsive renderer | Medium (reliability) | `windows/windowManager.ts` | **Fixed** — fallback timer + gone/unresponsive |
+| **C5** | OpenClaw gateway default timeout is 5 minutes | Low-Medium (UX) | `integrations/openclaw/runtime.ts` | **Fixed** — 45s interactive default |
+| **C6** | Export vault write is synchronous on the main thread | Low (polish) | `ipc/memoryIpc.ts` | **Fixed** — `fs.promises` |
+| **C7** | DB multi-statement writes not wrapped in a transaction | Low (durability) | `database/operations.ts` | **Fixed** — `saveConversationWithMessages` transaction + new IPC |
+| **C8** | No persistent degraded-stage indicator in the UI | Low (UX) | `RoutingPanel.tsx` | **Fixed** — persistent badge (see review note) |
 
 ### Details and proposed fixes
 

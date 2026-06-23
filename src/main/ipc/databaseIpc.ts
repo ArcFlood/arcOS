@@ -6,6 +6,7 @@ import {
   listConversations,
   listMessages,
   listSpending,
+  saveConversationWithMessages,
   upsertConversation,
   upsertMessage,
   type DbConversation,
@@ -73,6 +74,15 @@ export function registerDatabaseIpc(ipcMain: IpcMain): void {
   ipcMain.handle('db:messages:save', (_event, msg: DbMessage) => {
     try { upsertMessage(requireDbMessage(msg)); return { success: true } }
     catch (e) { return { success: false, error: String(e) } }
+  })
+  ipcMain.handle('db:conversation-with-messages:save', (_event, payload: unknown) => {
+    try {
+      const obj = requireObject(payload, 'conversation-with-messages payload')
+      const conversation = requireDbConversation(obj.conversation)
+      const messages = (Array.isArray(obj.messages) ? obj.messages : []).map(requireDbMessage)
+      saveConversationWithMessages(conversation, messages)
+      return { success: true }
+    } catch (e) { return { success: false, error: String(e) } }
   })
   ipcMain.handle('db:spending:list', () => {
     try { return { success: true, data: listSpending() } }

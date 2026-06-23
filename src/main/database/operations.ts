@@ -79,6 +79,17 @@ export function upsertMessage(m: DbMessage): void {
     .run(m)
 }
 
+// Atomic write: a conversation row and its messages persist together (or not at
+// all), so a crash mid-write can't leave an orphaned conversation without its
+// messages.
+export function saveConversationWithMessages(conversation: DbConversation, messages: DbMessage[]): void {
+  const tx = getDb().transaction((conv: DbConversation, msgs: DbMessage[]) => {
+    upsertConversation(conv)
+    for (const m of msgs) upsertMessage(m)
+  })
+  tx(conversation, messages)
+}
+
 export function deleteMessagesByConversation(conversationId: string): void {
   getDb().prepare('DELETE FROM messages WHERE conversation_id = ?').run(conversationId)
 }

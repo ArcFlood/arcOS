@@ -46,7 +46,7 @@
 | P20 | Permission Policy System | 4 policies, path containment, write/execute gates | ✅ Complete |
 | P21 | Integrations — Discord & Voice | Discord gateway + auto-respond, ElevenLabs playback | ✅ Complete |
 | P22 | Telemetry & Dev Tools | Hestia metrics, Dev Tools, platform updates, bug report | ✅ Complete |
-| P23 | Hardening Backlog (issue #1) | C1–C8 from the architecture review | 🔲 Open |
+| P23 | Hardening Backlog (issue #1) | C1–C8 + portability from the architecture review | 🟡 Implemented on `agent/architecture-hardening` (pending review/merge) |
 
 > Note: Our implementation combined WBS phases and re-ordered them for faster delivery.
 > WBS P2 (SQLite) was completed in P7. P16–P22 cover work done after the v2.2.0 RAG
@@ -359,12 +359,15 @@ Implements the intended request path end-to-end with per-stage tracing.
 | Bug report | ✅ Done | `bugReport.ts` + `BugReportDialog.tsx` |
 | MCP store | ✅ Done | `ipc/mcpIpc.ts` + `stores/mcpStore.ts` |
 
-### P23 — Hardening Backlog (issue #1) 🔲 Open
+### P23 — Hardening Backlog (issue #1) 🟡 Implemented (pending review/merge)
 
-Tracked in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md). Eight
-code-verified items (C1–C8), security → reliability → UX → polish → open checks.
-None are structural; all are edge-hardening. C1 (encrypt API key at rest) is the
-highest-ranked.
+Tracked in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md). All eight
+code-verified items (C1–C8) plus the portability fix are implemented on branch
+`agent/architecture-hardening` (tsc + eslint clean): C1 encrypt API key at rest,
+C2 gate `open-path`, C3 model-stream connect/idle timeouts, C4 close-handler
+fallback, C5 OpenClaw 45s timeout, C6 async vault write, C7 atomic
+conversation+messages transaction, C8 persistent degraded badge. None are
+structural; all are edge-hardening. Awaiting human review/merge.
 
 ---
 

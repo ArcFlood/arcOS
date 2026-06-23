@@ -270,11 +270,15 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
           updatedAt: Date.now(),
           totalCost: c.totalCost + (msg.cost ?? 0),
         }
-        // Persist conversation metadata
-        window.electron.db.conversations.save(convToDb(updated)).catch(console.error)
-        // Persist message — skip if mid-stream (will save on completion)
+        // Persist conversation + message atomically. Mid-stream the message is
+        // not yet final, so only the conversation metadata is written; the
+        // message is persisted on completion (see updateMessage).
         if (!msg.isStreaming) {
-          window.electron.db.messages.save(msgToDb(msg)).catch(console.error)
+          window.electron.db.conversations
+            .saveWithMessages({ conversation: convToDb(updated), messages: [msgToDb(msg)] })
+            .catch(console.error)
+        } else {
+          window.electron.db.conversations.save(convToDb(updated)).catch(console.error)
         }
         return updated
       }),
@@ -293,13 +297,16 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
             : c.totalCost
         const updated = { ...c, messages, totalCost }
 
-        // Only persist to DB once streaming is finished
+        // Only persist to DB once streaming is finished — conversation + final
+        // message are written atomically.
         if (updates.isStreaming === false) {
           const finalMsg = messages.find((m) => m.id === messageId)
-          if (finalMsg) {
-            window.electron.db.messages.save(msgToDb(finalMsg)).catch(console.error)
-          }
-          window.electron.db.conversations.save(convToDb(updated)).catch(console.error)
+          window.electron.db.conversations
+            .saveWithMessages({
+              conversation: convToDb(updated),
+              messages: finalMsg ? [msgToDb(finalMsg)] : [],
+            })
+            .catch(console.error)
         }
         return updated
       }),

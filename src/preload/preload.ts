@@ -197,6 +197,7 @@ contextBridge.exposeInMainWorld('electron', {
     conversations: {
       list: () => ipcRenderer.invoke('db:conversations:list'),
       save: (conv: object) => ipcRenderer.invoke('db:conversations:save', conv),
+      saveWithMessages: (payload: object) => ipcRenderer.invoke('db:conversation-with-messages:save', payload),
       delete: (id: string) => ipcRenderer.invoke('db:conversations:delete', id),
     },
     messages: {

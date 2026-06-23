@@ -357,6 +357,7 @@ declare global {
         conversations: {
           list: () => Promise<{ success: boolean; data?: DbRow[]; error?: string }>
           save: (conv: DbRow) => Promise<{ success: boolean; error?: string }>
+          saveWithMessages: (payload: { conversation: DbRow; messages: DbRow[] }) => Promise<{ success: boolean; error?: string }>
           delete: (id: string) => Promise<{ success: boolean; error?: string }>
         }
         messages: {

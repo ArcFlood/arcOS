@@ -83,6 +83,19 @@ export default function RoutingPanel() {
     <div className="space-y-4 p-4">
       <section className="arcos-subpanel rounded-xl p-3">
         <p className="arcos-kicker">Execution Summary</p>
+        {summary.degradedMode && (
+          <div
+            role="status"
+            className="mt-2 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium leading-5 text-amber-300"
+          >
+            <span aria-hidden>⚠</span>
+            <span>
+              Degraded chain — running a reduced path
+              {summary.chainPath !== 'unknown' ? ` (${chainPathLabel})` : ''}. One or more stages are
+              bypassed or warned; this banner stays until a clean chain completes. See the Transparency feed for the failing stage.
+            </span>
+          </div>
+        )}
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Stat label="Mode" value={settings.routingMode} />
           <Stat label="Monthly Budget" value={`$${settings.monthlyBudgetLimit.toFixed(2)}`} />
