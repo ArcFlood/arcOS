@@ -1,6 +1,6 @@
 {
   "name": "arcos",
-  "version": "2.1.0",
+  "version": "2.3.0",
   "description": "Visual orchestration layer for A.R.C. (AI Reasoning Companion) infrastructure",
   "main": "dist-electron/main.js",
   "author": "Noah Powell",

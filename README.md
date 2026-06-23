@@ -24,7 +24,13 @@ ARCOS currently includes:
 - local Ollama execution with request token tracking
 - ElevenLabs playback inside ARCOS
 - startup overlay and bundled greeting audio
-- permission-policy controls and security hardening work in progress
+- a 4-mode permission policy (`readonly` / `workspace-only` / `ask` / `unrestricted`) gating write/execute IPC
+- Electron hardening in place: `contextIsolation`, `sandbox`, `nodeIntegration: false`, `webSecurity`, allowlisted preload, validated IPC channels
+
+> Hardening backlog (8 verified items, none structural) is tracked in
+> [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md), reconciled from
+> [issue #1](https://github.com/ArcFlood/arcOS/issues/1). The top open item is
+> encrypting the stored Claude API key at rest.
 
 ## Runtime Dependencies
 
@@ -61,7 +67,7 @@ npm install
 ```
 
 Complete setup for the local sidecar stack:
-- [OPENCLAW_SETUP.md](/Users/noahpowell/Documents/AI%20Project/arcos/docs/OPENCLAW_SETUP.md)
+- [docs/OPENCLAW_SETUP.md](docs/OPENCLAW_SETUP.md)
 
 Then run:
 
@@ -85,21 +91,21 @@ npm run build:dir
 ## OpenClaw Setup Assets
 
 This repo includes safe template files for the OpenClaw sidecar workspace under:
-- [openclaw-template](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template)
+- [openclaw-template](openclaw-template)
 
 Included templates:
-- [openclaw-template/openclaw.example.json](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template/openclaw.example.json)
-- [openclaw-template/workspace/BOOTSTRAP.md](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template/workspace/BOOTSTRAP.md)
-- [openclaw-template/workspace/ARCOS_RUNTIME.md](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template/workspace/ARCOS_RUNTIME.md)
-- [openclaw-template/workspace/HOOKS.md](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template/workspace/HOOKS.md)
-- [openclaw-template/workspace/AGENTS.md](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template/workspace/AGENTS.md)
-- [openclaw-template/workspace/TOOLS.md](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template/workspace/TOOLS.md)
-- [openclaw-template/workspace/IDENTITY.example.md](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template/workspace/IDENTITY.example.md)
-- [openclaw-template/workspace/USER.example.md](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template/workspace/USER.example.md)
-- [openclaw-template/workspace/SOUL.example.md](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template/workspace/SOUL.example.md)
+- [openclaw-template/openclaw.example.json](openclaw-template/openclaw.example.json)
+- [openclaw-template/workspace/BOOTSTRAP.md](openclaw-template/workspace/BOOTSTRAP.md)
+- [openclaw-template/workspace/ARCOS_RUNTIME.md](openclaw-template/workspace/ARCOS_RUNTIME.md)
+- [openclaw-template/workspace/HOOKS.md](openclaw-template/workspace/HOOKS.md)
+- [openclaw-template/workspace/AGENTS.md](openclaw-template/workspace/AGENTS.md)
+- [openclaw-template/workspace/TOOLS.md](openclaw-template/workspace/TOOLS.md)
+- [openclaw-template/workspace/IDENTITY.example.md](openclaw-template/workspace/IDENTITY.example.md)
+- [openclaw-template/workspace/USER.example.md](openclaw-template/workspace/USER.example.md)
+- [openclaw-template/workspace/SOUL.example.md](openclaw-template/workspace/SOUL.example.md)
 
 Validation helper:
-- [scripts/openclaw-boot.sh](/Users/noahpowell/Documents/AI%20Project/arcos/scripts/openclaw-boot.sh)
+- [scripts/openclaw-boot.sh](scripts/openclaw-boot.sh)
 
 Do not commit your real `~/.openclaw/openclaw.json`.
 
@@ -129,11 +135,19 @@ Implemented and usable:
 - startup greeting overlay
 - direct ARCOS-hosted ElevenLabs playback
 - main-process refactor out of a single `main.ts` god file
+- canonical execution chain (PAI core → OpenClaw → Fabric → Response Composer → model) with degraded-with-warning per stage
+- service watchdog with recovery recipes; daily audit engine
+- Discord gateway integration with channel mapping
+- detached panels and multi-window workspace transfer
 
 Still under active refinement:
 - Terminal edge cases and queue behavior under heavy use
 - Hestia widget polish and telemetry coverage
-- preload bridge narrowing and IPC hardening follow-through
+- the hardening backlog in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md) (C1 encrypt API key at rest is highest priority)
 - MCP server expansion
 - automation workflow depth
 - Learnings / CAPTURE system
+
+See [PROGRESS.md](PROGRESS.md) for the full build log (phases P0–P23) and
+[docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md) for the architecture
+evaluation and open defect list.

@@ -45,7 +45,10 @@ Renderer API:
 
 File:
 
-- `/Users/noahpowell/Documents/AI Project/arcos/src/main/main.ts`
+- [src/main/services/voiceService.ts](../src/main/services/voiceService.ts)
+  (the voice functions moved here from `main.ts` in the P16 modular refactor;
+  the `voice:status` / `voice:synthesize` / `voice:notify` IPC handlers are
+  registered in [src/main/ipc/runtimeStatusIpc.ts](../src/main/ipc/runtimeStatusIpc.ts))
 
 Relevant functions:
 

@@ -28,8 +28,8 @@ ARCOS also expects OpenClaw to be configured for ARCOS-specific operation, not a
 
 Use these as the starting point:
 
-- [openclaw-template/openclaw.example.json](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template/openclaw.example.json)
-- [openclaw-template/workspace](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template/workspace)
+- [openclaw-template/openclaw.example.json](../openclaw-template/openclaw.example.json)
+- [openclaw-template/workspace](../openclaw-template/workspace)
 
 ## Setup Steps
 
@@ -55,7 +55,7 @@ Template-only starter files you should customize locally:
 - `USER.example.md`
 - `SOUL.example.md`
 
-4. Create your local `~/.openclaw/openclaw.json` from [openclaw.example.json](/Users/noahpowell/Documents/AI%20Project/arcos/openclaw-template/openclaw.example.json).
+4. Create your local `~/.openclaw/openclaw.json` from [openclaw.example.json](../openclaw-template/openclaw.example.json).
 
 You must edit this locally. The example file is intentionally sanitized.
 

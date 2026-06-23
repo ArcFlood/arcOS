@@ -1,10 +1,21 @@
 # ARCOS — Build Progress
 (hi there)
-**Last updated:** 2026-04-03
-**App version:** 2.2.0
+**Last updated:** 2026-06-23
+**App version:** 2.3.0
 
-> This file tracks implementation progress against the original WBS (`ai_hub_wbs.json`).
-> Updated after each completed implementation step.
+> **Version history:** the RAG line (P13–P15) was tagged 2.2.0; the post-2.2.0
+> architecture (P16–P23: canonical chain, workspace grid, watchdog, audit,
+> permissions, Discord, Hestia, voice) is consolidated under **2.3.0**.
+> `package.json` is now `2.3.0` — the prior `2.1.0`/`2.2.0`/unversioned drift is
+> resolved.
+
+> This file is the living build log. It started as progress against the original
+> WBS (`ai_hub_wbs.json` — no longer in the repo) and has since absorbed the role
+> of the PRD. Updated after each completed implementation step.
+>
+> Architecture evaluation and the open hardening backlog live in
+> [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md)
+> (reconciled from [issue #1](https://github.com/ArcFlood/arcOS/issues/1)).
 
 ---
 
@@ -28,9 +39,18 @@
 | P13 | ARC-Memory Integration | Local RAG over Obsidian vault, MCP server on :8082 | ✅ Complete |
 | P14 | RAG Phase 2 — Quality | HyDE, reranker, compressor, file watcher | ✅ Complete |
 | P15 | RAG Phase 4 — Bidirectional | Vault write-back, Open in Obsidian | ✅ Complete |
+| P16 | Main-Process Modular Refactor | god-file `main.ts` → `ipc/`, `windows/`, `integrations/`, `services/` | ✅ Complete |
+| P17 | Canonical Execution Chain | PAI core → OpenClaw → Fabric → Response Composer → model + test bypass | ✅ Complete |
+| P18 | Workspace Grid System | 13 modules, saved layouts, multi-page, detached panels | ✅ Complete |
+| P19 | Reliability — Watchdog & Audit | service watchdog + recovery recipes, daily audit engine | ✅ Complete |
+| P20 | Permission Policy System | 4 policies, path containment, write/execute gates | ✅ Complete |
+| P21 | Integrations — Discord & Voice | Discord gateway + auto-respond, ElevenLabs playback | ✅ Complete |
+| P22 | Telemetry & Dev Tools | Hestia metrics, Dev Tools, platform updates, bug report | ✅ Complete |
+| P23 | Hardening Backlog (issue #1) | C1–C8 from the architecture review | 🔲 Open |
 
 > Note: Our implementation combined WBS phases and re-ordered them for faster delivery.
-> WBS P2 (SQLite) was deprioritized — data currently lives in Zustand (in-memory per session).
+> WBS P2 (SQLite) was completed in P7. P16–P22 cover work done after the v2.2.0 RAG
+> line and were previously undocumented here.
 
 ---
 
@@ -255,6 +275,99 @@
 
 ---
 
+## Post-2.2.0 Architecture (P16–P23)
+
+Everything below was built after the v2.2.0 RAG line and was previously
+undocumented in this file. It reflects the current source tree.
+
+### P16 — Main-Process Modular Refactor ✅ Complete
+
+The single `main.ts` "god file" was split into focused modules. `main.ts` is now
+just the composition root: it wires the window manager, permission policy, and
+registers each IPC module.
+
+| Area | Location | Notes |
+|------|----------|-------|
+| IPC handlers | `src/main/ipc/*` | One module per surface: apiKey, audit, bugReport, database, discord, fabric, history, hook, logRouting, mcp, memory, modelStreaming, layoutTransfer, plugin, runtimeStatus, watchdog, window |
+| Window/menu/tray | `src/main/windows/*` | `windowManager.ts`, `appMenu.ts`, `rendererLoader.ts` |
+| Integrations | `src/main/integrations/*` | `openclaw/`, `fabric/`, `discord/` |
+| Main services | `src/main/services/*` | apiKeyStore, serviceControl, voiceService, hestiaMetrics, ollamaModels, paiPrompts, platformUpdates, processEnvironment, memoryHygiene, codingRuntimeStatus, commandRunner |
+| Shared validation | `src/main/ipc/validation.ts` | `requireString/requireObject/requireHttpUrl/...` used by every handler |
+
+### P17 — Canonical Execution Chain ✅ Complete
+
+Implements the intended request path end-to-end with per-stage tracing.
+
+| Task | Status | Notes |
+|------|--------|-------|
+| `executeCanonicalChain()` | ✅ Done | `renderer/services/canonicalChainService.ts`: PAI core context → OpenClaw → Fabric → Response Composer → model |
+| Chain paths | ✅ Done | `direct-pass-through`, `openclaw-only`, `openclaw-plus-fabric`, `degraded-fallback` |
+| OpenClaw analysis stage | ✅ Done | `openclaw:analyze` IPC → `integrations/openclaw/analysis.ts`; returns tier + Fabric suggestion + confidence |
+| OpenClaw context load | ✅ Done | `integrations/openclaw/runtime.ts` reads `~/.openclaw/workspace` (AGENTS/SOUL/MEMORY/HEARTBEAT) |
+| Fabric resolution + execution | ✅ Done | OpenClaw suggestion resolved to an installed pattern, executed via Fabric (server or CLI) |
+| Response Composer stage | ✅ Done | Preserves Fabric output; enforces PAI sections (ANSWER…COMPLETED) |
+| Test bypass (`T` toggle) | ✅ Done | Terminal direct path: `ARCOS → model`, skipping PAI/OpenClaw/Fabric |
+| Degraded-with-warning | ✅ Done | Each stage emits trace + `degraded` flag instead of hard-failing |
+
+### P18 — Workspace Grid System ✅ Complete
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Modular grid workspace | ✅ Done | `renderer/workspace/presets.ts` + `components/workspace/*`; default 3×4 grid |
+| 13 modules | ✅ Done | Terminal, Services, Routing, Tools, Prompt Inspector, Memory Search, History, Analytics, Transparency, Hestia, Automation, Discord, Dev Tools |
+| Saved layouts + multi-page | ✅ Done | `workspaceStore.ts` |
+| Detached panels | ✅ Done | `windowManager.createDetachedPanelWindow()` + `layoutTransfer` IPC; redock/sync |
+| Panel error boundaries | ✅ Done | `components/workspace/PanelErrorBoundary.tsx` |
+
+### P19 — Reliability: Watchdog & Audit ✅ Complete
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Service watchdog | ✅ Done | `watchdog/serviceWatchdog.ts`; states unknown/healthy/degraded/failed/recovering; broadcasts status to renderer |
+| Recovery recipes | ✅ Done | `watchdog/recoveryRecipes.ts`; restart/start/reload/notify/noop; attempt caps prevent restart loops |
+| Daily audit engine | ✅ Done | `audit/auditEngine.ts`; pass/warn/fail/skip checks; scheduler started on app ready; reports persisted |
+| Audit panel | ✅ Done | `components/workspace/AuditPanel.tsx` |
+
+### P20 — Permission Policy System ✅ Complete
+
+| Task | Status | Notes |
+|------|--------|-------|
+| 4 permission policies | ✅ Done | `permissions/policy.ts`: `readonly` / `workspace-only` (default) / `ask` / `unrestricted` |
+| Write/execute gates | ✅ Done | `enforceWritePermission` / `enforceExecutePermission` injected into memory, history, plugin, layout, model-streaming IPC |
+| Path containment | ✅ Done | `isPathInside` + canonical realpath roots; `ask` mode shows a native approval dialog |
+| Permission event feed | ✅ Done | `permission:event` pushed to renderer on approve/deny |
+
+> ⚠️ Known portability bug: `resolvePermissionRoots()` hardcodes
+> `~/Documents/AI Project` as a root. See [C-extra in the review](docs/ARCHITECTURE_REVIEW.md).
+
+### P21 — Integrations: Discord & Voice ✅ Complete
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Discord gateway | ✅ Done | `discord/discordGateway.ts`; connect/disconnect, guilds/channels, channel mapping; token in-memory only |
+| Discord auto-respond | ✅ Done | `integrations/discord/autoRespond.ts` |
+| Discord module | ✅ Done | `components/workspace/DiscordPanel.tsx` |
+| ElevenLabs voice playback | ✅ Done | `services/voiceService.ts`; `voice:synthesize` returns base64 data URL; key stays in main. See [VOICE_PLAYBACK_IMPLEMENTATION.md](docs/VOICE_PLAYBACK_IMPLEMENTATION.md) |
+
+### P22 — Telemetry & Dev Tools ✅ Complete
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Hestia system metrics | ✅ Done | `services/hestiaMetrics.ts`; CPU/mem/disk/network/sensors/battery; `HestiaPanel.tsx` |
+| Dev Tools module | ✅ Done | `runtime` panel: coding runtime status, verification scope, audit review |
+| Platform update checks | ✅ Done | `services/platformUpdates.ts`; check-only, manual approval policy |
+| Bug report | ✅ Done | `bugReport.ts` + `BugReportDialog.tsx` |
+| MCP store | ✅ Done | `ipc/mcpIpc.ts` + `stores/mcpStore.ts` |
+
+### P23 — Hardening Backlog (issue #1) 🔲 Open
+
+Tracked in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md). Eight
+code-verified items (C1–C8), security → reliability → UX → polish → open checks.
+None are structural; all are edge-hardening. C1 (encrypt API key at rest) is the
+highest-ranked.
+
+---
+
 ## Architecture Decisions
 
 **IPC Streaming Pattern** — All API calls (Ollama, Claude, Fabric) run in the Electron main process to avoid CORS. Tokens streamed back to renderer via `event.sender.send(`stream-${streamId}`, data)`. UUID-based stream IDs prevent collisions. AbortController wired through for stop functionality.
@@ -275,9 +388,63 @@
 
 **Vault Write-Back (P15)** — Conversations can be pushed directly to the Obsidian vault via the ⬡ button on each ConversationItem. The main process reads `VAULT_PATH` from `memory-service/.env`, writes `VAULT_PATH/arcos/YYYY-MM-DD_slug.md` with `source: arcos` frontmatter, and the file watcher auto-indexes it within 5s — closing the full loop: ARCOS → Obsidian vault → ARC-Memory search. The "Open in Obsidian" button in MemoryPanel chunk cards uses the `obsidian://open?vault=...` URI scheme (available via `obsidian_uri` field returned by `/query`).
 
+**Modular Main Process (P16)** — `main.ts` is a thin composition root. Each IPC surface is its own `ipc/*` module registered with explicit dependencies (e.g. `getApiKeyFromDb`, `enforceExecutePermission`). This makes the trust boundary auditable: you can read one file to see exactly what a channel does and which permission gate it passes through.
+
+**Canonical Chain as Renderer Orchestrator (P17)** — `executeCanonicalChain()` lives in the renderer and calls main-process IPC for each stage (OpenClaw analyze, OpenClaw context, Fabric run). The renderer owns the *sequence* and the trace emission; the main process owns the *side effects*. Every stage appends to `traceStore` so the Transparency module is a faithful, ordered record of what happened. The chain never hard-fails on an upstream stage — it sets `chainPath = 'degraded-fallback'` and continues, honoring the degraded-with-warning contract.
+
+**Permission Policy at the IPC Boundary (P20)** — All write/execute side effects route through `enforceWritePermission` / `enforceExecutePermission` in `permissions/policy.ts`. Default policy is `workspace-only`: writes must resolve (via canonical realpath) inside an approved root. `ask` mode prompts with a native dialog; `readonly` blocks all writes; `unrestricted` bypasses. This is the concrete form of the README's "permission-policy controls."
+
+**Supervised Sidecars (P19)** — OpenClaw, Fabric, Ollama, and ARC-Memory run as external processes, not inside Electron main, so a sidecar crash degrades a stage instead of taking down the app. The watchdog polls health, applies a recovery recipe (with an attempt cap to avoid restart loops), and broadcasts state to the renderer.
+
 ---
 
 ## File Tree
+
+> The tree below is condensed to the current top-level structure. For the
+> authoritative layout, browse `src/`.
+
+```
+arcos/
+├── src/main/
+│   ├── main.ts                      ← composition root: wires windows, policy, IPC
+│   ├── ipc/                         ← one module per IPC surface (apiKey, audit, bugReport,
+│   │                                   database, discord, fabric, history, hook, logRouting,
+│   │                                   mcp, memory, modelStreaming, layoutTransfer, plugin,
+│   │                                   runtimeStatus, watchdog, window) + validation.ts
+│   ├── windows/                     ← windowManager, appMenu, rendererLoader
+│   ├── integrations/                ← openclaw/ (runtime, analysis), fabric/, discord/
+│   ├── permissions/policy.ts        ← 4-policy gate, path containment (P20)
+│   ├── watchdog/                    ← serviceWatchdog, recoveryRecipes (P19)
+│   ├── audit/auditEngine.ts         ← daily audit + scheduler (P19)
+│   ├── hooks/hookRegistry.ts        ← automation event ingest/stats (P22)
+│   ├── discord/discordGateway.ts    ← Discord connection (P21)
+│   ├── database/                    ← db, schema, operations (SQLite)
+│   ├── plugins/loader.ts            ← scan + injection defense + ID sanitize
+│   ├── services/                    ← apiKeyStore, serviceControl, voiceService, hestiaMetrics,
+│   │                                   ollamaModels, paiPrompts, platformUpdates, memoryHygiene,
+│   │                                   codingRuntimeStatus, commandRunner, processEnvironment
+│   ├── logger.ts · routingLog.ts · sessionHistory.ts · chainHistory.ts · bugReport.ts
+├── src/preload/preload.ts           ← contextBridge allowlist
+├── src/renderer/
+│   ├── services/                    ← canonicalChainService (the chain), chatService, arcLoader,
+│   │                                   claudeService, ollamaService, fabricService, memoryService
+│   ├── stores/                      ← conversation, settings, service, cost, plugin, trace,
+│   │                                   workspace, hook, mcp, messageQueue, codingRuntime,
+│   │                                   toolExecution, types (ModelTier ×4, ServiceName ×4)
+│   ├── workspace/                   ← presets (13 modules), types
+│   ├── components/                  ← workspace/ (13 panels + shell), messages/, memory/,
+│   │                                   history/, services/, cost/, models/, patterns/,
+│   │                                   plugins/, settings/, debug/
+│   └── electron.d.ts                ← typed window.electron surface
+├── memory-service/                  ← ARC-Memory Python project (uv): ingestion/, retrieval/,
+│                                       prompting/, watcher/, mcp_server/ (FastAPI :8082)
+├── openclaw-template/               ← sanitized OpenClaw workspace templates
+├── scripts/                         ← openclaw-boot.sh, validate-chain.mjs
+└── docs/                            ← OPENCLAW_SETUP, ARCHITECTURE_REVIEW, VOICE_PLAYBACK, …
+```
+
+<details>
+<summary>Historical file tree (pre-P16, kept for reference)</summary>
 
 ```
 arcos/
@@ -356,6 +523,8 @@ arcos/
 │           └── settings/
 │               └── ApiKeyInput.tsx      ← Write-only, status badge only (P10)
 ```
+
+</details>
 
 ---
 
