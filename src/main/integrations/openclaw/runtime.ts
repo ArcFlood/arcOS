@@ -151,7 +151,10 @@ export function findOpenClawRuntime(): OpenClawRuntime {
   throw new Error('Unable to locate an OpenClaw runtime under ~/.nvm/versions/node')
 }
 
-export function runOpenClawGatewayCall(method: string, params: unknown, timeoutMs = 300000): Promise<unknown> {
+// Interactive default kept short so a stuck gateway call surfaces as an error
+// instead of a multi-minute freeze under the serial chain + voice. Explicit
+// long-running operations can still pass a higher ceiling.
+export function runOpenClawGatewayCall(method: string, params: unknown, timeoutMs = 45000): Promise<unknown> {
   const runtime = findOpenClawRuntime()
   return new Promise((resolve, reject) => {
     const child = spawn(runtime.nodePath, [

@@ -9,6 +9,56 @@ function makeEmitter(event: Electron.IpcMainInvokeEvent, streamId: string) {
   }
 }
 
+const CONNECT_TIMEOUT_MS = 30_000
+const IDLE_TIMEOUT_MS = 120_000
+
+// Layers a connect timeout (until response headers arrive) and an idle timeout
+// (reset on every chunk) on top of the manual AbortController, so a stalled
+// socket can't hang the stream forever. `state.timedOut` distinguishes a timeout
+// abort from a user-initiated stop so the two are reported differently.
+function attachStreamTimeouts(controller: AbortController) {
+  const state = { timedOut: false }
+  let connectTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+    state.timedOut = true
+    controller.abort()
+  }, CONNECT_TIMEOUT_MS)
+  let idleTimer: ReturnType<typeof setTimeout> | null = null
+
+  const clearConnect = () => {
+    if (connectTimer) {
+      clearTimeout(connectTimer)
+      connectTimer = null
+    }
+  }
+  const bumpIdle = () => {
+    if (idleTimer) clearTimeout(idleTimer)
+    idleTimer = setTimeout(() => {
+      state.timedOut = true
+      controller.abort()
+    }, IDLE_TIMEOUT_MS)
+  }
+
+  return {
+    state,
+    // Response headers arrived: stop the connect timer, begin the idle timer.
+    connected() {
+      clearConnect()
+      bumpIdle()
+    },
+    // A chunk was received: reset the idle timer.
+    activity() {
+      bumpIdle()
+    },
+    clearAll() {
+      clearConnect()
+      if (idleTimer) {
+        clearTimeout(idleTimer)
+        idleTimer = null
+      }
+    },
+  }
+}
+
 export function registerModelStreamingIpc(
   ipcMain: IpcMain,
   activeStreams: Map<string, AbortController>,
@@ -24,6 +74,7 @@ export function registerModelStreamingIpc(
     const controller = new AbortController()
     activeStreams.set(streamId, controller)
     const emit = makeEmitter(event, streamId)
+    const timeouts = attachStreamTimeouts(controller)
 
     try {
       const res = await fetch('http://localhost:11434/api/chat', {
@@ -32,6 +83,7 @@ export function registerModelStreamingIpc(
         body: JSON.stringify({ model, messages, stream: true, think: true }),
         signal: controller.signal,
       })
+      timeouts.connected()
 
       if (!res.ok) {
         const txt = await res.text()
@@ -59,6 +111,7 @@ export function registerModelStreamingIpc(
           doneReading = true
           break
         }
+        timeouts.activity()
         buffer += decoder.decode(value, { stream: true })
         const lines = buffer.split('\n')
         buffer = lines.pop() ?? ''
@@ -110,8 +163,11 @@ export function registerModelStreamingIpc(
     } catch (e) {
       if ((e as Error).name !== 'AbortError') {
         emit({ type: 'error', error: String(e) })
+      } else if (timeouts.state.timedOut) {
+        emit({ type: 'error', error: 'Ollama stream timed out (no response or idle for too long).' })
       }
     } finally {
+      timeouts.clearAll()
       activeStreams.delete(streamId)
     }
   })
@@ -134,6 +190,8 @@ export function registerModelStreamingIpc(
       return
     }
 
+    const timeouts = attachStreamTimeouts(controller)
+
     try {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -152,6 +210,7 @@ export function registerModelStreamingIpc(
         }),
         signal: controller.signal,
       })
+      timeouts.connected()
 
       if (!res.ok) {
         let errMsg = `Claude API error ${res.status}`
@@ -184,6 +243,7 @@ export function registerModelStreamingIpc(
           doneReading = true
           break
         }
+        timeouts.activity()
         buffer += decoder.decode(value, { stream: true })
         const lines = buffer.split('\n')
         buffer = lines.pop() ?? ''
@@ -226,8 +286,11 @@ export function registerModelStreamingIpc(
     } catch (e) {
       if ((e as Error).name !== 'AbortError') {
         emit({ type: 'error', error: String(e) })
+      } else if (timeouts.state.timedOut) {
+        emit({ type: 'error', error: 'Claude stream timed out (no response or idle for too long).' })
       }
     } finally {
+      timeouts.clearAll()
       activeStreams.delete(streamId)
     }
   })

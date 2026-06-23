@@ -147,7 +147,7 @@ export function registerMemoryIpc(
     }
   })
 
-  ipcMain.handle('memory:vault-write', (_event, params: unknown) => {
+  ipcMain.handle('memory:vault-write', async (_event, params: unknown) => {
     try {
       const payload = requireObject(params, 'vault write payload') as unknown as VaultWriteParams
       requireString(payload.conversationId, 'conversation id', 200)
@@ -169,7 +169,7 @@ export function registerMemoryIpc(
       const conversationKey = slugify(payload.conversationId).slice(0, 12) || 'session'
       const filename = `${dateStr}_${slug}_${conversationKey}.md`
       const dir = path.join(vaultPath, 'arcos')
-      fs.mkdirSync(dir, { recursive: true })
+      await fs.promises.mkdir(dir, { recursive: true })
       const filePath = path.join(dir, filename)
 
       const escapedTitle = payload.title.replace(/"/g, '\\"')
@@ -189,7 +189,7 @@ export function registerMemoryIpc(
       }
       const body = bodyParts.join('\n\n---\n\n')
 
-      fs.writeFileSync(filePath, header + body, 'utf8')
+      await fs.promises.writeFile(filePath, header + body, 'utf8')
       return { success: true, filePath }
     } catch (e) {
       return { success: false, error: String(e) }

@@ -1,6 +1,5 @@
 import { app, BrowserWindow, dialog } from 'electron'
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import { getSetting } from '../database/operations'
 import { appendLog } from '../logger'
@@ -98,7 +97,10 @@ function resolvePermissionRoots(): string[] {
   return [
     app.getAppPath(),
     app.getPath('userData'),
-    path.join(os.homedir(), 'Documents', 'AI Project'),
+    // Workspace root is derived/configurable rather than a hardcoded path.
+    // `getExtraRoots()` already contributes VAULT_PATH; ARCOS_WORKSPACE_ROOT
+    // lets a user point at their project workspace explicitly.
+    process.env.ARCOS_WORKSPACE_ROOT ?? '',
     ...getExtraRoots(),
   ]
     .filter(Boolean)
@@ -132,6 +134,14 @@ function canonicalRoots(): string[] {
       return root
     }
   })
+}
+
+// Returns true if targetPath resolves inside one of the approved workspace
+// roots. Shared by IPC handlers (e.g. open-path) that need containment without
+// the full write/execute permission machinery.
+export function isPathInsideApprovedRoots(targetPath: string): boolean {
+  const resolved = canonicalPathAllowMissing(targetPath)
+  return canonicalRoots().some((root) => isPathInside(root, resolved))
 }
 
 function requestPermissionApproval(

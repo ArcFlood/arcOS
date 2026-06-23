@@ -3,6 +3,7 @@ import { shell, type IpcMain } from 'electron'
 import { writeChainArtifact, type ChainArtifact } from '../chainHistory'
 import { analyzeWithOpenClaw, type OpenClawAnalysisRequest } from '../integrations/openclaw/analysis'
 import { loadOpenClawContext } from '../integrations/openclaw/runtime'
+import { isPathInsideApprovedRoots } from '../permissions/policy'
 import { requireHttpUrl, requireObject, requireString, optionalString } from './validation'
 import { getCodingRuntimeStatus, resolveActiveRepositoryPath } from '../services/codingRuntimeStatus'
 import { getHestiaSystemMetrics, type HestiaSystemMetrics } from '../services/hestiaMetrics'
@@ -79,6 +80,14 @@ export function registerRuntimeStatusIpc(ipcMain: IpcMain, deps: RuntimeStatusIp
   ipcMain.handle('open-path', (_event, requestedPath: unknown) => {
     try {
       const targetPath = requireString(requestedPath, 'target path', 4096)
+      // Gate behind the execute-permission policy and containment check —
+      // mirrors the requireHttpUrl gate on 'open-external'. Without this,
+      // open-path would hand an arbitrary string straight to shell.openPath.
+      const denied = deps.enforceExecutePermission(`opening path ${targetPath}`)
+      if (denied) return denied
+      if (!isPathInsideApprovedRoots(targetPath)) {
+        return { success: false, error: `Path is outside approved workspace roots: ${targetPath}` }
+      }
       const error = shell.openPath(targetPath)
       return Promise.resolve(error).then((result) => ({
         success: result.length === 0,

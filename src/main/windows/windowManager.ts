@@ -21,6 +21,7 @@ export class WindowManager {
   private readonly suppressedDetachedPanelNotifications = new Set<string>()
   private appCloseResolutionInProgress = false
   private appCloseResolved = false
+  private appCloseFallbackTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(options: WindowManagerOptions) {
     this.isDev = options.isDev
@@ -63,6 +64,17 @@ export class WindowManager {
       if (this.appCloseResolutionInProgress) return
       this.appCloseResolutionInProgress = true
       win.webContents.send('app-close:request')
+      // Fallback: if the renderer never replies, force the close after a short
+      // grace period so quitting can't deadlock on a hung renderer.
+      this.appCloseFallbackTimer = setTimeout(() => this.continueClose(), 4000)
+    })
+    // If the renderer dies or hangs while we're waiting on its close reply,
+    // break the deadlock and continue the close.
+    win.webContents.on('render-process-gone', () => {
+      if (this.appCloseResolutionInProgress) this.continueClose()
+    })
+    win.on('unresponsive', () => {
+      if (this.appCloseResolutionInProgress) this.continueClose()
     })
     win.on('closed', () => {
       if (this.mainWindow === win) {
@@ -84,13 +96,22 @@ export class WindowManager {
   }
 
   continueClose(): void {
+    this.clearCloseFallback()
     this.appCloseResolutionInProgress = false
     this.appCloseResolved = true
     this.mainWindow?.close()
   }
 
   cancelClose(): void {
+    this.clearCloseFallback()
     this.appCloseResolutionInProgress = false
+  }
+
+  private clearCloseFallback(): void {
+    if (this.appCloseFallbackTimer) {
+      clearTimeout(this.appCloseFallbackTimer)
+      this.appCloseFallbackTimer = null
+    }
   }
 
   createDetachedPanelWindow(moduleId: string, panelId: string, title?: string): BrowserWindow {
