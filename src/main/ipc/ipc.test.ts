@@ -1,4 +1,6 @@
 import { EventEmitter } from 'events'
+import http from 'http'
+import type { AddressInfo } from 'net'
 import { PassThrough } from 'stream'
 import type { IpcMain } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -120,6 +122,78 @@ describe('fabric-run-pattern', () => {
     expect(events.at(-1)).toMatchObject({ type: 'error', error: expect.stringContaining('no vendor') })
     expect(events.some((event) => event.type === 'done')).toBe(false)
   })
+})
+
+describe('claude-stream-start', () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+  // A real socket, so the test proves that the timeout really ends a stalled request.
+  const run = async (respond: (res: http.ServerResponse) => void, drive: (send: ReturnType<typeof vi.fn>, streams: Map<string, AbortController>) => Promise<void>) => {
+    const server = http.createServer((_req, res) => respond(res))
+    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
+    const { port } = server.address() as AddressInfo
+    const realFetch = fetch
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => realFetch(`http://127.0.0.1:${port}`, init))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const send = vi.fn()
+    const activeStreams = new Map<string, AbortController>()
+    const handlers = collect((ipcMain) => registerModelStreamingIpc(ipcMain, activeStreams, () => 'sk-test', () => null))
+    const finished = handlers.get('claude-stream-start')!(
+      { sender: { isDestroyed: () => false, send } },
+      { streamId: 's', model: 'm', systemPrompt: '', messages: [] },
+    )
+    try {
+      await drive(send, activeStreams)
+      await finished
+    } finally {
+      server.closeAllConnections()
+      server.close()
+    }
+    expect(activeStreams.size).toBe(0)
+    return send.mock.calls.map(([, data]) => data as { type: string; error?: string })
+  }
+  const token = 'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"a"}}\n\n'
+  const until = async (ready: () => boolean) => {
+    while (!ready()) await new Promise((resolve) => { setImmediate(resolve) })
+  }
+
+  it('reports an error when Claude never answers', async () => {
+    let requested = false
+    const events = await run(() => { requested = true }, async () => {
+      await until(() => requested)
+      vi.advanceTimersByTime(90_000)
+    })
+    expect(events).toEqual([{ type: 'error', error: expect.stringContaining('timed out') }])
+  }, 2_000)
+
+  it('reports an error when the stream goes silent', async () => {
+    const events = await run((res) => { res.write(token) }, async (send) => {
+      await until(() => send.mock.calls.length === 1)
+      vi.advanceTimersByTime(90_000)
+    })
+    expect(events.map((event) => event.type)).toEqual(['token', 'error'])
+  }, 2_000)
+
+  it('reports no error when the user stops the stream', async () => {
+    const events = await run((res) => { res.write(token) }, async (send, streams) => {
+      await until(() => send.mock.calls.length === 1)
+      streams.get('s')!.abort()
+    })
+    expect(events.map((event) => event.type)).toEqual(['token'])
+  }, 2_000)
+
+  it('lets a long answer finish while data keeps arriving', async () => {
+    let res!: http.ServerResponse
+    const events = await run((response) => { res = response; res.write(token) }, async (send) => {
+      for (let received = 1; received <= 3; received += 1) {
+        await until(() => send.mock.calls.length === received)
+        vi.advanceTimersByTime(60_000)
+        res.write(token)
+      }
+      res.end('data: {"type":"message_stop"}\n\n')
+    })
+    expect(events.at(-1)).toMatchObject({ type: 'done', fullText: 'aaaa' })
+  }, 2_000)
 })
 
 describe('open-path', () => {

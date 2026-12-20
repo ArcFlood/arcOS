@@ -1,6 +1,8 @@
 import type { IpcMain } from 'electron'
 import { log } from '../logger'
 
+const CLAUDE_SILENCE_TIMEOUT_MS = 90_000
+
 function makeEmitter(event: Electron.IpcMainInvokeEvent, streamId: string) {
   return (data: object) => {
     if (!event.sender.isDestroyed()) {
@@ -140,6 +142,10 @@ export function registerModelStreamingIpc(
       return
     }
 
+    const silenceTimer = setTimeout(() => {
+      controller.abort(new Error('Claude stream timed out: no data for 90 seconds.'))
+    }, CLAUDE_SILENCE_TIMEOUT_MS)
+
     try {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -186,6 +192,7 @@ export function registerModelStreamingIpc(
       let doneReading = false
       while (!doneReading) {
         const { done, value } = await reader.read()
+        silenceTimer.refresh()
         if (done) {
           doneReading = true
           break
@@ -234,6 +241,7 @@ export function registerModelStreamingIpc(
         emit({ type: 'error', error: String(e) })
       }
     } finally {
+      clearTimeout(silenceTimer)
       activeStreams.delete(streamId)
     }
   })
