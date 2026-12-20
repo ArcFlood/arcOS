@@ -397,7 +397,10 @@ const RESIZE_HANDLES: Array<[Handle, Side, Side]> = [
   ['top_left', -1, -1], ['top_right', 1, -1], ['bottom_left', -1, 1], ['bottom_right', 1, 1],
 ]
 
-/** Edges are 8 px and corners 24 px. The bottom-right corner always shows its grip. */
+/**
+ * Edges are 8 px. Top corners are 24 px under the title bar. Bottom corners are 16 px and sit above the content,
+ * so they reach past its 8 px inset and cover only the square at the end of its scroll bar. The bottom-right grip always shows.
+ */
 const HANDLE_CLASS: Record<Handle, string> = {
   left: 'inset-y-6 left-0 w-2 cursor-ew-resize opacity-0',
   right: 'inset-y-6 right-0 w-2 cursor-ew-resize opacity-0',
@@ -405,8 +408,8 @@ const HANDLE_CLASS: Record<Handle, string> = {
   bottom: 'inset-x-6 bottom-0 h-2 cursor-ns-resize opacity-0',
   top_left: 'left-0 top-0 h-6 w-6 cursor-nwse-resize opacity-0',
   top_right: 'right-0 top-0 h-6 w-6 cursor-nesw-resize opacity-0',
-  bottom_left: 'bottom-0 left-0 h-6 w-6 cursor-nesw-resize opacity-0',
-  bottom_right: 'bottom-0 right-0 h-6 w-6 cursor-nwse-resize rounded-br border-b-2 border-r-2 border-[#93a5b8]/45',
+  bottom_left: 'z-10 bottom-0 left-0 h-4 w-4 cursor-nesw-resize opacity-0',
+  bottom_right: 'z-10 bottom-0 right-0 h-4 w-4 cursor-nwse-resize rounded-br border-b-2 border-r-2 border-[#93a5b8]/45',
 }
 
 // Pointer targets only: arranging by keyboard will start from the title bar.
