@@ -448,6 +448,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
         conversationId: convId,
         relatedPanels: ['routing', resolvedPlugin ? 'tools' : 'prompt_inspector', 'transparency'],
         entityLabel: resolvedPlugin?.id ?? effectiveTier,
+        chainPath: canonicalChain.diagnostics.chainPath,
         requestTokens: {
           used: estimatedInputTokens,
           max: contextBudget,
@@ -951,15 +952,17 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       )}
 
       {/* Input box */}
-      <div className={`flex items-end gap-3 bg-surface border rounded-xl p-3 transition-colors ${isTerminalBusy ? 'border-accent/50' : 'border-border'}`}>
+      <div className={`flex items-end gap-3 bg-surface border rounded-xl p-3 transition-colors focus-within:border-accent ${isTerminalBusy ? 'border-accent/50' : 'border-border'}`}>
         <div className="flex shrink-0 flex-col gap-2">
           <button
             onClick={() => void toggleVoiceMode()}
             title={voiceMode ? 'Disable voice playback' : 'Enable voice playback'}
+            aria-label="Voice playback"
+            aria-pressed={voiceMode}
             className={`flex h-7 w-7 items-center justify-center rounded text-xs transition-colors ${
               voiceMode
                 ? 'border border-success/60 bg-success/15 text-success'
-                : 'border border-transparent bg-transparent text-slate-600 hover:text-slate-400'
+                : 'border border-transparent bg-transparent text-text-muted hover:text-text'
             }`}
           >
             🔊
@@ -967,10 +970,12 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
           <button
             onClick={() => setFastTestMode((value) => !value)}
             title="Toggle Fast Test Mode — bypass PAI context and required response format"
+            aria-label="Fast test mode"
+            aria-pressed={fastTestMode}
             className={`flex h-7 w-7 items-center justify-center rounded text-[10px] font-semibold transition-colors ${
               fastTestMode
                 ? 'border border-warning/60 bg-warning/15 text-warning'
-                : 'border border-transparent bg-transparent text-slate-600 hover:text-slate-400'
+                : 'border border-transparent bg-transparent text-text-muted hover:text-text'
             }`}
           >
             T
@@ -978,6 +983,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
         </div>
         <textarea
           ref={textareaRef}
+          aria-label="Message"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -1007,6 +1013,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
               disabled={disabled || !text.trim() || memorySearching}
               className="flex h-9 w-9 items-center justify-center rounded-lg border border-accent/50 bg-accent/15 text-xs text-accent transition-colors hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-40"
               title="Queue message"
+              aria-label="Queue message"
             >
               +
             </button>
@@ -1015,7 +1022,8 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
           <button
             onClick={() => void handleSend()}
             disabled={disabled || !text.trim() || memorySearching}
-            className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-white text-sm"
+            className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-background text-sm"
+            aria-label={memoryCommandQuery ? 'Search memory' : 'Send message'}
           >
             {memorySearching ? '…' : memoryCommandQuery ? '⌕' : '↑'}
           </button>

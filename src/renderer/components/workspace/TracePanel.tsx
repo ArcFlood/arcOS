@@ -2,6 +2,7 @@ import { useTraceStore } from '../../stores/traceStore'
 import { useState } from 'react'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
+import { chainPathLabel, lifecycleLabel, requestTokensLabel } from '../../utils/summaryLabels'
 
 const LEVEL_STYLES = {
   info: 'border-slate-700/60 bg-slate-900/40 text-slate-200',
@@ -35,10 +36,6 @@ export default function TracePanel() {
   })
 
   const panelTitle = (panelId: string) => WORKSPACE_PANELS.find((panel) => panel.id === panelId)?.title ?? panelId
-  const formatChainPath = (value: string) => value.replace(/-/g, ' ')
-  const requestTokensLabel = summary.requestTokens
-    ? `${summary.requestTokens.used.toLocaleString()}/${summary.requestTokens.max.toLocaleString()} · ${Math.max(0, summary.requestTokens.remaining).toLocaleString()} left`
-    : 'No request yet'
   const latestOpenClaw = entries.find((entry) => entry.stage === 'OpenClaw' && entry.level === 'success')
   const latestFabric = entries.find((entry) => entry.stage === 'Fabric' && (entry.level === 'success' || entry.level === 'error'))
   const latestComposer = entries.find((entry) => entry.stage === 'Response Composer')
@@ -59,6 +56,7 @@ export default function TracePanel() {
             onChange={(event) => setVerbosity(event.target.value as Verbosity)}
             className="arcos-input w-full rounded-md px-2 py-1 text-xs"
             title="Choose how much of the Transparency feed to show."
+            aria-label="Feed detail"
           >
             {VERBOSITY_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
@@ -77,13 +75,13 @@ export default function TracePanel() {
       <div className="space-y-2">
         <div className="rounded-xl border border-border bg-[#12161b] px-3 py-3">
           <p className="arcos-kicker mb-2">Execution Summary</p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="arcos-fit-grid gap-2 [--fit:14rem]">
             <SummaryStat label="Current Phase" value={summary.currentPhase} />
-            <SummaryStat label="Lifecycle" value={summary.lifecycleState} />
+            <SummaryStat label="Lifecycle" value={lifecycleLabel(summary.lifecycleState)} />
             <SummaryStat label="Last Good Checkpoint" value={summary.lastSuccessfulCheckpoint} />
             <SummaryStat label="Mode" value={summary.degradedMode ? 'Degraded' : 'Normal'} />
-            <SummaryStat label="Chain Path" value={formatChainPath(summary.chainPath)} />
-            <SummaryStat label="Request Tokens" value={requestTokensLabel} />
+            <SummaryStat label="Chain Path" value={chainPathLabel(summary.chainPath)} />
+            <SummaryStat label="Request Tokens" value={requestTokensLabel(summary.requestTokens)} />
           </div>
           {(summary.activeBlocker || summary.recommendedRecoveryAction) && (
             <div className="mt-3 rounded-lg border border-amber-700/40 bg-amber-950/10 px-3 py-2">
@@ -97,7 +95,7 @@ export default function TracePanel() {
 
         <div className="rounded-xl border border-border bg-[#12161b] px-3 py-3">
           <p className="arcos-kicker mb-2">Latest Chain Outputs</p>
-          <div className="grid gap-3 lg:grid-cols-3">
+          <div className="arcos-fit-grid gap-3 [--fit:14rem]">
             <ChainOutputCard
               label="OpenClaw"
               title={latestOpenClaw?.title ?? 'No successful OpenClaw analysis yet'}
@@ -133,13 +131,13 @@ export default function TracePanel() {
                     {new Date(entry.timestamp).toLocaleTimeString()}
                   </span>
                 </div>
-                <div className="mt-1 grid gap-x-3 gap-y-1 text-[10px] uppercase tracking-wider opacity-70 sm:grid-cols-2">
+                <div className="arcos-fit-grid mt-1 gap-x-3 gap-y-1 text-[10px] uppercase tracking-wider opacity-70">
                   <p>source: {entry.source}</p>
                   {entry.status && <p>status: {entry.status}</p>}
                   {entry.stage && <p>stage: {entry.stage}</p>}
-                  {entry.executionState && <p>state: {entry.executionState}</p>}
+                  {entry.executionState && <p>state: {lifecycleLabel(entry.executionState)}</p>}
                   {entry.failureType && <p>failure: {entry.failureType}</p>}
-                  {entry.chainPath && <p>path: {formatChainPath(entry.chainPath)}</p>}
+                  {entry.chainPath && <p>path: {chainPathLabel(entry.chainPath)}</p>}
                   {entry.entityLabel && <p>{entry.entityLabel}</p>}
                 </div>
                 {entry.detail && (
@@ -170,9 +168,9 @@ export default function TracePanel() {
 
 function SummaryStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border bg-[#0f1318] px-3 py-2">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg border border-border bg-[#0f1318] px-3 py-2">
       <p className="text-[10px] uppercase tracking-wider text-text-muted">{label}</p>
-      <p className="mt-1 break-words text-xs font-medium text-text">{value}</p>
+      <p className="min-w-0 break-words text-xs font-medium text-text">{value}</p>
     </div>
   )
 }

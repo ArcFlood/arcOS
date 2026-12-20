@@ -69,7 +69,7 @@ export default function HooksPanel() {
       {/* Header */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-700/50 shrink-0">
         <span className="font-semibold text-sm text-slate-100">Automation</span>
-        <span className="ml-1 px-1.5 py-0 rounded bg-slate-700 text-slate-300 text-[10px]">
+        <span className="ml-1 px-1.5 py-0 whitespace-nowrap rounded bg-slate-700 text-slate-300 text-[10px]">
           {stats.totalEvents} total
         </span>
         {stats.recentFailures > 0 && (
@@ -80,13 +80,15 @@ export default function HooksPanel() {
         <div className="ml-auto flex gap-1.5">
           <button
             onClick={() => setTab('hooks')}
-            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${tab === 'hooks' ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-slate-200'}`}
+            aria-pressed={tab === 'hooks'}
+            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${tab === 'hooks' ? 'arcos-action-primary' : 'bg-slate-800 text-slate-400 hover:text-slate-200'}`}
           >
             Hooks
           </button>
           <button
             onClick={() => setTab('log')}
-            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${tab === 'log' ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-slate-200'}`}
+            aria-pressed={tab === 'log'}
+            className={`px-2 py-0.5 rounded text-[10px] transition-colors ${tab === 'log' ? 'arcos-action-primary' : 'bg-slate-800 text-slate-400 hover:text-slate-200'}`}
           >
             Log
           </button>
@@ -138,7 +140,8 @@ export default function HooksPanel() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search events…"
-              className="flex-1 bg-slate-800 border border-slate-600 rounded px-2 py-0.5 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              aria-label="Search events"
+              className="flex-1 bg-slate-800 border border-slate-600 rounded px-2 py-0.5 text-[11px] text-slate-200 placeholder:text-text-muted focus:outline-none focus:border-accent"
             />
             <button
               onClick={clearEvents}
@@ -151,7 +154,7 @@ export default function HooksPanel() {
           {/* Events list */}
           <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
             {filtered.length === 0 ? (
-              <div className="flex items-center justify-center h-24 text-slate-500">
+              <div className="flex items-center justify-center h-24 text-text-muted">
                 {events.length === 0 ? 'No hook events yet. Fire a request to see events.' : 'No events match filter.'}
               </div>
             ) : (
@@ -178,7 +181,7 @@ function HookEventRow({ event }: { event: import('../../stores/hookTypes').HookE
       onClick={() => setExpanded((v) => !v)}
     >
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-slate-500 shrink-0 font-mono">
+        <span className="text-text-muted shrink-0 font-mono">
           {new Date(event.timestamp).toLocaleTimeString()}
         </span>
         <span className={`px-1.5 py-0 rounded text-[9px] font-bold shrink-0 ${STATUS_BADGE[event.status] ?? 'bg-slate-600 text-white'}`}>
@@ -199,7 +202,7 @@ function HookEventRow({ event }: { event: import('../../stores/hookTypes').HookE
           {event.filePath && <div className="text-slate-400 truncate">File: <span className="text-slate-200">{event.filePath}</span></div>}
           {event.failureClass && <div className="text-slate-400">Failure: <span className="text-red-300">{event.failureClass}</span></div>}
           {event.recoveryHint && <div className="text-slate-400">Recovery: <span className="text-yellow-300">{event.recoveryHint}</span></div>}
-          <div className="text-slate-600">Request: {event.requestId}</div>
+          <div className="text-text-muted">Request: {event.requestId}</div>
         </div>
       )}
     </div>
@@ -212,7 +215,7 @@ function RegistryTab({ registeredHooks }: { registeredHooks: import('../../store
   return (
     <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
       {registeredHooks.length === 0 ? (
-        <div className="text-slate-500">No hooks registered.</div>
+        <div className="text-text-muted">No hooks registered.</div>
       ) : (
         registeredHooks.map((hook) => (
           <button
@@ -222,7 +225,7 @@ function RegistryTab({ registeredHooks }: { registeredHooks: import('../../store
               if (hook.sourceFile) void window.electron.openPath(hook.sourceFile)
             }}
             disabled={!hook.sourceFile}
-            className="w-full rounded border border-slate-700/50 bg-slate-800/40 px-3 py-2 text-left transition-colors hover:border-indigo-500/70 disabled:cursor-default disabled:hover:border-slate-700/50"
+            className="w-full rounded border border-slate-700/50 bg-slate-800/40 px-3 py-2 text-left transition-colors hover:border-accent/70 disabled:cursor-default disabled:hover:border-slate-700/50"
             title={hook.sourceFile ? `Open ${hook.sourceFile}` : 'No source file registered for this hook'}
           >
             <div className="flex items-center gap-2">
@@ -234,7 +237,7 @@ function RegistryTab({ registeredHooks }: { registeredHooks: import('../../store
             </div>
             <div className="mt-1 text-[10px] text-slate-400">{hook.description}</div>
             {hook.sourceFile && (
-              <div className="mt-1 truncate text-[9px] text-indigo-300">Source: {hook.sourceFile}</div>
+              <div className="mt-1 truncate text-[9px] text-accent-hover">Source: {hook.sourceFile}</div>
             )}
             <div className="mt-1 flex flex-wrap gap-1">
               {hook.subscribedEvents.map((ev) => (

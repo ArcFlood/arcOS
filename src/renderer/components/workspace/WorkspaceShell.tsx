@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useWorkspaceStore } from '../../stores/workspaceStore'
+import { placementBlocker, useWorkspaceStore } from '../../stores/workspaceStore'
 import { useConversationStore } from '../../stores/conversationStore'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
+import { confirmResetWorkspace } from '../../workspace/confirmReset'
 import { WorkspacePanelId } from '../../workspace/types'
 import PanelErrorBoundary from './PanelErrorBoundary'
 import WorkspacePanelContent from './WorkspacePanelContent'
@@ -22,7 +23,6 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
   const diagnostics = useWorkspaceStore((s) => s.diagnostics)
   const panelFailureCounts = useWorkspaceStore((s) => s.panelFailureCounts)
   const clearDiagnostics = useWorkspaceStore((s) => s.clearDiagnostics)
-  const resetWorkspace = useWorkspaceStore((s) => s.resetWorkspace)
   const beginPlacement = useWorkspaceStore((s) => s.beginPlacement)
   const pendingPlacement = useWorkspaceStore((s) => s.pendingPlacement)
   const cancelPlacement = useWorkspaceStore((s) => s.cancelPlacement)
@@ -40,6 +40,12 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
     }
     return cells
   }, [layout.modules])
+
+  // The picker covers its own button, so closing it must hand focus back.
+  const closePicker = (cell: Element | null) => {
+    cancelPlacement()
+    cell?.querySelector('button')?.focus()
+  }
 
   return (
     <div className="arcos-shell flex-1 overflow-hidden">
@@ -60,7 +66,7 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
               <button onClick={clearDiagnostics} className="arcos-action rounded px-3 py-2 text-xs">
                 Clear Notices
               </button>
-              <button onClick={resetWorkspace} className="arcos-action-primary rounded px-3 py-2 text-xs">
+              <button onClick={confirmResetWorkspace} className="arcos-action-primary rounded px-3 py-2 text-xs">
                 Reset Empty Workspace
               </button>
             </div>
@@ -87,14 +93,22 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
             return (
               <div
                 key={cellKey}
+                data-grid-cell
                 className="relative bg-[#12161b]"
                 style={{ gridColumn: `${column} / span 1`, gridRow: `${row} / span 1` }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape' || !isPickerOpen) return
+                  event.stopPropagation()
+                  closePicker(event.currentTarget)
+                }}
               >
                 <button
                   onClick={() => isPickerOpen ? cancelPlacement() : beginPlacement(column, row)}
-                  className="flex h-full w-full items-center justify-center text-center transition-colors hover:bg-[#151a21]"
-                  title="Add module"
-                />
+                  className="flex h-full w-full items-center justify-center text-xs text-text-muted transition-colors hover:bg-[#151a21] hover:text-text focus-visible:-outline-offset-2"
+                  aria-expanded={isPickerOpen}
+                >
+                  + Add module
+                </button>
 
                 {isPickerOpen && (
                   <div
@@ -107,23 +121,30 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
                   >
                     <div className="mb-2 flex items-center justify-between">
                       <p className="arcos-kicker">Add Module</p>
-                      <button onClick={cancelPlacement} className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider">
+                      <button autoFocus onClick={(event) => closePicker(event.currentTarget.closest('[data-grid-cell]'))} className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider">
                         Close
                       </button>
                     </div>
                     <div className="space-y-2">
-                      {WORKSPACE_PANELS.map((panel) => (
-                        <button
-                          key={panel.id}
-                          onClick={() => addPanelAtPending(panel.id)}
-                          className="w-full border border-border bg-[#12161b] px-2 py-2 text-left transition-colors hover:border-[#8fa1b3]/30 hover:bg-[#171c22]"
-                        >
-                          <div>
-                            <p className="text-sm font-medium text-text">{panel.title}</p>
-                            <p className="mt-1 text-xs leading-5 text-text-muted">{panel.description}</p>
-                          </div>
-                        </button>
-                      ))}
+                      {WORKSPACE_PANELS.map((panel) => {
+                        const blocker = placementBlocker(layout, panel.id, column, row)
+                        return (
+                          <button
+                            key={panel.id}
+                            onClick={() => {
+                              addPanelAtPending(panel.id)
+                              // A new terminal focuses its own message box.
+                              if (panel.id === 'chat') return
+                              requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`)?.focus())
+                            }}
+                            disabled={blocker !== null}
+                            className="w-full border border-border bg-[#12161b] px-2 py-2 text-left transition-colors enabled:hover:border-[#8fa1b3]/30 enabled:hover:bg-[#171c22] disabled:cursor-not-allowed"
+                          >
+                            <p className={`text-sm font-medium ${blocker ? 'text-text-muted' : 'text-text'}`}>{panel.title}</p>
+                            <p className="mt-1 text-xs leading-5 text-text-muted">{blocker ?? panel.description}</p>
+                          </button>
+                        )
+                      })}
                     </div>
                   </div>
                 )}
@@ -157,7 +178,6 @@ function GridModule({
   const resizeModule = useWorkspaceStore((s) => s.resizeModule)
   const detachPanel = useWorkspaceStore((s) => s.detachPanel)
   const recordPanelFailure = useWorkspaceStore((s) => s.recordPanelFailure)
-  const resetWorkspace = useWorkspaceStore((s) => s.resetWorkspace)
   const activeConversationId = useConversationStore((s) => s.activeConversationId)
   const setActiveConversation = useConversationStore((s) => s.setActiveConversation)
   const conversations = useConversationStore((s) => s.conversations)
@@ -291,7 +311,9 @@ function GridModule({
   return (
     <section
       ref={frameRef}
-      className={`arcos-panel group relative flex min-h-0 flex-col overflow-hidden transition-all duration-150 ease-out ${isTerminal ? 'ring-1 ring-inset' : ''} ${
+      data-panel-id={panelId}
+      tabIndex={-1}
+      className={`arcos-panel group relative flex min-h-0 flex-col outline-none overflow-hidden transition-all duration-150 ease-out ${isTerminal ? 'ring-1 ring-inset' : ''} ${
         isTerminal
           ? isActiveTerminal
             ? 'ring-accent/80 shadow-[inset_0_0_0_1px_rgba(143,161,179,0.32)]'
@@ -349,6 +371,7 @@ function GridModule({
               }}
               className="arcos-action rounded px-1.5 py-1 text-[10px] uppercase tracking-wider"
               title={isTerminal ? 'Close terminal' : 'Remove module'}
+              aria-label={isTerminal ? 'Close terminal' : 'Remove module'}
             >
               ×
             </button>
@@ -397,7 +420,7 @@ function GridModule({
         <PanelErrorBoundary
           panelId={panel.id}
           onError={recordPanelFailure}
-          onRecoverWorkspace={resetWorkspace}
+          onRecoverWorkspace={confirmResetWorkspace}
         >
           <WorkspacePanelContent
             moduleId={module.id}
@@ -461,9 +484,9 @@ const ActionMenuButton = React.forwardRef<HTMLButtonElement, ActionMenuButtonPro
     >
       <span className="flex items-center justify-between gap-3 text-xs font-medium text-text">
         <span>{label}</span>
-        {shortcut && <span className="text-[10px] text-text-dim">{shortcut}</span>}
+        {shortcut && <span className="text-[10px] text-text-muted">{shortcut}</span>}
       </span>
-      <span className="mt-0.5 block text-[11px] text-text-dim">{detail}</span>
+      <span className="mt-0.5 block text-[11px] text-text-muted">{detail}</span>
     </button>
   )
 })

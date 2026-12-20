@@ -82,7 +82,7 @@ export default function HistoryPanel() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="arcos-panel-head flex items-center gap-2 border-b border-border px-4 py-2">
+      <div className="arcos-panel-head flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
         {(['sessions', 'routing', 'learnings'] as Tab[]).map((tab) => (
           <button
             key={tab}
@@ -102,7 +102,7 @@ export default function HistoryPanel() {
 
       {activeTab === 'sessions' ? (
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <div className="w-56 border-r border-border bg-[#14181d]">
+          <div className="w-56 max-w-[45%] shrink-0 border-r border-border bg-[#14181d]">
             <div className="p-3">
               <p className="arcos-kicker">Recorded Sessions</p>
             </div>
@@ -125,7 +125,7 @@ export default function HistoryPanel() {
               )}
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto bg-[#101318] p-4">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-[#101318] p-4">
             {sessionContent ? (
               <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-6 text-text">{sessionContent}</pre>
             ) : (
@@ -190,7 +190,7 @@ export default function HistoryPanel() {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <div className="w-56 border-r border-border bg-[#14181d]">
+          <div className="w-56 max-w-[45%] shrink-0 border-r border-border bg-[#14181d]">
             <div className="p-3">
               <p className="arcos-kicker">Saved Learnings</p>
             </div>
@@ -213,7 +213,7 @@ export default function HistoryPanel() {
               )}
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto bg-[#101318] p-4">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-[#101318] p-4">
             {learningContent ? (
               <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-6 text-text">{learningContent}</pre>
             ) : (

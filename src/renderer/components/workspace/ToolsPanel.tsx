@@ -71,12 +71,12 @@ export default function ToolsPanel() {
       </div>
 
       <section className="arcos-subpanel rounded-xl p-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-[1_1_16rem]">
             <p className="arcos-kicker mb-1">Fabric Patterns</p>
             <p className="text-sm font-semibold text-text">Pattern execution surface</p>
             <p className="mt-1 text-xs text-text-muted">
-              Select a pattern, provide input, then run it here. Use Conversation Context when you want Fabric to analyze or transform the active thread instead of standalone pasted text. The left column is pattern selection; the right side is the currently loaded pattern you are about to run.
+              Select a pattern, provide input, then run it here. Use Conversation Context when you want Fabric to analyze or transform the active thread instead of standalone pasted text.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -91,7 +91,7 @@ export default function ToolsPanel() {
           </div>
         </div>
 
-        <div className="mt-3 grid gap-3 lg:grid-cols-[0.95fr_1.25fr]">
+        <div className="mt-3 arcos-fit-grid gap-3 [--fit:18rem]">
           <div className="space-y-2">
             <input
               value={search}

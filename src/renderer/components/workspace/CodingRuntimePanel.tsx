@@ -61,7 +61,7 @@ export default function CodingRuntimePanel() {
         </div>
       ) : (
         <>
-          <section className="grid gap-3 xl:grid-cols-2">
+          <section className="arcos-fit-grid gap-3 [--fit:20rem]">
             <div className="rounded-xl border border-border bg-[#12161b] px-3 py-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="arcos-kicker">Repository</p>
@@ -86,7 +86,7 @@ export default function CodingRuntimePanel() {
 
             <div className="rounded-xl border border-border bg-[#12161b] px-3 py-3">
               <p className="arcos-kicker">Runtime Truth</p>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="mt-3 arcos-fit-grid gap-3">
                 <Metric label="Worktrees" value={String(status.worktreeCount)} />
                 <Metric label="Ahead" value={String(status.aheadCount)} />
                 <Metric label="Behind" value={String(status.behindCount)} />

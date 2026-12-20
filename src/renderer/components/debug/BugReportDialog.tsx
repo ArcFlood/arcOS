@@ -79,7 +79,7 @@ export default function BugReportDialog({ open, onClose }: Props) {
               <div className="text-slate-400 text-xs break-all bg-slate-800 rounded px-3 py-2 border border-slate-600">
                 {resultMessage}
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-text-muted">
                 Environment metadata and recent error logs were included. No conversation content or API keys were attached.
               </p>
             </div>
@@ -87,30 +87,32 @@ export default function BugReportDialog({ open, onClose }: Props) {
             <>
               <div className="text-xs text-slate-400">
                 Automatically attaches environment info and recent error logs.
-                <span className="text-slate-500"> No conversation content or API keys are included.</span>
+                <span className="text-text-muted"> No conversation content or API keys are included.</span>
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-slate-300">Title *</label>
+                <label className="text-xs font-medium text-slate-300" htmlFor="bug-report-title">Title *</label>
                 <input
+                  id="bug-report-title"
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Brief description of the issue…"
                   disabled={submitState === 'submitting'}
-                  className="bg-slate-800 border border-slate-600 rounded px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 disabled:opacity-60"
+                  className="bg-slate-800 border border-slate-600 rounded px-3 py-2 text-sm text-slate-200 placeholder:text-text-muted focus:outline-none focus:border-accent disabled:opacity-60"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-slate-300">Details <span className="text-slate-500">(optional)</span></label>
+                <label className="text-xs font-medium text-slate-300" htmlFor="bug-report-details">Details <span className="text-text-muted">(optional)</span></label>
                 <textarea
+                  id="bug-report-details"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Steps to reproduce, what you expected, what actually happened…"
                   disabled={submitState === 'submitting'}
                   rows={5}
-                  className="bg-slate-800 border border-slate-600 rounded px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 resize-none disabled:opacity-60"
+                  className="bg-slate-800 border border-slate-600 rounded px-3 py-2 text-sm text-slate-200 placeholder:text-text-muted focus:outline-none focus:border-accent resize-none disabled:opacity-60"
                 />
               </div>
 
@@ -144,7 +146,7 @@ export default function BugReportDialog({ open, onClose }: Props) {
               <button
                 onClick={handleSubmit}
                 disabled={!title.trim() || submitState === 'submitting'}
-                className="px-4 py-1.5 text-sm rounded bg-indigo-600 hover:bg-indigo-500 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-1.5 text-sm rounded arcos-action-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitState === 'submitting' ? 'Submitting…' : 'Submit Report'}
               </button>
