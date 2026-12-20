@@ -1,0 +1,48 @@
+# Tasks: Demo Mode V1
+
+Spec: [docs/SPEC-demo-mode.md](../docs/SPEC-demo-mode.md). Plan: [plan.html](plan.html).
+
+## Task 1: The demo opens in a browser (M)
+
+- [x] `npm run demo` opens ARCOS with no Electron, showing Terminal, Routing and Transparency
+- [x] The fake API is typed as `Window['electron']`, and `npx tsc --noEmit` passes
+- [x] Every module opens without crashing the app
+- Verify: type check; open each module in the browser; no console errors
+- Files: `vite.config.ts`, `package.json`, `src/renderer/demo/fakeElectron.ts`
+- Depends on: none
+
+## Task 2: A normal prompt runs the full chain (S)
+
+- [x] The reply shows the thinking state, then streams in
+- [x] Transparency lists every chain stage, and Routing lists the request
+- [x] The Terminal `T` toggle streams a reply without the chain stages
+- Verify: write `npm run test:demo` checks first and see them fail, then pass; send a prompt in the browser
+- Files: `src/renderer/demo/fakeElectron.ts`, `src/renderer/demo/fakeElectron.check.ts`, `package.json`
+- Depends on: Task 1
+
+## Checkpoint: main flow
+
+- [x] Type check and tests pass, and a prompt works end to end in the browser
+
+## Task 3: Failure scenarios (S)
+
+- [x] `demo:nofabric`, `demo:degraded` and `demo:error` each give the result in the spec
+- [x] A normal prompt sent after `demo:error` in the same Terminal succeeds
+- [x] Stopping a reply ends its stream
+- Verify: failing checks first; run each scenario in the browser
+- Files: `src/renderer/demo/fakeElectron.ts`, `src/renderer/demo/fakeElectron.check.ts`
+- Depends on: Task 2
+
+## Task 4: Prove it is isolated, and document it (S)
+
+- [x] The browser makes no requests except to the Vite dev server
+- [x] `npm run build:dir` succeeds and its output contains no demo code
+- [x] README lists `npm run demo`
+- Verify: network log; search `dist` and `dist-electron` for a demo-only string; lint shows no new problems
+- Files: `README.md`
+- Depends on: Task 3
+
+## Checkpoint: complete
+
+- [x] All seven success criteria in the spec are met
+- [x] Ready for `/review`
