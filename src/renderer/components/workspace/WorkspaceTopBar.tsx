@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
-import { confirmResetWorkspace } from '../../workspace/confirmReset'
+import { confirmImportLayout, confirmOpenLayout, confirmResetWorkspace } from '../../workspace/confirmReset'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 
 interface WorkspaceTopBarProps {
@@ -24,8 +24,6 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
   const redockPanel = useWorkspaceStore((s) => s.redockPanel)
   const saveCurrentLayout = useWorkspaceStore((s) => s.saveCurrentLayout)
   const exportCurrentLayout = useWorkspaceStore((s) => s.exportCurrentLayout)
-  const importLayout = useWorkspaceStore((s) => s.importLayout)
-  const activateSavedLayout = useWorkspaceStore((s) => s.activateSavedLayout)
   const renameSavedLayout = useWorkspaceStore((s) => s.renameSavedLayout)
   const duplicateSavedLayout = useWorkspaceStore((s) => s.duplicateSavedLayout)
   const deleteSavedLayout = useWorkspaceStore((s) => s.deleteSavedLayout)
@@ -167,9 +165,9 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
           />
           <MenuItem
             label="Import Layout"
-            description="Load a portable ARCOS layout file into saved layouts"
+            description="Open an ARCOS layout file on this page and keep it in saved layouts"
             onClick={() => {
-              void importLayout()
+              void confirmImportLayout()
               closeMenu()
             }}
           />
@@ -197,7 +195,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
               <div key={savedLayout.id} className="rounded-lg border border-border bg-[#12161b] p-2">
                 <button
                   onClick={() => {
-                    activateSavedLayout(savedLayout.id)
+                    confirmOpenLayout(savedLayout.id)
                     closeMenu()
                   }}
                   className={`w-full rounded-md px-2 py-2 text-left text-xs transition-colors ${

@@ -78,18 +78,32 @@ export function saveWorkspace(storage: Pick<Storage, 'setItem'>, workspace: Save
 }
 
 export type LayoutFileResult =
-  | { status: 'unreadable'; reason: string }
-  | { status: 'ok'; layout: { modules: DockModule[] }; skipped: string[]; repaired: string[] }
+  | { status: 'unreadable'; label: string; reason: string }
+  | { status: 'ok'; label: string; layout: { modules: DockModule[] }; skipped: string[]; repaired: string[] }
 
-/** Reads an exported layout file. Version 1 files hold the old grid and are converted; version 2 files hold the new one. */
-export function readLayoutFile(file: { label: string; layout?: unknown; version?: unknown }): LayoutFileResult {
-  if (typeof file.version !== 'number') return { status: 'unreadable', reason: 'This is not an ARCOS layout file.' }
-  if (file.version !== 1 && file.version !== 2) return { status: 'unreadable', reason: `Unknown layout file version ${String(file.version)}.` }
+/**
+ * Checks an imported layout file field by field. Version 1 files hold the old grid and are converted; version 2 files
+ * hold the new one. Modules arrive docked and take no chat from the file, because chats are not part of it.
+ */
+export function readLayoutFile(file: unknown): LayoutFileResult {
+  const fallback = 'Imported Layout'
+  if (!isObject(file) || typeof file.version !== 'number' || (file.product !== undefined && file.product !== 'ARCOS')) {
+    return { status: 'unreadable', label: fallback, reason: 'This is not an ARCOS layout file.' }
+  }
+  if (file.label !== undefined && typeof file.label !== 'string') return { status: 'unreadable', label: fallback, reason: 'The layout name is not text.' }
+  const label = (typeof file.label === 'string' && file.label.trim()) || fallback
+  if (file.version !== 1 && file.version !== 2) return { status: 'unreadable', label, reason: `Unknown layout file version ${String(file.version)}.` }
   const layout = isObject(file.layout) ? file.layout : {}
-  if (!Array.isArray(layout.modules)) return { status: 'unreadable', reason: 'The file holds no list of modules.' }
+  if (!Array.isArray(layout.modules)) return { status: 'unreadable', label, reason: 'The file holds no list of modules.' }
+  // The old app only ever wrote whole grid sizes from 1 to 8, so anything else means a damaged file.
+  const badGrid = [layout.columns, layout.rows].some((size) => size !== undefined && !(isCount(size) && size >= 1 && size <= 8))
+  if (file.version === 1 && badGrid) return { status: 'unreadable', label, reason: 'The old grid size is not a whole number from 1 to 8.' }
+  const modules = (layout.modules as unknown[]).map((module) =>
+    isObject(module) ? { ...module, detached: undefined, conversationId: undefined } : module,
+  )
   const notes: Notes = { skipped: [], repaired: [] }
   const toPlace = file.version === 1 ? oldPlace(layout) : newPlace()
-  return { status: 'ok', layout: { modules: readModules(layout.modules, toPlace, `Layout file "${file.label}"`, notes) }, ...notes }
+  return { status: 'ok', label, layout: { modules: readModules(modules, toPlace, `Layout file "${label}"`, notes) }, ...notes }
 }
 
 function read(root: unknown, old: boolean): LoadResult {
@@ -191,6 +205,7 @@ function readModules(list: unknown, toPlace: ToPlace, scope: string, notes: Note
       notes.skipped.push(`${scope}: left out a second ${title} module.`)
       if (entries[earlier].place || !place) continue
     }
+    if (raw.title !== undefined && typeof raw.title !== 'string') notes.repaired.push(`${scope}: left out the unreadable title of a ${title} module.`)
     const module: DockModule = {
       id: uniqueId(raw.id, ids, 'module'),
       panelId: raw.panelId as WorkspacePanelId,

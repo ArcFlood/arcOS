@@ -71,7 +71,7 @@ describe('when nothing saved can be read', () => {
     store().createTerminal()
     store().createPage('Lab')
     Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: { label: 'Mine', version: 2, layout: { modules: [box('a', 'tools', 0, 0, 6, 11)] } } }) })
-    expect(await store().importLayout()).toBe(false)
+    expect(await store().importLayout(() => true)).toBe(false)
     expect(store().pages).toHaveLength(1)
     expect(store().layout.modules).toEqual([])
     expect(storage.get('arcos-workspace-v3')).toBe(damaged)
@@ -170,17 +170,17 @@ describe('arranging modules', () => {
 describe('importing a layout file', () => {
   const importFile = async (version: number, layout: unknown) => {
     Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: { label: 'Mine', layout, version } }) })
-    expect(await store().importLayout()).toBe(true)
+    expect(await store().importLayout(() => true)).toBe(true)
   }
 
   it('converts a version 1 file from the old grid', async () => {
     await importFile(1, { rows: 1, columns: 2, modules: [{ id: 'a', panelId: 'tools', column: 2, row: 1, width: 1, height: 1 }] })
-    expect(places()).toEqual({ a: [12, 0, 12, 32] })
+    expect(Object.values(places())).toEqual([[12, 0, 12, 32]])
   })
 
   it('opens a version 2 file as it was', async () => {
     await importFile(2, { modules: [box('a', 'tools', 3, 4, 5, 6)] })
-    expect(places()).toEqual({ a: [3, 4, 5, 6] })
+    expect(Object.values(places())).toEqual([[3, 4, 5, 6]])
     expect(store().savedLayouts.map((layout) => layout.label)).toContain('Mine')
   })
 
@@ -191,14 +191,51 @@ describe('importing a layout file', () => {
 
   it('refuses a file that holds nothing, saying it is not a layout file', async () => {
     Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: null }) })
-    expect(await store().importLayout()).toBe(false)
+    expect(await store().importLayout(() => true)).toBe(false)
     expect(store().notices).toEqual([{ level: 'error', text: 'Layout "Imported Layout" could not be read: This is not an ARCOS layout file.' }])
+  })
+
+  it('gives imported modules new ids and new chats for Terminals, so nothing is shared with the page it came from', async () => {
+    await importFile(2, { modules: [box('a', 'chat', 0, 0, 6, 21, { title: 'Terminal 2', conversationId: 'theirs' })] })
+    const [module] = store().layout.modules
+    expect(module.id).not.toBe('a')
+    expect(module.conversationId).not.toBe('theirs')
+    expect(useConversationStore.getState().conversations.map((chat) => chat.id)).toEqual([module.conversationId])
+  })
+
+  it('closes the old page\'s detached windows, because every imported module arrives docked', async () => {
+    page(box('away', 'tools', 0, 0, 6, 11, { detached: true }))
+    const sync = vi.fn()
+    Object.assign(window.electron, { workspaceSyncDetachedPanels: sync })
+    await importFile(2, { modules: [box('a', 'routing', 0, 0, 6, 11)] })
+    expect(sync).toHaveBeenLastCalledWith([])
+  })
+
+  it('asks before replacing the page, naming the layout, and changes nothing when cancelled', async () => {
+    page(box('keep', 'tools', 0, 0, 6, 11))
+    Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: { label: 'Mine', layout: { modules: [box('a', 'chat', 0, 0, 6, 21)] }, version: 2 } }) })
+    const asked: string[] = []
+    const savedLayouts = store().savedLayouts
+    expect(await store().importLayout((label) => (asked.push(label), false))).toBe(false)
+    expect(asked).toEqual(['Mine'])
+    expect(places()).toEqual({ keep: [0, 0, 6, 11] })
+    expect(store().savedLayouts).toBe(savedLayouts)
+    expect(useConversationStore.getState().conversations).toEqual([])
+    expect(storage.size).toBe(0)
+  })
+
+  it('does not ask about a file it cannot read', async () => {
+    Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: { label: 5, version: 2, layout: { modules: [] } } }) })
+    let asked = false
+    expect(await store().importLayout(() => (asked = true))).toBe(false)
+    expect(asked).toBe(false)
+    expect(store().notices).toEqual([{ level: 'error', text: 'Layout "Imported Layout" could not be read: The layout name is not text.' }])
   })
 
   it('refuses a file of any other version, with the reason', async () => {
     page(box('keep', 'tools', 0, 0, 6, 11))
     Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: { label: 'Mine', layout: { modules: [] }, version: 3 } }) })
-    expect(await store().importLayout()).toBe(false)
+    expect(await store().importLayout(() => true)).toBe(false)
     expect(places()).toEqual({ keep: [0, 0, 6, 11] })
     expect(store().notices).toEqual([{ level: 'error', text: 'Layout "Mine" could not be read: Unknown layout file version 3.' }])
   })

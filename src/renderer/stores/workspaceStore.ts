@@ -51,7 +51,8 @@ interface WorkspaceStore {
   cyclePage: () => void
   saveCurrentLayout: (label: string) => string | null
   exportCurrentLayout: (label?: string) => Promise<boolean>
-  importLayout: () => Promise<boolean>
+  /** Reads a layout file and, if `confirmReplace` agrees, replaces the current page with it. */
+  importLayout: (confirmReplace: (label: string) => boolean) => Promise<boolean>
   activateSavedLayout: (layoutId: string) => void
   renameSavedLayout: (layoutId: string, label: string) => void
   duplicateSavedLayout: (layoutId: string) => string | null
@@ -388,7 +389,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
       return true
     },
 
-    importLayout: async () => {
+    importLayout: async (confirmReplace) => {
       if (get().unreadable !== null) return false
       const result = await window.electron.layoutImport()
       if (!result.success) {
@@ -401,13 +402,21 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
         return false
       }
 
-      const label = result.payload?.label?.trim() || 'Imported Layout'
-      const read = readLayoutFile({ ...result.payload, label })
+      const read = readLayoutFile(result.payload)
+      const label = read.label
       if (read.status !== 'ok') {
         set((state) => ({ notices: withNotices(state.notices, 'error', `Layout "${label}" could not be read: ${read.reason}`) }))
         return false
       }
-      const layout = cloneLayout(read.layout)
+      if (!confirmReplace(label)) return false
+      // Chats are not part of the file, so each Terminal starts a new one.
+      const layout = {
+        modules: read.layout.modules.map((module) => ({
+          ...module,
+          id: crypto.randomUUID(),
+          ...(module.panelId === 'chat' && { conversationId: useConversationStore.getState().createConversation(module.title ?? 'Terminal') }),
+        })),
+      }
       const savedLayout: WorkspaceSavedLayout = { id: `layout-${crypto.randomUUID()}`, label, layout: cloneLayout(layout), createdAt: Date.now() }
       saveLayout(layout, {
         activeLayoutId: savedLayout.id,

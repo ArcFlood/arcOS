@@ -476,8 +476,64 @@ describe('starting sizes', () => {
 
 describe('layout files', () => {
   it('refuses a file of an unknown version or without a list of modules, with the reason', () => {
-    expect(readLayoutFile({ label: 'Mine', version: 3, layout: { modules: [] } })).toEqual({ status: 'unreadable', reason: 'Unknown layout file version 3.' })
-    expect(readLayoutFile({ label: 'Mine', version: undefined, layout: undefined })).toEqual({ status: 'unreadable', reason: 'This is not an ARCOS layout file.' })
-    expect(readLayoutFile({ label: 'Mine', version: 2, layout: 'x' })).toEqual({ status: 'unreadable', reason: 'The file holds no list of modules.' })
+    expect(readLayoutFile({ label: 'Mine', version: 3, layout: { modules: [] } })).toEqual({ status: 'unreadable', label: 'Mine', reason: 'Unknown layout file version 3.' })
+    expect(readLayoutFile({ label: 'Mine', version: undefined, layout: undefined })).toEqual({ status: 'unreadable', label: 'Imported Layout', reason: 'This is not an ARCOS layout file.' })
+    expect(readLayoutFile({ label: 'Mine', version: 2, layout: 'x' })).toEqual({ status: 'unreadable', label: 'Mine', reason: 'The file holds no list of modules.' })
+  })
+})
+
+describe('checking a layout file field by field', () => {
+  const file = (more: Record<string, unknown>) => ({ label: 'Mine', version: 2, product: 'ARCOS', layout: { modules: [] }, ...more })
+
+  it('refuses anything that is not an ARCOS layout file, with the reason', () => {
+    for (const bad of [null, 'x', 7, [], file({ product: 'Other' })]) {
+      expect(readLayoutFile(bad)).toEqual({ status: 'unreadable', label: 'Imported Layout', reason: 'This is not an ARCOS layout file.' })
+    }
+  })
+
+  it('refuses a layout name that is not text, with the reason', () => {
+    expect(readLayoutFile(file({ label: 5 }))).toEqual({ status: 'unreadable', label: 'Imported Layout', reason: 'The layout name is not text.' })
+  })
+
+  it('names the layout by its trimmed name, or Imported Layout when it has none', () => {
+    expect(readLayoutFile(file({ label: '  Lab  ' }))).toMatchObject({ status: 'ok', label: 'Lab' })
+    expect(readLayoutFile(file({ label: '   ' }))).toMatchObject({ status: 'ok', label: 'Imported Layout' })
+    expect(readLayoutFile(file({ label: undefined }))).toMatchObject({ status: 'ok', label: 'Imported Layout' })
+  })
+
+  it('docks every module and takes no chat from the file, so a detached one finds a free place', () => {
+    const modules = [
+      { id: 'a', panelId: 'tools', x: 0, y: 0, w: 6, h: 11 },
+      { id: 'b', panelId: 'chat', x: 0, y: 0, w: 6, h: 21, detached: true, conversationId: 'theirs', title: 'Terminal 2' },
+    ]
+    const result = readLayoutFile(file({ layout: { modules } }))
+    if (result.status !== 'ok') throw new Error('expected ok')
+    expectSound(result.layout.modules)
+    expect(result.layout.modules[1]).toEqual({ id: 'b', panelId: 'chat', title: 'Terminal 2', x: 6, y: 0, w: 6, h: 21 })
+  })
+
+  it('names a module title that is not text, and keeps the module', () => {
+    const result = readLayoutFile(file({ layout: { modules: [{ id: 'a', panelId: 'tools', x: 0, y: 0, w: 6, h: 11, title: 3 }] } }))
+    expect(result).toMatchObject({ status: 'ok', repaired: ['Layout file "Mine": left out the unreadable title of a Tools module.'] })
+  })
+
+  it('refuses a version 1 file whose old grid size is not a whole number from 1 to 8, with the reason', () => {
+    const modules = [{ id: 'a', panelId: 'tools', column: 2, row: 1, width: 1, height: 1 }]
+    for (const grid of [{ columns: 'x' }, { columns: 0 }, { rows: 2.5 }, { rows: 9 }]) {
+      expect(readLayoutFile(file({ version: 1, layout: { rows: 3, columns: 4, modules, ...grid } }))).toEqual({
+        status: 'unreadable',
+        label: 'Mine',
+        reason: 'The old grid size is not a whole number from 1 to 8.',
+      })
+    }
+    expect(readLayoutFile(file({ version: 1, layout: { modules } }))).toMatchObject({ status: 'ok' })
+  })
+
+  it('says nothing about the title of a second copy that is left out anyway', () => {
+    const modules = [
+      { id: 'a', panelId: 'tools', x: 0, y: 0, w: 6, h: 11 },
+      { id: 'b', panelId: 'tools', x: 6, y: 0, w: 6, h: 11, title: 3 },
+    ]
+    expect(readLayoutFile(file({ layout: { modules } }))).toMatchObject({ status: 'ok', skipped: ['Layout file "Mine": left out a second Tools module.'], repaired: [] })
   })
 })

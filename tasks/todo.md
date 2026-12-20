@@ -203,6 +203,7 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 - [ ] Escape, lost pointer or any other layout change restores the start
 - [ ] Undo never adds or removes a Terminal, or changes a chat or title
+- [ ] Reset, opening a saved layout and importing clear the page's undo steps (spec: deferred from Task 24)
 - Verify: Tests for New Terminal, next page and module shortcuts during a drag
 - Files: `src/renderer/stores/workspaceStore.ts`, `src/renderer/workspace/undo.ts`, `src/renderer/workspace/undo.test.ts`, `src/renderer/hooks/useGridGesture.ts`
 - Depends on: Task 18
@@ -248,8 +249,8 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 24: Check files and ask before replacing (S)
 
-- [ ] Files are checked field by field, and a bad one gives a reason
-- [ ] Reset, open and import ask before replacing a page
+- [x] Files are checked field by field, and a bad one gives a reason
+- [x] Reset, open and import ask before replacing a page
 - Verify: Tests with broken files; cancel each question
 - Files: `src/renderer/workspace/layoutStorage.ts`, `src/renderer/stores/workspaceStore.ts`, `src/renderer/workspace/confirmReset.ts`, `src/renderer/components/workspace/WorkspaceTopBar.tsx`
 - Depends on: Task 17
