@@ -105,7 +105,8 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
 
   const handleClear = async () => {
     await window.electron.logClear()
-    setEntries([])
+    // Security entries survive a clear, so show what the main process kept.
+    await fetchEntries()
   }
 
   const handleOpenFile = () => {

@@ -16,6 +16,7 @@ import path from 'path'
 import os from 'os'
 import type { BrowserWindow } from 'electron'
 import type { HookEvent, HookEventType, HookRegistryEntry } from '../../renderer/stores/hookTypes'
+import { allowsAutomaticRecords } from '../permissions/policy'
 
 // ── Storage ───────────────────────────────────────────────────────
 
@@ -76,14 +77,16 @@ export function ingestHookEvent(event: HookEvent): void {
     memoryEvents.splice(0, memoryEvents.length - MAX_MEMORY_EVENTS)
   }
 
-  // Persist to daily NDJSON log (best-effort)
-  try {
-    ensureHookLogDir()
-    const dateStr = new Date().toISOString().slice(0, 10)
-    const logFile = path.join(HOOK_LOG_DIR, `hooks-${dateStr}.ndjson`)
-    fs.appendFileSync(logFile, JSON.stringify(event) + '\n', 'utf8')
-  } catch {
-    // intentionally silent
+  // Persist to daily NDJSON log (best-effort). Read Only keeps every hook record off disk, whoever sent it.
+  if (allowsAutomaticRecords()) {
+    try {
+      ensureHookLogDir()
+      const dateStr = new Date().toISOString().slice(0, 10)
+      const logFile = path.join(HOOK_LOG_DIR, `hooks-${dateStr}.ndjson`)
+      fs.appendFileSync(logFile, JSON.stringify(event) + '\n', 'utf8')
+    } catch {
+      // intentionally silent
+    }
   }
 
   // Broadcast to all subscribed renderer windows

@@ -13,7 +13,7 @@ import {
   type DbSpendingRecord,
 } from '../database/operations'
 import { getSetting, setSetting } from '../database/operations'
-import { APP_SETTINGS_DB_KEY, getPermissionPolicy, saveAppSettings } from '../permissions/policy'
+import { APP_SETTINGS_DB_KEY, enforceWritePermission, getPermissionPolicy, saveAppSettings } from '../permissions/policy'
 import { CLAUDE_API_KEY_DB } from '../services/apiKeyStore'
 import { optionalString, requireNumber, requireObject, requireString, requireStringValue } from './validation'
 
@@ -72,7 +72,13 @@ export function registerDatabaseIpc(ipcMain: IpcMain): void {
     catch (e) { return { success: false, error: String(e) } }
   })
   ipcMain.handle('db:conversations:delete', (_event, id: string) => {
-    try { deleteConversation(requireString(id, 'conversation id', 200)); return { success: true } }
+    try {
+      const conversationId = requireString(id, 'conversation id', 200)
+      const denied = enforceWritePermission('permanently delete a conversation')
+      if (denied) return denied
+      deleteConversation(conversationId)
+      return { success: true }
+    }
     catch (e) { return { success: false, error: String(e) } }
   })
   ipcMain.handle('db:messages:list', (_event, conversationId: string) => {
@@ -92,7 +98,12 @@ export function registerDatabaseIpc(ipcMain: IpcMain): void {
     catch (e) { return { success: false, error: String(e) } }
   })
   ipcMain.handle('db:spending:clear', () => {
-    try { clearSpending(); return { success: true } }
+    try {
+      const denied = enforceWritePermission('permanently delete all spending records')
+      if (denied) return denied
+      clearSpending()
+      return { success: true }
+    }
     catch (e) { return { success: false, error: String(e) } }
   })
   ipcMain.handle('db:settings:get', (_event, key: string) => {

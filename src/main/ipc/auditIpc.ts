@@ -1,9 +1,13 @@
 import { shell, type IpcMain } from 'electron'
 import { getAuditDir, listAuditReports, readAuditReport, runAudit } from '../audit/auditEngine'
+import { enforceWritePermission } from '../permissions/policy'
 import { optionalInteger, requireString } from './validation'
 
 export function registerAuditIpc(ipcMain: IpcMain): void {
+  // The daily scheduled audit calls runAudit directly and runs in every mode, as the owner chose.
   ipcMain.handle('audit:run', async () => {
+    const denied = enforceWritePermission('run an audit and save its report')
+    if (denied) return denied
     try {
       const report = await runAudit()
       return { success: true, report }

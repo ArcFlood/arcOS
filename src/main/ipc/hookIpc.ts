@@ -10,11 +10,14 @@ import {
   subscribeWindow,
   unsubscribeWindow,
 } from '../hooks/hookRegistry'
+import { requireObject } from './validation'
 
 export function registerHookIpc(ipcMain: IpcMain): void {
   ipcMain.handle('hook:emit', (_event, hookEvent: HookEvent) => {
     try {
-      ingestHookEvent(hookEvent)
+      const event = requireObject(hookEvent, 'hook event')
+      if (JSON.stringify(event).length > 100_000) throw new Error('hook event is too large')
+      ingestHookEvent(event as unknown as HookEvent)
       return { success: true }
     } catch (e) {
       return { success: false, error: String(e) }

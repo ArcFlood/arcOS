@@ -228,13 +228,16 @@ function GridModule({
         if (!result.success) {
           throw new Error(result.error ?? 'Archive failed')
         }
+        // The archive is saved, so a refused delete still closes the terminal and keeps the chat in history.
+        const deleted = await deleteConversation(selectedSession.id)
+        if (!deleted.success) closeConversation(selectedSession.id)
         removeQueuedMessagesForConversation(selectedSession.id)
         if (module.id) removeQueuedMessagesForModule(module.id)
-        deleteConversation(selectedSession.id)
       } else if (action === 'discard') {
+        const deleted = await deleteConversation(selectedSession.id)
+        if (!deleted.success) throw new Error(deleted.error ?? 'Delete failed')
         removeQueuedMessagesForConversation(selectedSession.id)
         if (module.id) removeQueuedMessagesForModule(module.id)
-        deleteConversation(selectedSession.id)
       } else {
         removeQueuedMessagesForConversation(selectedSession.id)
         if (module.id) removeQueuedMessagesForModule(module.id)
@@ -357,8 +360,13 @@ function GridModule({
                   }
                   if (!selectedSession || selectedSession.messages.length === 0) {
                     if (selectedSession) {
-                      removeQueuedMessagesForConversation(selectedSession.id)
-                      deleteConversation(selectedSession.id)
+                      const id = selectedSession.id
+                      removeQueuedMessagesForConversation(id)
+                      // A refused delete keeps the empty chat in history but must not reopen it.
+                      void deleteConversation(id).then(
+                        (result) => { if (!result.success) closeConversation(id) },
+                        () => closeConversation(id),
+                      )
                     }
                     if (module.id) removeQueuedMessagesForModule(module.id)
                     removeModule(module.id)

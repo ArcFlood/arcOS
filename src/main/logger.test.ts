@@ -61,3 +61,12 @@ it('keeps a security entry whole when its message has several lines', () => {
   clear()
   expect(fileLines()).toEqual([expect.stringContaining('blocked deleting ↵ model x')])
 })
+
+it('a flood of renderer entries does not push security entries of the main process out of the panel', () => {
+  appendLog('warn', 'main', 'policy blocked', undefined, 'trust_gate')
+  for (let i = 0; i < 600; i++) rendererLog(`noise ${i}`, 'trust_gate')
+  const entries = getLogEntries()
+  expect(entries).toHaveLength(500)
+  expect(entries.filter((entry) => entry.message === 'policy blocked')).toHaveLength(1)
+  expect(entries.at(-1)!.message).toBe('noise 599')
+})
