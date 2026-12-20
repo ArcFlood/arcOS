@@ -4,12 +4,65 @@
 const LAYOUT_KEY = 'arcos-workspace-v2'
 const MODEL = 'qwen3:14b'
 
+const REPLY = `**ANSWER:** This is a sample reply from demo mode.
+
+**SUMMARY:** No real model was called. The text is the same every time.
+
+**ANALYSIS:** Use it to check layout, streaming and formatting.
+
+**ACTIONS:**
+- Received the prompt
+- Streamed this \`sample\` text
+
+**RESULTS:**
+
+\`\`\`ts
+const status = 'demo'
+\`\`\`
+
+**STATUS:** Complete
+
+**CAPTURE:** Nothing was saved.
+
+**NEXT:** Check Transparency to see each stage.
+
+**COMPLETED:** Demo reply finished.`
+
+type StreamEvent =
+  | { type: 'meta'; mode: 'server'; stage: string }
+  | { type: 'thinking' | 'token'; token: string }
+  | { type: 'done'; fullText: string }
+
+const listeners = new Map<string, (data: unknown) => void>()
+const routingEntries: Awaited<ReturnType<Window['electron']['routingGetEntries']>>['entries'] = []
 const settings = new Map<string, string>()
 const runningServices = new Set(['ollama', 'fabric', 'arc-memory', 'openclaw'])
 
 const ok = async () => ({ success: true })
 const unavailable = async () => ({ success: false, error: 'Not available in demo mode.' })
 const noEvents = () => () => {}
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Sends events one at a time. Stops when nothing listens, which is also how an abort works. */
+async function play(streamId: string, events: StreamEvent[]): Promise<void> {
+  for (const event of events) {
+    await wait(15)
+    const listener = listeners.get(streamId)
+    if (!listener) return
+    listener(event)
+  }
+}
+
+const tokens = (text: string) => text.split(/(?<=\s)/).map((token) => ({ type: 'token' as const, token }))
+
+async function streamReply({ streamId }: { streamId: string }): Promise<void> {
+  const thinking = 'Reading the request and the context from each stage. Choosing a short, structured sample answer. '
+  await play(streamId, [
+    ...thinking.repeat(3).split(/(?<=\s)/).map((token) => ({ type: 'thinking' as const, token })),
+    ...tokens(REPLY),
+    { type: 'done', fullText: REPLY },
+  ])
+}
 
 export function seedWorkspace(): void {
   if (localStorage.getItem(LAYOUT_KEY)) return
@@ -40,17 +93,34 @@ export const fakeElectron: Window['electron'] = {
 
   loadArcPrompts: async () => ({ success: true, content: 'You are A.R.C., running in demo mode.', source: 'demo' }),
   openClawContext: async () => ({ success: true, workspacePath: 'demo workspace', files: [] }),
-  openClawAnalyze: unavailable,
+  openClawAnalyze: async () => {
+    await wait(400)
+    return {
+      success: true,
+      raw: '{}',
+      analysis: {
+        summary: 'Sample analysis: a short request that a local model can answer.',
+        intent: 'summarize',
+        recommended_tier: 'ollama',
+        should_use_fabric: true,
+        fabric_pattern: 'summarize',
+        confidence: 0.9,
+      },
+    }
+  },
   chainCaptureSave: ok,
 
   ollamaListModels: async () => ({ success: true, models: [MODEL] }),
   ollamaListModelDetails: async () => ({ success: true, models: [{ name: MODEL, sizeBytes: 9_300_000_000 }] }),
-  ollamaStreamStart: async () => {},
+  ollamaStreamStart: streamReply,
   ollamaPullModel: async () => {},
   ollamaDeleteModel: unavailable,
-  claudeStreamStart: async () => {},
-  streamAbort: async () => ({ abortedCount: 0 }),
-  onStreamEvent: noEvents,
+  claudeStreamStart: streamReply,
+  streamAbort: async (streamId) => ({ abortedCount: listeners.delete(streamId) ? 1 : 0 }),
+  onStreamEvent: (streamId, callback) => {
+    listeners.set(streamId, callback)
+    return () => void listeners.delete(streamId)
+  },
 
   apiKeySet: unavailable,
   apiKeyHas: async () => ({ hasKey: false }),
@@ -81,7 +151,10 @@ export const fakeElectron: Window['electron'] = {
   voiceSynthesize: unavailable,
 
   fabricListPatterns: async () => ({ success: true, patterns: ['summarize', 'extract_wisdom', 'explain_code'] }),
-  fabricRunPattern: async () => {},
+  fabricRunPattern: async ({ streamId, pattern }) => {
+    const output = `Sample output from the ${pattern} pattern: three points, one decision, one next step.`
+    await play(streamId, [{ type: 'meta', mode: 'server', stage: 'Fabric' }, ...tokens(output), { type: 'done', fullText: output }])
+  },
 
   saveConversationMd: unavailable,
   layoutExport: unavailable,
@@ -100,8 +173,11 @@ export const fakeElectron: Window['electron'] = {
   logClear: ok,
   logOpenFile: ok,
 
-  routingAppend: ok,
-  routingGetEntries: async () => ({ success: true, entries: [] }),
+  routingAppend: async (entry) => {
+    routingEntries.push(entry)
+    return { success: true }
+  },
+  routingGetEntries: async () => ({ success: true, entries: routingEntries }),
   routingGetDates: async () => ({ success: true, dates: [] }),
 
   sessionList: async () => ({ success: true, sessions: [] }),

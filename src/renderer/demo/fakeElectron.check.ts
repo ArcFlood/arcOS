@@ -2,6 +2,29 @@ import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import { fakeElectron, seedWorkspace } from './fakeElectron.ts'
 
+type StreamEvent = { type: string; token?: string; fullText?: string; mode?: string; error?: string }
+
+/** Runs a stream and collects its events until it finishes. */
+function collect(streamId: string, start: () => Promise<void>): Promise<StreamEvent[]> {
+  return new Promise((resolve) => {
+    const events: StreamEvent[] = []
+    fakeElectron.onStreamEvent(streamId, (raw) => {
+      const event = raw as StreamEvent
+      events.push(event)
+      if (event.type === 'done' || event.type === 'error') resolve(events)
+    })
+    void start()
+  })
+}
+
+const chat = (streamId: string, content: string) =>
+  collect(streamId, () => fakeElectron.ollamaStreamStart({ streamId, model: 'qwen3:14b', messages: [{ role: 'user', content }] }))
+
+const analyze = (prompt: string) =>
+  fakeElectron.openClawAnalyze({ conversationId: 'c', prompt, conversationSection: '', memorySection: '', pluginSummary: '' })
+
+const last = <T>(items: T[]) => items[items.length - 1]
+
 const LAYOUT_KEY = 'arcos-workspace-v2'
 const storage = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', {
@@ -43,4 +66,31 @@ test('saved settings can be read back', async () => {
 test('the runtime status succeeds, because Dev Tools retries a failure forever', async () => {
   const { success, status } = await fakeElectron.codingRuntimeStatus()
   assert.ok(success && status)
+})
+
+test('a normal prompt thinks first, then streams the reply it finishes with', async () => {
+  const events = await chat('normal', 'Summarize my week')
+  assert.equal(events[0].type, 'thinking')
+  const tokens = events.filter((event) => event.type === 'token')
+  assert.ok(tokens.length > 5)
+  assert.equal(last(events).type, 'done')
+  assert.equal(last(events).fullText, tokens.map((event) => event.token).join(''))
+})
+
+test('a normal prompt asks for a Fabric pattern that is installed', async () => {
+  const { analysis } = await analyze('Summarize my week')
+  const { patterns } = await fakeElectron.fabricListPatterns()
+  assert.equal(analysis?.should_use_fabric, true)
+  assert.ok(patterns.includes(analysis!.fabric_pattern!))
+})
+
+test('a Fabric pattern reports its mode, then finishes', async () => {
+  const events = await collect('fabric', () => fakeElectron.fabricRunPattern({ streamId: 'fabric', pattern: 'summarize', input: 'x' }))
+  assert.equal(events[0].type, 'meta')
+  assert.equal(last(events).type, 'done')
+})
+
+test('the routing log returns what was added', async () => {
+  await fakeElectron.routingAppend({ timestamp: '2026-01-01T00:00:00Z', queryPreview: 'q', chosenTier: 'ollama', reason: 'r', confidence: 1, wasOverridden: false })
+  assert.equal(last((await fakeElectron.routingGetEntries()).entries).queryPreview, 'q')
 })
