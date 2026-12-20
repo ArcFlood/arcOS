@@ -17,6 +17,7 @@ import fs from 'fs'
 import path from 'path'
 import os from 'os'
 import { getLogEntries } from '../logger'
+import { readFileInside } from '../permissions/policy'
 import { getWatchdogStatus } from '../watchdog/serviceWatchdog'
 import { log } from '../logger'
 
@@ -283,7 +284,7 @@ export function listAuditReports(limit = 30): Array<{ date: string; filePath: st
 
 export function readAuditReport(filePath: string): AuditReport | null {
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8')) as AuditReport
+    return JSON.parse(readFileInside(AUDIT_DIR, filePath)) as AuditReport
   } catch {
     return null
   }

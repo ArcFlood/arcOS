@@ -13,6 +13,7 @@
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
+import { readFileInside } from './permissions/policy'
 
 const HISTORY_ROOT = path.join(os.homedir(), '.noah-ai-hub', 'history')
 const SESSIONS_ROOT = path.join(HISTORY_ROOT, 'sessions')
@@ -140,7 +141,7 @@ export function listSessionFiles(limit = 30): Array<{ date: string; path: string
 }
 
 export function readSessionFile(filePath: string): string {
-  try { return fs.readFileSync(filePath, 'utf8') } catch { return '' }
+  return readFileInside(SESSIONS_ROOT, filePath)
 }
 
 // ── Learnings / Bookmarks ────────────────────────────────────────
@@ -209,7 +210,7 @@ export function listLearningFiles(limit = 50): Array<{ date: string; path: strin
 }
 
 export function readLearningFile(filePath: string): string {
-  try { return fs.readFileSync(filePath, 'utf8') } catch { return '' }
+  return readFileInside(LEARNINGS_ROOT, filePath)
 }
 
 // ── Spending CSV export ──────────────────────────────────────────
