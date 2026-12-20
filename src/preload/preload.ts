@@ -102,9 +102,7 @@ contextBridge.exposeInMainWorld('electron', {
   discordStatus: () => ipcRenderer.invoke('discord:status'),
   discordChannelHistory: (channelId: string, limit?: number) => ipcRenderer.invoke('discord:channel-history', channelId, limit),
   discordSend: (channelId: string, content: string) => ipcRenderer.invoke('discord:send', channelId, content),
-  discordSetMapping: (mapping: object) => ipcRenderer.invoke('discord:set-mapping', mapping),
-  discordSetMonitored: (channelIds: string[]) => ipcRenderer.invoke('discord:set-monitored', channelIds),
-  discordSetAutoRespond: (enabled: boolean) => ipcRenderer.invoke('discord:set-auto-respond', enabled),
+  discordSaveConfig: (config: object) => ipcRenderer.invoke('discord:save-config', config),
   discordSubscribe: () => ipcRenderer.invoke('discord:subscribe'),
   discordUnsubscribe: () => ipcRenderer.invoke('discord:unsubscribe'),
   discordOnStatus: (callback: (status: object) => void) => {

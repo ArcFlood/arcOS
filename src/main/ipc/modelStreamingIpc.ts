@@ -15,7 +15,7 @@ export function registerModelStreamingIpc(
   ipcMain: IpcMain,
   activeStreams: Map<string, AbortController>,
   getApiKeyFromDb: () => string,
-  enforceExecutePermission: (action: string) => unknown,
+  enforceExecutePermission: (action: string) => { error: string } | null,
 ): void {
   ipcMain.handle('ollama-stream-start', async (event, params: {
     streamId: string
@@ -57,58 +57,41 @@ export function registerModelStreamingIpc(
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
       let fullText = ''
-      let sawDoneEvent = false
       let buffer = ''
 
       let doneReading = false
       while (!doneReading) {
         const { done, value } = await reader.read()
-        if (done) {
-          doneReading = true
-          break
-        }
-        buffer += decoder.decode(value, { stream: true })
+        doneReading = done
+        // The last line may have no newline, so end it when the stream ends.
+        buffer += done ? '\n' : decoder.decode(value, { stream: true })
         const lines = buffer.split('\n')
         buffer = lines.pop() ?? ''
 
         for (const line of lines.map((entry) => entry.trim()).filter(Boolean)) {
           try {
-            const data = JSON.parse(line) as { message?: { content?: string; thinking?: string }; done?: boolean; eval_count?: number }
+            const data = JSON.parse(line) as { message?: { content?: string; thinking?: string }; done?: boolean; eval_count?: number; error?: string }
+            if (data.error) {
+              log.error('Ollama stream error', data.error)
+              emit({ type: 'error', error: data.error })
+              return
+            }
             if (data.message?.thinking) emit({ type: 'thinking', token: data.message.thinking })
             if (data.message?.content) {
               fullText += data.message.content
               emit({ type: 'token', token: data.message.content })
             }
             if (data.done) {
-              sawDoneEvent = true
               emit({ type: 'done', fullText, evalTokens: data.eval_count })
               return
             }
           } catch {
-            // Ignore malformed incremental stream lines.
+            // Ignore malformed stream lines.
           }
         }
       }
 
-      const finalLine = buffer.trim()
-      if (finalLine) {
-        try {
-          const data = JSON.parse(finalLine) as { message?: { content?: string; thinking?: string }; done?: boolean; eval_count?: number }
-          if (data.message?.thinking) emit({ type: 'thinking', token: data.message.thinking })
-          if (data.message?.content) {
-            fullText += data.message.content
-            emit({ type: 'token', token: data.message.content })
-          }
-          if (data.done) {
-            sawDoneEvent = true
-            emit({ type: 'done', fullText, evalTokens: data.eval_count })
-            return
-          }
-        } catch {
-          // Ignore trailing malformed buffer.
-        }
-      }
-      if (!sawDoneEvent && !fullText.trim()) {
+      if (!fullText.trim()) {
         const msg = 'Ollama ended the stream without returning any tokens.'
         log.error('Ollama stream error', msg)
         emit({ type: 'error', error: msg })
@@ -250,12 +233,15 @@ export function registerModelStreamingIpc(
     streamId: string
     modelName: string
   }) => {
-    const denied = enforceExecutePermission(`pulling Ollama model ${params.modelName}`)
-    if (denied) return denied
     const { streamId, modelName } = params
+    const emit = makeEmitter(event, streamId)
+    const denied = enforceExecutePermission(`pulling Ollama model ${modelName}`)
+    if (denied) {
+      emit({ type: 'error', error: denied.error })
+      return denied
+    }
     const controller = new AbortController()
     activeStreams.set(streamId, controller)
-    const emit = makeEmitter(event, streamId)
 
     try {
       const res = await fetch('http://localhost:11434/api/pull', {
@@ -277,21 +263,28 @@ export function registerModelStreamingIpc(
 
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
+      let buffer = ''
       let doneReading = false
       while (!doneReading) {
         const { done, value } = await reader.read()
-        if (done) {
-          doneReading = true
-          break
-        }
-        const chunk = decoder.decode(value, { stream: true })
-        for (const line of chunk.split('\n').filter(Boolean)) {
+        doneReading = done
+        // The last line may have no newline, so end it when the stream ends.
+        buffer += done ? '\n' : decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() ?? ''
+
+        for (const line of lines.filter(Boolean)) {
           try {
             const data = JSON.parse(line) as {
               status?: string
               digest?: string
               total?: number
               completed?: number
+              error?: string
+            }
+            if (data.error) {
+              emit({ type: 'error', error: data.error })
+              return
             }
             if (data.status === 'success') {
               emit({ type: 'done' })
@@ -308,7 +301,7 @@ export function registerModelStreamingIpc(
           }
         }
       }
-      emit({ type: 'done' })
+      emit({ type: 'error', error: 'Ollama download ended before it finished. Try again.' })
     } catch (e) {
       if ((e as Error).name !== 'AbortError') {
         emit({ type: 'error', error: String(e) })

@@ -1,5 +1,6 @@
 import { BrowserWindow, type IpcMain } from 'electron'
 import {
+  DISCORD_ID,
   connectDiscord,
   disconnectDiscord,
   fetchChannelHistory,
@@ -11,7 +12,14 @@ import {
   subscribeDiscordWindow,
   unsubscribeDiscordWindow,
 } from '../discord/discordGateway'
-import { optionalInteger, requireBoolean, requireString, requireStringArray, requireStringRecord } from './validation'
+import { enforceExecutePermission, enforceWritePermission } from '../permissions/policy'
+import { optionalInteger, requireBoolean, requireObject, requireString, requireStringArray, requireStringRecord } from './validation'
+
+function requireDiscordId(value: unknown, name: string): string {
+  const id = requireString(value, name, 20)
+  if (!DISCORD_ID.test(id)) throw new Error(`${name} must be a Discord id`)
+  return id
+}
 
 export function registerDiscordIpc(ipcMain: IpcMain): void {
   ipcMain.handle('discord:connect', async (_event, token: string) => {
@@ -34,7 +42,7 @@ export function registerDiscordIpc(ipcMain: IpcMain): void {
   ipcMain.handle('discord:channel-history', async (_event, channelId: string, limit?: number) => {
     try {
       const messages = await fetchChannelHistory(
-        requireString(channelId, 'Discord channel id', 200),
+        requireDiscordId(channelId, 'Discord channel id'),
         optionalInteger(limit, 'Discord history limit', 50, 1, 200),
       )
       return { success: true, messages }
@@ -45,37 +53,30 @@ export function registerDiscordIpc(ipcMain: IpcMain): void {
 
   ipcMain.handle('discord:send', async (_event, channelId: string, content: string) => {
     try {
-      const ok = await discordSendMessage(
-        requireString(channelId, 'Discord channel id', 200),
-        requireString(content, 'Discord message content', 4000),
-      )
-      return { success: ok }
+      const channel = requireDiscordId(channelId, 'Discord channel id')
+      const message = requireString(content, 'Discord message content', 4000)
+      const denied = enforceExecutePermission('send a Discord message')
+      if (denied) return denied
+      return { success: await discordSendMessage(channel, message) }
     } catch (e) {
       return { success: false, error: String(e) }
     }
   })
 
-  ipcMain.handle('discord:set-mapping', (_event, mapping: Record<string, string>) => {
+  // One channel for the whole settings form, so ask mode shows one dialog for each save.
+  ipcMain.handle('discord:save-config', (_event, config: unknown) => {
     try {
-      setProjectMapping(requireStringRecord(mapping, 'Discord project mapping', 200, 200))
-      return { success: true }
-    } catch (e) {
-      return { success: false, error: String(e) }
-    }
-  })
-
-  ipcMain.handle('discord:set-monitored', (_event, channelIds: string[]) => {
-    try {
-      setMonitoredChannels(requireStringArray(channelIds, 'Discord monitored channel ids', 200, 200))
-      return { success: true }
-    } catch (e) {
-      return { success: false, error: String(e) }
-    }
-  })
-
-  ipcMain.handle('discord:set-auto-respond', (_event, enabled: boolean) => {
-    try {
-      setAutoRespond(requireBoolean(enabled, 'Discord auto-respond flag'))
+      const obj = requireObject(config, 'Discord settings')
+      const mapping = requireStringRecord(obj.projectMapping, 'Discord project mapping', 200, 200)
+      const monitored = requireStringArray(obj.monitoredChannels, 'Discord monitored channel ids', 200, 20)
+        .map((id) => requireDiscordId(id, 'Discord monitored channel id'))
+      for (const id of Object.keys(mapping)) requireDiscordId(id, 'Discord mapped channel id')
+      const autoRespond = requireBoolean(obj.autoRespond, 'Discord auto-respond flag')
+      const denied = enforceWritePermission('change the Discord settings')
+      if (denied) return denied
+      setProjectMapping(mapping)
+      setMonitoredChannels(monitored)
+      setAutoRespond(autoRespond)
       return { success: true }
     } catch (e) {
       return { success: false, error: String(e) }

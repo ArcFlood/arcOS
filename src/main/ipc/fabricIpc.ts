@@ -7,6 +7,7 @@ import { optionalString, requireObject, requireString } from './validation'
 export function registerFabricIpc(
   ipcMain: IpcMain,
   activeStreams: Map<string, AbortController>,
+  enforceRunPermission: (action: string) => { error: string } | null,
 ): void {
   ipcMain.handle('fabric-list-patterns', async () => {
     try {
@@ -23,14 +24,22 @@ export function registerFabricIpc(
     const pattern = requireString(payload.pattern, 'Fabric pattern', 200)
     const input = requireString(payload.input, 'Fabric input', 500_000)
     const model = optionalString(payload.model, 'Fabric model', 200)
-    const controller = new AbortController()
-    activeStreams.set(streamId, controller)
 
     const emit = (data: object) => {
       if (!event.sender.isDestroyed()) {
         event.sender.send(`stream-${streamId}`, data)
       }
     }
+
+    const denied = enforceRunPermission('run Fabric')
+    if (denied) {
+      // The renderer reads only stream events, so without this the run would never end.
+      emit({ type: 'error', error: denied.error })
+      return denied
+    }
+
+    const controller = new AbortController()
+    activeStreams.set(streamId, controller)
 
     const runViaCli = async () => {
       emit({ type: 'meta', mode: 'cli', stage: 'Fabric' })

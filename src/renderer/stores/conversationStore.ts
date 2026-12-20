@@ -88,7 +88,8 @@ interface ConversationStore {
   reopenConversation: (id: string) => void
   setActiveConversation: (id: string | null) => void
   closeConversation: (id: string) => void
-  deleteConversation: (id: string) => void
+  /** Removes the conversation from the screen only after the main process deleted it. */
+  deleteConversation: (id: string) => Promise<{ success: boolean; error?: string }>
   addMessage: (conversationId: string, msg: Omit<Message, 'id' | 'conversationId'>) => Message
   updateMessage: (conversationId: string, messageId: string, updates: Partial<Message>) => void
   updateConversationTitle: (id: string, title: string) => void
@@ -242,7 +243,9 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     })
   },
 
-  deleteConversation: (id) => {
+  deleteConversation: async (id) => {
+    const result = await window.electron.db.conversations.delete(id)
+    if (!result.success) return result
     const nextOpenIds = get().openConversationIds.filter((entry) => entry !== id)
     localStorage.setItem(OPEN_TERMINALS_STORAGE_KEY, JSON.stringify(nextOpenIds))
     set((s) => ({
@@ -250,7 +253,7 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       activeConversationId: s.activeConversationId === id ? (nextOpenIds[0] ?? null) : s.activeConversationId,
       openConversationIds: nextOpenIds,
     }))
-    window.electron.db.conversations.delete(id).catch(console.error)
+    return result
   },
 
   addMessage: (conversationId, msgData) => {

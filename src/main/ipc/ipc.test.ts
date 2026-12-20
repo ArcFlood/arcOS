@@ -46,7 +46,7 @@ describe('settings IPC', () => {
   })
 
   it('still serves normal settings', () => {
-    expect(handlers.get('db:settings:get')!({}, 'app-settings')).toEqual({ success: true, value: '{}' })
+    expect(handlers.get('db:settings:get')!({}, 'app-settings')).toMatchObject({ success: true, value: '{}' })
   })
 })
 
@@ -85,6 +85,142 @@ describe('ollama-stream-start', () => {
     expect(fetchMock).toHaveBeenCalledOnce()
     expect(events).toEqual([expect.objectContaining({ type: 'error' })])
   })
+
+  it('reports an error Ollama sends after some tokens and stops', async () => {
+    const events = await run((async () => new Response(
+      '{"message":{"content":"par"}}\n{"error":"model runner crashed"}\n{"message":{"content":"x"},"done":true}\n',
+    )) as typeof fetch)
+    expect(events).toEqual([{ type: 'token', token: 'par' }, { type: 'error', error: 'model runner crashed' }])
+  })
+
+  it('reports a final error line that has no newline', async () => {
+    const events = await run((async () => new Response('{"error":"model runner crashed"}')) as typeof fetch)
+    expect(events).toEqual([{ type: 'error', error: 'model runner crashed' }])
+  })
+
+  it('finishes on a final done line that has no newline', async () => {
+    const events = await run((async () => new Response(
+      '{"message":{"content":"he"}}\n{"message":{"content":"y"},"done":true,"eval_count":2}',
+    )) as typeof fetch)
+    expect(events).toEqual([
+      { type: 'token', token: 'he' },
+      { type: 'token', token: 'y' },
+      { type: 'done', fullText: 'hey', evalTokens: 2 },
+    ])
+  })
+
+  it('keeps the text when the stream ends after tokens but before done', async () => {
+    const events = await run((async () => new Response('{"message":{"content":"hi"}}\n')) as typeof fetch)
+    expect(events).toEqual([{ type: 'token', token: 'hi' }, { type: 'done', fullText: 'hi' }])
+  })
+
+  it('reports an error when the stream ends without tokens', async () => {
+    const events = await run((async () => new Response('{"message":{"thinking":"hmm"}}\nnot json\n')) as typeof fetch)
+    expect(events).toEqual([
+      { type: 'thinking', token: 'hmm' },
+      { type: 'error', error: expect.stringContaining('without returning any tokens') },
+    ])
+  })
+
+  it('stops quietly when the user aborts it', async () => {
+    let signal!: AbortSignal
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      signal = init.signal!
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"message":{"content":"hi"}}\n'))
+          signal.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')))
+        },
+      }))
+    })
+    const send = vi.fn()
+    const streams = new Map<string, AbortController>()
+    const handlers = collect((ipcMain) => registerModelStreamingIpc(ipcMain, streams, () => '', () => null))
+    const chatting = handlers.get('ollama-stream-start')!(
+      { sender: { isDestroyed: () => false, send } },
+      { streamId: 's', model: 'qwen2.5-coder', messages: [], numCtx: 8192 },
+    )
+    while (send.mock.calls.length === 0) await new Promise((resolve) => { setImmediate(resolve) })
+    expect(handlers.get('stream-abort')!({}, 's')).toEqual({ abortedCount: 1 })
+    await chatting
+    expect(signal.aborted).toBe(true)
+    expect(send.mock.calls.map(([, data]) => (data as { type: string }).type)).toEqual(['token'])
+    expect(streams.size).toBe(0)
+  })
+})
+
+describe('ollama-pull-model', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const pull = async (...chunks: string[]) => {
+    const body = new ReadableStream({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk))
+        controller.close()
+      },
+    })
+    vi.stubGlobal('fetch', async () => new Response(body))
+    const send = vi.fn()
+    const handlers = collect((ipcMain) => registerModelStreamingIpc(ipcMain, new Map(), () => '', () => null))
+    await handlers.get('ollama-pull-model')!(
+      { sender: { isDestroyed: () => false, send } },
+      { streamId: 's', modelName: 'missing' },
+    )
+    return send.mock.calls.map(([, data]) => data as object)
+  }
+  const failed = { type: 'error', error: 'pull model manifest: file does not exist' }
+
+  it('reports an error sent inside a successful response and stops', async () => {
+    expect(await pull('{"error":"pull model manifest: file does not exist"}\n{"status":"success"}\n')).toEqual([failed])
+  })
+
+  it('reports an error line split across chunks', async () => {
+    expect(await pull('{"error":"pull model mani', 'fest: file does not exist"}\n')).toEqual([failed])
+  })
+
+  it('reports a final error line that has no newline', async () => {
+    expect(await pull('{"error":"pull model manifest: file does not exist"}')).toEqual([failed])
+  })
+
+  it('keeps a progress line split across chunks', async () => {
+    expect(await pull('{"status":"pulling","total":10,"comp', 'leted":5}\n{"status":"success"}\n')).toEqual([
+      { type: 'progress', status: 'pulling', total: 10, completed: 5 },
+      { type: 'done' },
+    ])
+  })
+
+  it('reports an error when the download ends without success', async () => {
+    expect(await pull('{"status":"pulling","total":10,"completed":5}\n')).toEqual([
+      { type: 'progress', status: 'pulling', total: 10, completed: 5 },
+      { type: 'error', error: expect.stringContaining('ended before') },
+    ])
+  })
+
+  it('stops a download quietly when the user aborts it', async () => {
+    let signal!: AbortSignal
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      signal = init.signal!
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"status":"pulling","total":10,"completed":5}\n'))
+          signal.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')))
+        },
+      }))
+    })
+    const send = vi.fn()
+    const streams = new Map<string, AbortController>()
+    const handlers = collect((ipcMain) => registerModelStreamingIpc(ipcMain, streams, () => '', () => null))
+    const pulling = handlers.get('ollama-pull-model')!(
+      { sender: { isDestroyed: () => false, send } },
+      { streamId: 's', modelName: 'big' },
+    )
+    while (send.mock.calls.length === 0) await new Promise((resolve) => { setImmediate(resolve) })
+    expect(handlers.get('stream-abort')!({}, 's')).toEqual({ abortedCount: 1 })
+    await pulling
+    expect(signal.aborted).toBe(true)
+    expect(send.mock.calls.map(([, data]) => (data as { type: string }).type)).toEqual(['progress'])
+    expect(streams.size).toBe(0)
+  })
 })
 
 describe('session:write-summary', () => {
@@ -111,7 +247,7 @@ describe('fabric-run-pattern', () => {
     })
     spawn.mockReturnValue(child)
     const send = vi.fn()
-    const handlers = collect((ipcMain) => registerFabricIpc(ipcMain, new Map()))
+    const handlers = collect((ipcMain) => registerFabricIpc(ipcMain, new Map(), () => null))
     const run = handlers.get('fabric-run-pattern')!(
       { sender: { isDestroyed: () => false, send } },
       { streamId: 's', pattern: 'summarize', input: 'text' },
@@ -228,6 +364,8 @@ describe('open-path', () => {
       }),
       findOpenClawRuntime: () => { throw new Error('unused') },
       enforceExecutePermission: () => denied,
+      enforceRunPermission: () => null,
+      enforceAutomaticWritePermission: () => null,
     }))
     return handlers.get('open-path')!({}, target)
   }

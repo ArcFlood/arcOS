@@ -306,9 +306,8 @@ function DiscordConfigTab({ status }: { status: DiscordGatewayStatus }) {
   const [autoRespond, setAutoRespond] = useState(status.autoRespond)
 
   const handleSaveMapping = async () => {
-    await window.electron.discordSetMapping?.(mapping)
-    await window.electron.discordSetMonitored?.([...monitored])
-    await window.electron.discordSetAutoRespond?.(autoRespond)
+    const result = await window.electron.discordSaveConfig?.({ projectMapping: mapping, monitoredChannels: [...monitored], autoRespond })
+    if (result && !result.success) window.alert(`Discord settings were not saved: ${result.error ?? 'Unknown error'}`)
   }
 
   const toggleMonitor = (channelId: string) => {

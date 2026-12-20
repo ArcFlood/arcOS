@@ -246,9 +246,7 @@ declare global {
       discordStatus?: () => Promise<{ success: boolean; status?: DiscordGatewayStatus }>
       discordChannelHistory?: (channelId: string, limit?: number) => Promise<{ success: boolean; messages?: DiscordMessage[]; error?: string }>
       discordSend?: (channelId: string, content: string) => Promise<{ success: boolean; error?: string }>
-      discordSetMapping?: (mapping: Record<string, string>) => Promise<{ success: boolean; error?: string }>
-      discordSetMonitored?: (channelIds: string[]) => Promise<{ success: boolean; error?: string }>
-      discordSetAutoRespond?: (enabled: boolean) => Promise<{ success: boolean; error?: string }>
+      discordSaveConfig?: (config: { projectMapping: Record<string, string>; monitoredChannels: string[]; autoRespond: boolean }) => Promise<{ success: boolean; error?: string }>
       discordSubscribe?: () => Promise<{ success: boolean }>
       discordUnsubscribe?: () => Promise<{ success: boolean }>
       discordOnStatus?: (callback: (status: DiscordGatewayStatus) => void) => () => void
@@ -370,8 +368,9 @@ declare global {
           clear: () => Promise<{ success: boolean; error?: string }>
         }
         settings: {
-          get: (key: string) => Promise<{ success: boolean; value: string | null; error?: string }>
-          set: (key: string, value: string) => Promise<{ success: boolean; error?: string }>
+          /** For 'app-settings', permissionPolicy is the enforced policy. It can differ from the stored or requested one. */
+          get: (key: string) => Promise<{ success: boolean; value: string | null; permissionPolicy?: import('./stores/types').PermissionPolicy; error?: string }>
+          set: (key: string, value: string) => Promise<{ success: boolean; permissionPolicy?: import('./stores/types').PermissionPolicy; error?: string }>
         }
       }
 

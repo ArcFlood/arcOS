@@ -223,10 +223,15 @@ export interface SpendingCsvRow {
   conversationId?: string
 }
 
-export function exportSpendingCsv(records: SpendingCsvRow[], monthStr?: string): string {
-  const month = monthStr ?? new Date().toISOString().slice(0, 7)
+/** The renderer sends the month, so it must match its exact format before it goes in a path. */
+export function spendingCsvPath(month = monthFolder(new Date())): string {
+  if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month)) throw new Error('month must be YYYY-MM')
+  return path.join(SPENDING_ROOT, `${month}_spending.csv`)
+}
+
+export function exportSpendingCsv(records: SpendingCsvRow[], month?: string): string {
+  const filePath = spendingCsvPath(month)
   ensureDir(SPENDING_ROOT)
-  const filePath = path.join(SPENDING_ROOT, `${month}_spending.csv`)
 
   const header = 'id,date,model,amount_usd,conversation_id\n'
   const rows = records

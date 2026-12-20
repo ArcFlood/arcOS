@@ -89,9 +89,33 @@ current source on 2026-06-23, unless the status gives a later date.
 | **C7** | DB multi-statement writes not wrapped in a transaction | Low (durability) | `database/operations.ts` | **Open — verified** |
 | **C8** | No persistent degraded-stage indicator in the UI | Low (UX) | renderer Routing/Trace panels | **Open — needs visual check** |
 | **C9** | `session:read`, `learnings:read` and `audit:read` returned any file the app could read | High, if the renderer is compromised | `sessionHistory.ts`, `audit/auditEngine.ts` | **Fixed 2026-12-20** (each reads only its own folder, through `readFileInside`) |
-| **C10** | The renderer can change its own permission policy through `db:settings:set` | Medium, if the renderer is compromised | `ipc/databaseIpc.ts` | **Open — verified 2026-12-20** (needs a design decision) |
+| **C10** | The renderer can change its own permission policy through `db:settings:set` | Medium, if the renderer is compromised | `ipc/databaseIpc.ts` | **Fixed 2026-12-20** |
+| **C11** | Permanent deletes, Discord settings and sending, Run Audit and automatic records ignored the permission policy | Medium, if the renderer is compromised | `ipc/databaseIpc.ts`, `ipc/discordIpc.ts`, `ipc/auditIpc.ts`, `ipc/hookIpc.ts`, `ipc/pluginIpc.ts`, `ipc/logRoutingIpc.ts`, `discord/discordGateway.ts` | **Fixed 2026-12-20** |
+| **C12** | Permission dialogs name the action but not its content (Discord message text, chat title, settings change), so a compromised renderer can swap the content behind an approval | Medium, if the renderer is compromised | `permissions/policy.ts` | **Open** |
+| **C13** | `hook:emit` accepts any object shape and shows it in every window; `discord:connect` has no policy check; `arcos.log` is never rotated | Low | `ipc/hookIpc.ts`, `ipc/discordIpc.ts`, `logger.ts` | **Open** |
 
 ### Details and proposed fixes
+
+**C11 — Remaining IPC handlers (fixed).** The owner chose these rules:
+
+| Action | Read Only | Ask Each Time | Workspace Only, Unrestricted |
+|---|---|---|---|
+| Delete a conversation, clear spending records | Blocked | Dialog | Allowed |
+| Save Discord settings (one dialog per save), send a Discord message | Blocked | Dialog | Allowed |
+| Discord auto-respond | Paused | Paused | Sends |
+| Run Audit button (the 3 AM audit runs in every mode) | Blocked | Dialog | Allowed |
+| Hook, plugin and routing records | Not saved to disk | Saved, no dialog | Saved |
+| Error log, saving chats and spending | Saved | Saved, no dialog | Saved |
+
+Discord channel ids must be 17 to 20 digits, and `routing:get-entries` accepts only
+`YYYY-MM-DD`. When the in-memory log is full, it drops the oldest entry that is not a
+main-process `trust_gate` entry, so renderer messages cannot push security entries out.
+
+**C10 — Permission policy (fixed).** Every save of `app-settings` goes through
+`saveAppSettings` in `permissions/policy.ts`. A looser policy needs the user's yes in a
+native dialog; if the user declines, the other settings are saved and the policy stays.
+Saved settings that cannot be read count as `readonly`. Only settings that were never
+saved get the `workspace-only` default.
 
 **C2 — `open-path` (fixed).** The handler opens only the exact paths the UI links to
 (OpenClaw workspace, logs and config, the active repository, and hook source files),
@@ -152,13 +176,12 @@ Both the issue's hypotheses and the cold scan agree these are **not** problems:
 
 Security first, then UX, then polish, then the open checks.
 
-1. **C10** — let only the main process loosen the permission policy → `ipc/databaseIpc.ts`
-2. **C5** — lower OpenClaw interactive timeout → `integrations/openclaw/runtime.ts`
-3. **C6** — async vault write → `ipc/memoryIpc.ts`
-4. **C7** — verify/add DB write transactions → `database/operations.ts`
-5. **C8** — confirm persistent degraded-stage UI → renderer Routing/Trace panels
+1. **C5** — lower OpenClaw interactive timeout → `integrations/openclaw/runtime.ts`
+2. **C6** — async vault write → `ipc/memoryIpc.ts`
+3. **C7** — verify/add DB write transactions → `database/operations.ts`
+4. **C8** — confirm persistent degraded-stage UI → renderer Routing/Trace panels
 
-> Still open: 0 critical, 1 medium (C10), 4 low or low-medium (C5–C8). The
+> Still open: 0 critical, 0 medium, 4 low or low-medium (C5–C8). The
 > defensive baseline is strong; the remaining work is hardening edges, not
 > structural rework.
 

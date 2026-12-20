@@ -126,7 +126,11 @@ export default function AnalyticsPanel() {
           </button>
           <button
             onClick={() => {
-              if (window.confirm('Clear all spending records? This cannot be undone.')) clearRecords()
+              if (!window.confirm('Clear all spending records? This cannot be undone.')) return
+              void clearRecords().then(
+                (result) => { if (!result.success) window.alert(`Spending records were not cleared: ${result.error ?? 'Unknown error'}`) },
+                (error) => window.alert(`Spending records were not cleared: ${String(error)}`),
+              )
             }}
             className="btn-danger flex-1 text-xs"
           >

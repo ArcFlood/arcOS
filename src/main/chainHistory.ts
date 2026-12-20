@@ -68,12 +68,20 @@ function ensureDir(dir: string): void {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
 }
 
+/** The renderer sends both values, so each must match its exact format before it goes in a path. */
+export function chainArtifactPath({ savedAt, messageId }: ChainArtifact): string {
+  if (typeof savedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(savedAt)) {
+    throw new Error('savedAt must be an ISO 8601 UTC time')
+  }
+  if (typeof messageId !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(messageId)) {
+    throw new Error('messageId must be a UUID')
+  }
+  return path.join(HISTORY_ROOT, savedAt.slice(0, 7), `${savedAt.slice(0, 10)}_${messageId}_chain.json`)
+}
+
 export function writeChainArtifact(artifact: ChainArtifact): string {
-  const date = artifact.savedAt.slice(0, 10)
-  const month = artifact.savedAt.slice(0, 7)
-  const dir = path.join(HISTORY_ROOT, month)
-  ensureDir(dir)
-  const filePath = path.join(dir, `${date}_${artifact.messageId}_chain.json`)
+  const filePath = chainArtifactPath(artifact)
+  ensureDir(path.dirname(filePath))
   fs.writeFileSync(filePath, `${JSON.stringify(artifact, null, 2)}\n`, 'utf8')
   return filePath
 }

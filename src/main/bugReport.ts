@@ -5,7 +5,8 @@
  * explicit user description and recent log entries. Intentionally excludes
  * message/conversation content and API keys.
  *
- * Submission path: runs `gh issue create` via the gh CLI if available.
+ * Submission path: runs `gh issue create` via the gh CLI if available
+ * and the permission policy allows it.
  * Fallback: saves a .json file to ~/.noah-ai-hub/bug-reports/ and opens it.
  */
 
@@ -16,6 +17,7 @@ import path from 'path'
 import { spawn } from 'child_process'
 import { app } from 'electron'
 import { getLogEntries } from './logger'
+import { enforceExecutePermission } from './permissions/policy'
 
 // ── Types ─────────────────────────────────────────────────────────
 
@@ -287,6 +289,9 @@ async function submitToGitHub(report: BugReport): Promise<BugReportSubmitResult>
       error: 'Could not find ARCOS git repository directory.',
     }
   }
+
+  const denied = enforceExecutePermission('post this bug report to GitHub')
+  if (denied) return { success: false, method: 'github', error: denied.error }
 
   const result = await runCommand(
     'gh',
