@@ -2,6 +2,8 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
 import { confirmImportLayout, confirmOpenLayout, confirmResetWorkspace } from '../../workspace/confirmReset'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
+import IconButton from '../visual/IconButton'
+import { Undo2 } from '../visual/icons'
 
 interface WorkspaceTopBarProps {
   onOpenSettings: () => void
@@ -28,6 +30,8 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
   const duplicateSavedLayout = useWorkspaceStore((s) => s.duplicateSavedLayout)
   const deleteSavedLayout = useWorkspaceStore((s) => s.deleteSavedLayout)
   const redockAllPanels = useWorkspaceStore((s) => s.redockAllPanels)
+  const undo = useWorkspaceStore((s) => s.undo)
+  const canUndo = useWorkspaceStore((s) => (s.undoSteps[s.activePageId ?? '']?.length ?? 0) > 0)
 
   const detachedModules = useMemo(() => layout.modules.filter((module) => module.detached), [layout.modules])
   const detachedPanelDefs = useMemo(() => detachedModules.map((module) => ({
@@ -53,6 +57,8 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
     setNaming(null)
     setOpenMenu((current) => current === menu ? null : menu)
   }
+
+  useEffect(() => window.electron?.onMenuEvent?.('menu:undo-layout', undo), [undo])
 
   useEffect(() => {
     if (!openMenu) return
@@ -82,6 +88,16 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
           else closeMenu()
         }}
       >
+        <IconButton
+          icon={Undo2}
+          label="Undo layout change"
+          tooltip="Undo layout change (Option+Cmd+Z)"
+          disabledReason={canUndo ? undefined : 'Nothing to undo on this page'}
+          onClick={() => {
+            setOpenMenu(null)
+            undo()
+          }}
+        />
         <MenuButton label={`Pages: ${activePage?.label ?? 'Page 1'}`} open={openMenu === 'pages'} onClick={() => toggleMenu('pages')}>
           <MenuItem
             label="New Page"

@@ -210,10 +210,10 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 20: Undo button and menu item (S)
 
-- [ ] The top bar button and Option+Cmd+Z undo the last layout change
-- [ ] Cmd+Z still undoes typing
+- [x] The top bar button and Option+Cmd+Z undo the last layout change
+- [x] Cmd+Z still undoes typing
 - Verify: In the real app: the demo has no native menu
-- Files: `src/main/windows/appMenu.ts`, `src/preload/preload.ts`, `src/renderer/components/Layout.tsx`, `src/renderer/components/workspace/WorkspaceTopBar.tsx`
+- Files: `src/main/windows/appMenu.ts`, `src/preload/preload.ts`, `src/renderer/components/visual/icons.ts`, `src/renderer/components/workspace/WorkspaceTopBar.tsx`
 - Depends on: Task 19
 
 ## Task 21: Arrange by keyboard (M)

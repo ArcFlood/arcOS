@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import WorkspaceTopBar from './WorkspaceTopBar'
@@ -70,5 +70,50 @@ describe('asking before replacing the page', () => {
     openLayouts(true)
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${button}`) }))
     await waitFor(() => expect(panels()).toEqual(after))
+  })
+})
+
+describe('Undo button', () => {
+  const before = { id: 'tools-1', panelId: 'tools' as const, x: 0, y: 0, w: 6, h: 11 }
+  const undoButton = () => screen.getByRole('button', { name: 'Undo layout change' })
+  const changeLayout = () => {
+    useWorkspaceStore.getState().createPage()
+    useWorkspaceStore.setState({ layout: { modules: [before] } })
+    useWorkspaceStore.getState().arrangeModules([{ ...before, x: 6 }])
+  }
+
+  it('undoes the last layout change', () => {
+    changeLayout()
+    render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+    fireEvent.click(undoButton())
+    expect(useWorkspaceStore.getState().layout.modules[0].x).toBe(0)
+  })
+
+  it('says why it does nothing when there is nothing to undo on this page', () => {
+    changeLayout()
+    useWorkspaceStore.getState().createPage()
+    render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+    expect(undoButton().getAttribute('aria-disabled')).toBe('true')
+    expect(undoButton().getAttribute('aria-description')).toBe('Nothing to undo on this page')
+  })
+
+  it('closes an open menu', () => {
+    changeLayout()
+    render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Pages:/ }))
+    fireEvent.click(undoButton())
+    expect(screen.getByRole('button', { name: /^Pages:/ }).getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('undoes the last layout change from the Edit menu', () => {
+    let menuUndo = () => {}
+    Object.assign(window, { electron: { onMenuEvent: (channel: string, callback: () => void) => {
+      if (channel === 'menu:undo-layout') menuUndo = callback
+      return () => {}
+    } } })
+    changeLayout()
+    render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+    act(() => menuUndo())
+    expect(useWorkspaceStore.getState().layout.modules[0].x).toBe(0)
   })
 })

@@ -84,7 +84,7 @@ contextBridge.exposeInMainWorld('electron', {
 
   // Menu events (main → renderer)
   onMenuEvent: (channel: string, callback: () => void) => {
-    const allowed = ['menu:new-chat', 'menu:open-settings', 'menu:export-conversation', 'menu:open-log', 'menu:open-history', 'menu:open-bug-report']
+    const allowed = ['menu:new-chat', 'menu:open-settings', 'menu:export-conversation', 'menu:open-log', 'menu:open-history', 'menu:open-bug-report', 'menu:undo-layout']
     if (!allowed.includes(channel)) return () => {}
     const handler = () => callback()
     ipcRenderer.on(channel, handler)

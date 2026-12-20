@@ -44,6 +44,12 @@ export function buildAppMenu(win: BrowserWindow, isDev: boolean): void {
       submenu: [
         { role: 'undo' },
         { role: 'redo' },
+        // Option+Cmd+Z, so Cmd+Z stays with text fields.
+        {
+          label: 'Undo Layout Change',
+          accelerator: 'Alt+CmdOrCtrl+Z',
+          click: () => win.webContents.send('menu:undo-layout'),
+        },
         { type: 'separator' },
         { role: 'cut' },
         { role: 'copy' },
