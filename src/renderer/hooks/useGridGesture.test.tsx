@@ -7,9 +7,10 @@ import type { WorkspaceGridModule } from '../workspace/types'
 // Counts how often module contents are built, so a rebuilt Terminal (lost draft, scroll or reply) shows up.
 const contents = vi.hoisted(() => ({ mounts: 0 }))
 vi.mock('../components/workspace/WorkspacePanelContent', () => ({
-  default: function Content() {
+  // Cost's content takes focus as it appears, as a new Terminal's draft does.
+  default: function Content({ panelId }: { panelId: string }) {
     useEffect(() => { contents.mounts += 1 }, [])
-    return <textarea aria-label="Draft" />
+    return <textarea aria-label="Draft" autoFocus={panelId === 'cost'} />
   },
 }))
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
@@ -374,5 +375,202 @@ describe('cancelling a drag', () => {
     drop(68, 35)
     expect(modules()[0]).toMatchObject({ x: 6, y: 3 })
     expect(modules()[1]).toMatchObject({ title: 'Renamed' })
+  })
+})
+
+describe('arranging by keyboard', () => {
+  const moveButton = (name = 'Tools') => screen.getByRole('button', { name: `Move ${name}` })
+  const key = (name: string, shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key: name, shiftKey })
+  const status = (id = 'a') => section(id).querySelector('[role="status"]')!.textContent
+  const begin = () => {
+    act(() => moveButton().focus())
+    key('Enter')
+  }
+
+  it('moves with arrows, resizes with Shift+arrows and keeps it with Enter', () => {
+    show(a, b)
+    begin()
+    expect(status()).toBe('Arranging Tools. Arrows move, Shift+arrows resize, Enter keeps, Escape cancels.')
+    expect(cells(outline()!)).toEqual([0, 0, 6, 11])
+    key('ArrowDown')
+    key('ArrowDown')
+    key('ArrowRight', true)
+    expect(cells(outline()!)).toEqual([0, 2, 7, 11])
+    expect(status()).toBe('Tools: column 1, row 3, 7 by 11')
+    expect(modules()).toEqual([a, b])
+
+    key('Enter')
+    expect(modules()).toEqual([{ ...a, y: 2, w: 7 }, { ...b, y: 13 }])
+    expect(outline()).toBeNull()
+    expect(status()).toBe('Tools placed')
+    expect(document.activeElement).toBe(moveButton())
+  })
+
+  it('puts back a module it pushed once it moves off it, and writes nothing when it ends where it started', () => {
+    show(a, b)
+    const layout = useWorkspaceStore.getState().layout
+    begin()
+    for (let i = 0; i < 6; i++) key('ArrowRight')
+    expect(cells(section('b'))).toEqual([6, 11, 6, 11])
+    for (let i = 0; i < 6; i++) key('ArrowLeft')
+    expect(cells(section('b'))).toEqual([6, 0, 6, 11])
+    key('Enter')
+    expect(useWorkspaceStore.getState().layout).toBe(layout)
+  })
+
+  it('stops at the sides, the top and the minimum size', () => {
+    show(a)
+    begin()
+    key('ArrowLeft')
+    key('ArrowUp')
+    for (let i = 0; i < 5; i++) key('ArrowLeft', true)
+    for (let i = 0; i < 10; i++) key('ArrowUp', true)
+    expect(cells(outline()!)).toEqual([0, 0, 3, 5])
+    expect(status()).toBe('Tools cannot go further')
+  })
+
+  it('cancels on Escape, and nothing behind it hears the keys it uses', () => {
+    show(a, b)
+    const layout = useWorkspaceStore.getState().layout
+    const behind = vi.fn()
+    window.addEventListener('keydown', behind)
+    begin()
+    key('ArrowDown')
+    key('ArrowDown', true)
+    key('Escape')
+    window.removeEventListener('keydown', behind)
+    expect(behind).not.toHaveBeenCalled()
+    expect(outline()).toBeNull()
+    expect(useWorkspaceStore.getState().layout).toBe(layout)
+    expect(status()).toBe('Tools move cancelled')
+  })
+
+  it('leaves arrows to the app until Enter starts arranging', () => {
+    show(a, b)
+    const behind = vi.fn()
+    window.addEventListener('keydown', behind)
+    act(() => moveButton().focus())
+    key('ArrowDown')
+    window.removeEventListener('keydown', behind)
+    expect(behind).toHaveBeenCalledOnce()
+    expect(outline()).toBeNull()
+  })
+
+  it('cancels when focus leaves the move button', () => {
+    show(a, b)
+    begin()
+    key('ArrowDown')
+    act(() => moveButton('Routing').focus())
+    expect(outline()).toBeNull()
+    expect(status()).toBe('Tools move cancelled')
+    key('ArrowDown')
+    expect(outline()).toBeNull()
+    expect(modules()).toEqual([a, b])
+  })
+
+  it('cancels when the layout changes some other way, such as a module shortcut, and keeps that change', () => {
+    show(a, b)
+    begin()
+    key('ArrowDown')
+    act(() => useWorkspaceStore.getState().showPanel('memory'))
+    expect(outline()).toBeNull()
+    expect(modules().map((m) => m.panelId)).toEqual(['tools', 'routing', 'memory'])
+    expect(modules().slice(0, 2)).toEqual([a, b])
+  })
+
+  it('cancels when the layout changes while focus stays put, such as Undo from the menu, and keeps that change', () => {
+    show(a, b)
+    begin()
+    key('ArrowDown')
+    act(() => useWorkspaceStore.getState().arrangeModules([a, { ...b, x: 12 }]))
+    expect(document.activeElement).toBe(moveButton())
+    expect(outline()).toBeNull()
+    expect(status()).toBe('Tools move cancelled')
+    key('Enter')
+    expect(modules()).toEqual([a, { ...b, x: 12 }])
+  })
+
+  it('cancels when the window loses focus', () => {
+    show(a, b)
+    begin()
+    key('ArrowDown')
+    fireEvent.blur(window)
+    expect(outline()).toBeNull()
+    expect(status()).toBe('Tools move cancelled')
+  })
+
+  it('says it cancelled when a mouse press ends arranging', () => {
+    show(a, b)
+    begin()
+    key('ArrowDown')
+    press(section('b').querySelector('header')!, 70, 5)
+    expect(status()).toBe('Tools move cancelled')
+  })
+
+  it('ignores Enter with Command while arranging, so the moves so far are kept', () => {
+    show(a, b)
+    begin()
+    key('ArrowDown')
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter', metaKey: true })
+    expect(cells(outline()!)).toEqual([0, 1, 6, 11])
+    expect(status()).toBe('Tools: column 1, row 2, 6 by 11')
+  })
+
+  it('cancels on the first Escape after its tooltip has opened', () => {
+    vi.useFakeTimers()
+    try {
+      show(a, b)
+      act(() => moveButton().focus())
+      act(() => { vi.advanceTimersByTime(500) })
+      expect(screen.getByRole('tooltip')).toBeTruthy()
+      key('Enter')
+      expect(screen.queryByRole('tooltip')).toBeNull()
+      key('ArrowDown')
+      key('Escape')
+      expect(outline()).toBeNull()
+      expect(status()).toBe('Tools move cancelled')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('starts a mouse drag from the move button too, because it is part of the title bar', () => {
+    show(a, b)
+    press(moveButton(), 5, 5)
+    moveTo(68, 35)
+    drop(68, 35)
+    expect(modules()[0]).toMatchObject({ x: 6, y: 3 })
+  })
+})
+
+describe('keeping focus', () => {
+  it('focuses a module when it is added', () => {
+    show(a, b)
+    act(() => useWorkspaceStore.getState().showPanel('memory'))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Memory Search' }))
+  })
+
+  it('leaves focus in a new module\'s content when that content takes it, as a Terminal\'s draft does', () => {
+    show(a, b)
+    act(() => useWorkspaceStore.getState().showPanel('cost'))
+    expect(document.activeElement).toBe(section(modules()[2].id).querySelector('textarea'))
+  })
+
+  it('focuses the nearest module left when the focused one goes', () => {
+    const far: WorkspaceGridModule = { id: 'c', panelId: 'memory', x: 18, y: 0, w: 6, h: 11 }
+    show(a, b, far)
+    const remove = section('b').querySelector<HTMLButtonElement>('[aria-label="Remove module"]')!
+    act(() => remove.focus())
+    fireEvent.click(remove)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Tools' }))
+  })
+
+  it('focuses the nearest module left when the focused one is detached', () => {
+    const far: WorkspaceGridModule = { id: 'c', panelId: 'memory', x: 18, y: 0, w: 6, h: 11 }
+    show(a, b, far)
+    const detach = section('c').querySelector<HTMLButtonElement>('[aria-label="Detach module"]')!
+    act(() => detach.focus())
+    fireEvent.click(detach)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Routing' }))
   })
 })

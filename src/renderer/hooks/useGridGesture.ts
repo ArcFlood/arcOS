@@ -5,13 +5,17 @@ import { drag, MIN_H, MIN_W, span, swap } from '../workspace/gridGeometry'
 import type { WorkspaceGridModule } from '../workspace/types'
 
 export type Side = -1 | 0 | 1
-export type StartGesture = (event: React.MouseEvent<HTMLElement>, moduleId: string, sideX: Side, sideY: Side) => void
+/** A press on a title bar or handle, or a key on a title bar's move button. */
+export type StartGesture = (
+  event: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>, moduleId: string, sideX: Side, sideY: Side,
+) => void
 
 /** A press becomes a drag only after this many pixels, so a click on a title bar moves nothing. */
 export const DRAG_AFTER_PX = 4
 /** Within this many pixels of the page's top or bottom, a drag scrolls the page by STEP each frame. */
 const SCROLL_EDGE_PX = 40
 const SCROLL_STEP_PX = 12
+const ARROW_STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
 /** Where every docked module would be if the drag of `id` ended now. */
 export interface GridPreview {
@@ -25,19 +29,88 @@ const placesKey = () => {
   return JSON.stringify([activePageId, layout.modules.filter((m) => !m.detached).map(({ id, x, y, w, h }) => [id, x, y, w, h])])
 }
 
+/** Calls `end` on any other layout change. That change has already been applied, so ending restores nothing over it. */
+const endOnOtherChange = (end: () => void) => {
+  const startKey = placesKey()
+  return useWorkspaceStore.subscribe((state, before) => {
+    if ((state.layout !== before.layout || state.activePageId !== before.activePageId) && placesKey() !== startKey) end()
+  })
+}
+
 /**
  * Moves (sides 0, 0) or resizes a module. The module follows the pointer by the pixel, and the preview holds where it
  * and the modules it pushes will land. The store changes once, on drop. A move onto another module's title bar, as it
  * was at the start, swaps the two. Escape, losing the pointer or the window, or any other layout change, such as a
  * shortcut, cancels it and restores the start.
+ * By keyboard, Enter on the move button starts arranging: arrows move, Shift+arrows resize, Enter keeps, and Escape,
+ * leaving the button or another layout change cancels. Each result is announced in the module's status line.
  */
 export function useGridGesture(): { preview: GridPreview | null; start: StartGesture } {
   const [preview, setPreview] = useState<GridPreview | null>(null)
   const stop = useRef<() => void>()
   useEffect(() => () => stop.current?.(), [])
 
+  const arrange = useCallback((event: React.KeyboardEvent<HTMLElement>, moduleId: string) => {
+    const button = event.currentTarget
+    const status = button.closest('[data-grid-module]')?.querySelector('[role="status"]')
+    const startLayout = useWorkspaceStore.getState().layout.modules.filter((module) => !module.detached)
+    if (event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.altKey || !status || !startLayout.some((module) => module.id === moduleId)) return
+    // Also stops the Enter from clicking the button.
+    event.preventDefault()
+    event.stopPropagation()
+    stop.current?.()
+    const title = button.textContent ?? ''
+    const say = (text: string) => { status.textContent = text }
+    let modules = startLayout
+
+    const end = () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('blur', cancel)
+      button.removeEventListener('blur', cancel)
+      unsubscribe()
+      setPreview(null)
+      stop.current = undefined
+    }
+    const cancel = () => {
+      end()
+      say(`${title} move cancelled`)
+    }
+
+    // On window and capturing, so these keys reach nothing else: the app-wide arrow keys that move focus pause meanwhile.
+    const onKey = (next: KeyboardEvent) => {
+      const step = ARROW_STEPS[next.key]
+      if (next.metaKey || next.ctrlKey || next.altKey || (!step && next.key !== 'Enter' && next.key !== 'Escape')) return
+      next.stopImmediatePropagation()
+      next.preventDefault()
+      if (next.key === 'Escape') return cancel()
+      if (next.key === 'Enter') {
+        end()
+        if (JSON.stringify(modules) !== JSON.stringify(startLayout)) useWorkspaceStore.getState().arrangeModules(modules)
+        return say(`${title} placed`)
+      }
+      const side = next.shiftKey ? 1 : 0
+      const box = modules.find((module) => module.id === moduleId)!
+      // From the start layout with only this module changed, so modules it no longer covers go back.
+      modules = drag(startLayout.map((module) => (module.id === moduleId ? box : module)), moduleId, side, side, ...step)
+      const placed = modules.find((module) => module.id === moduleId)!
+      // A live region does not read the same text twice, so a key that changes nothing says so.
+      if (placed.x === box.x && placed.y === box.y && placed.w === box.w && placed.h === box.h) return say(`${title} cannot go further`)
+      setPreview({ id: moduleId, modules })
+      say(`${title}: column ${placed.x + 1}, row ${placed.y + 1}, ${placed.w} by ${placed.h}`)
+    }
+
+    const unsubscribe = endOnOtherChange(cancel)
+    stop.current = cancel
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('blur', cancel)
+    button.addEventListener('blur', cancel)
+    setPreview({ id: moduleId, modules })
+    say(`Arranging ${title}. Arrows move, Shift+arrows resize, Enter keeps, Escape cancels.`)
+  }, [])
+
   const start = useCallback<StartGesture>((event, moduleId, sideX, sideY) => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest('button, [data-keyboard-menu]')) return
+    if ('key' in event) return arrange(event, moduleId)
+    if (event.button !== 0 || (event.target as HTMLElement).closest('button:not([data-move]), [data-keyboard-menu]')) return
     const frame = event.currentTarget.closest<HTMLElement>('[data-grid-module]')
     const grid = frame?.closest<HTMLElement>('[data-arcos-grid-shell]')
     const scroller = grid?.parentElement
@@ -142,18 +215,14 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
       end()
     }
 
-    // Any other layout change has already been applied, so ending here restores the start without writing over it.
-    const startKey = placesKey()
-    const unsubscribe = useWorkspaceStore.subscribe((state, before) => {
-      if ((state.layout !== before.layout || state.activePageId !== before.activePageId) && placesKey() !== startKey) end()
-    })
+    const unsubscribe = endOnOtherChange(end)
 
     stop.current = end
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', end)
-  }, [])
+  }, [arrange])
 
   return { preview, start }
 }

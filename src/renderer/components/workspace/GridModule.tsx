@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useRef, useState } from 'react'
+import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import { useConversationStore } from '../../stores/conversationStore'
 import { useMessageQueueStore } from '../../stores/messageQueueStore'
@@ -8,6 +8,7 @@ import { WorkspacePanelId } from '../../workspace/types'
 import { archiveConversationToMemory } from '../../utils/exportConversation'
 import type { Side, StartGesture } from '../../hooks/useGridGesture'
 import Tooltip from '../visual/Tooltip'
+import { Move } from '../visual/icons'
 import PanelErrorBoundary from './PanelErrorBoundary'
 import WorkspacePanelContent from './WorkspacePanelContent'
 
@@ -60,6 +61,9 @@ export default memo(function GridModule({
   const removeQueuedMessagesForConversation = useMessageQueueStore((s) => s.removeForConversation)
   const removeQueuedMessagesForModule = useMessageQueueStore((s) => s.removeForModule)
   const frameRef = useRef<HTMLElement | null>(null)
+  const moveRef = useRef<HTMLButtonElement | null>(null)
+  const place = useRef({ x, y })
+  place.current = { x, y }
   const closeMenuRef = useRef<HTMLDivElement | null>(null)
   const closeMenuItemsRef = useRef<Array<HTMLButtonElement | null>>([])
   const panel = WORKSPACE_PANELS.find((entry) => entry.id === panelId)
@@ -125,10 +129,22 @@ export default memo(function GridModule({
     }
   }, [module, selectedSession, removeModule, deleteConversation, closeConversation, removeQueuedMessagesForConversation, removeQueuedMessagesForModule])
 
-  // A module just added may be below the fold.
+  // A module just added may be below the fold. It takes focus, unless its content, such as a Terminal's draft, already did.
   useEffect(() => {
-    if (revealModuleId === moduleId) frameRef.current?.scrollIntoView?.({ block: 'nearest' })
+    if (revealModuleId !== moduleId) return
+    frameRef.current?.scrollIntoView?.({ block: 'nearest' })
+    if (!frameRef.current?.contains(document.activeElement)) moveRef.current?.focus()
   }, [revealModuleId, moduleId])
+
+  // Runs before the module leaves the page, so focus inside it can go to the nearest module left instead of being lost.
+  useLayoutEffect(() => () => {
+    if (!frameRef.current?.contains(document.activeElement)) return
+    const { x: fromX, y: fromY } = place.current
+    const nearest = useWorkspaceStore.getState().layout.modules
+      .filter((entry) => !entry.detached && entry.id !== moduleId)
+      .sort((p, q) => Math.hypot(p.x - fromX, p.y - fromY) - Math.hypot(q.x - fromX, q.y - fromY))[0]
+    if (nearest) document.querySelector<HTMLElement>(`[data-grid-module="${nearest.id}"] [data-move]`)?.focus()
+  }, [moduleId])
 
   useEffect(() => {
     if (!closePromptOpen) return
@@ -217,7 +233,22 @@ export default memo(function GridModule({
         onMouseDown={(event) => onDragStart(event, moduleId, 0, 0)}
       >
         <div className="min-w-0">
-          <h2 className={`truncate text-sm font-semibold ${isTerminal && !isActiveTerminal ? 'text-text-muted' : 'text-text'}`}>{terminalTitle}</h2>
+          <h2 className={`truncate text-sm font-semibold ${isTerminal && !isActiveTerminal ? 'text-text-muted' : 'text-text'}`}>
+            <Tooltip text="Press Enter, then arrows to move and Shift+arrows to resize">
+              <button
+                ref={moveRef}
+                type="button"
+                data-move
+                aria-label={`Move ${terminalTitle}`}
+                onKeyDown={(event) => onDragStart(event, moduleId, 0, 0)}
+                className="flex max-w-full cursor-move items-center gap-1.5 rounded-sm"
+              >
+                <Move aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                <span className="truncate">{terminalTitle}</span>
+              </button>
+            </Tooltip>
+          </h2>
+          <span role="status" className="sr-only" />
         </div>
         <div className="relative ml-3 flex items-center gap-1">
           <Tooltip text="Detach module">

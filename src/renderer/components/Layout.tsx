@@ -16,6 +16,7 @@ import { useTraceStore } from '../stores/traceStore'
 import { WorkspacePanelId } from '../workspace/types'
 import { archiveConversationToMemory } from '../utils/exportConversation'
 import useAppBootstrap from '../hooks/useAppBootstrap'
+import { shortcutKey } from '../utils/shortcutKey'
 
 const ARCOS_TOTAL_APP_SECONDS_KEY = 'arcos-total-app-seconds'
 
@@ -31,7 +32,8 @@ function matchesModuleShortcut(event: KeyboardEvent, shortcutId?: string): boole
     (wantsMod ? event.metaKey || event.ctrlKey : !event.metaKey && !event.ctrlKey) &&
     event.altKey === wantsAlt &&
     event.shiftKey === wantsShift &&
-    event.key.toLowerCase() === key
+    // Also the symbol itself, so a shortcut saved before Option keys were named by their letter still works.
+    [shortcutKey(event), event.key.toLowerCase()].includes(key)
   )
 }
 

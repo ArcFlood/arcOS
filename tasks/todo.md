@@ -218,10 +218,10 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 21: Arrange by keyboard (M)
 
-- [ ] Enter, arrows, Shift+arrows, Enter or Escape do everything the mouse can
-- [ ] Focus is never lost when a module appears or goes
-- [ ] Settings refuses shortcuts ARCOS already uses
-- [ ] Each result is announced to screen readers
+- [x] Enter, arrows, Shift+arrows, Enter or Escape do everything the mouse can
+- [x] Focus is never lost when a module appears or goes
+- [x] Settings refuses shortcuts ARCOS already uses
+- [x] Each result is announced to screen readers
 - Verify: Component tests for each key; try it with VoiceOver
 - Files: `src/renderer/hooks/useGridGesture.ts`, `src/renderer/components/workspace/GridModule.tsx`, `src/renderer/components/Layout.tsx`, `src/renderer/components/settings/SettingsPanel.tsx`, `src/renderer/hooks/useGridGesture.test.tsx`
 - Depends on: Task 19
