@@ -73,7 +73,12 @@ export function registerModelStreamingIpc(
 
         for (const line of lines.map((entry) => entry.trim()).filter(Boolean)) {
           try {
-            const data = JSON.parse(line) as { message?: { content?: string; thinking?: string }; done?: boolean; eval_count?: number }
+            const data = JSON.parse(line) as { message?: { content?: string; thinking?: string }; done?: boolean; eval_count?: number; error?: string }
+            if (data.error) {
+              log.error('Ollama stream error', data.error)
+              emit({ type: 'error', error: data.error })
+              return
+            }
             if (data.message?.thinking) emit({ type: 'thinking', token: data.message.thinking })
             if (data.message?.content) {
               fullText += data.message.content
@@ -93,7 +98,12 @@ export function registerModelStreamingIpc(
       const finalLine = buffer.trim()
       if (finalLine) {
         try {
-          const data = JSON.parse(finalLine) as { message?: { content?: string; thinking?: string }; done?: boolean; eval_count?: number }
+          const data = JSON.parse(finalLine) as { message?: { content?: string; thinking?: string }; done?: boolean; eval_count?: number; error?: string }
+          if (data.error) {
+            log.error('Ollama stream error', data.error)
+            emit({ type: 'error', error: data.error })
+            return
+          }
           if (data.message?.thinking) emit({ type: 'thinking', token: data.message.thinking })
           if (data.message?.content) {
             fullText += data.message.content
@@ -315,7 +325,7 @@ export function registerModelStreamingIpc(
           }
         }
       }
-      emit({ type: 'done' })
+      emit({ type: 'error', error: 'Ollama download ended before it finished. Try again.' })
     } catch (e) {
       if ((e as Error).name !== 'AbortError') {
         emit({ type: 'error', error: String(e) })

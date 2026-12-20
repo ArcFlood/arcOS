@@ -85,6 +85,18 @@ describe('ollama-stream-start', () => {
     expect(fetchMock).toHaveBeenCalledOnce()
     expect(events).toEqual([expect.objectContaining({ type: 'error' })])
   })
+
+  it('reports an error Ollama sends after some tokens and stops', async () => {
+    const events = await run((async () => new Response(
+      '{"message":{"content":"par"}}\n{"error":"model runner crashed"}\n{"message":{"content":"x"},"done":true}\n',
+    )) as typeof fetch)
+    expect(events).toEqual([{ type: 'token', token: 'par' }, { type: 'error', error: 'model runner crashed' }])
+  })
+
+  it('reports a final error line that has no newline', async () => {
+    const events = await run((async () => new Response('{"error":"model runner crashed"}')) as typeof fetch)
+    expect(events).toEqual([{ type: 'error', error: 'model runner crashed' }])
+  })
 })
 
 describe('ollama-pull-model', () => {
@@ -125,6 +137,39 @@ describe('ollama-pull-model', () => {
       { type: 'progress', status: 'pulling', total: 10, completed: 5 },
       { type: 'done' },
     ])
+  })
+
+  it('reports an error when the download ends without success', async () => {
+    expect(await pull('{"status":"pulling","total":10,"completed":5}\n')).toEqual([
+      { type: 'progress', status: 'pulling', total: 10, completed: 5 },
+      { type: 'error', error: expect.stringContaining('ended before') },
+    ])
+  })
+
+  it('stops a download quietly when the user aborts it', async () => {
+    let signal!: AbortSignal
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      signal = init.signal!
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"status":"pulling","total":10,"completed":5}\n'))
+          signal.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')))
+        },
+      }))
+    })
+    const send = vi.fn()
+    const streams = new Map<string, AbortController>()
+    const handlers = collect((ipcMain) => registerModelStreamingIpc(ipcMain, streams, () => '', () => null))
+    const pulling = handlers.get('ollama-pull-model')!(
+      { sender: { isDestroyed: () => false, send } },
+      { streamId: 's', modelName: 'big' },
+    )
+    while (send.mock.calls.length === 0) await new Promise((resolve) => { setImmediate(resolve) })
+    expect(handlers.get('stream-abort')!({}, 's')).toEqual({ abortedCount: 1 })
+    await pulling
+    expect(signal.aborted).toBe(true)
+    expect(send.mock.calls.map(([, data]) => (data as { type: string }).type)).toEqual(['progress'])
+    expect(streams.size).toBe(0)
   })
 })
 
