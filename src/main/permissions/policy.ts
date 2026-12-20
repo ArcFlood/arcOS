@@ -79,6 +79,7 @@ export function saveAppSettings(value: string): PermissionPolicy {
   const looser = STRICTEST_FIRST.indexOf(requested) > STRICTEST_FIRST.indexOf(current)
   const saved = looser && !confirmLooserPolicy(current, requested) ? current : requested
   setSetting(APP_SETTINGS_DB_KEY, JSON.stringify({ ...settings, permissionPolicy: saved }))
+  if (saved !== current) forgetRunAnswers()
   return saved
 }
 
@@ -151,6 +152,8 @@ function resolvePermissionRoots(): string[] {
     app.getAppPath(),
     app.getPath('userData'),
     path.join(os.homedir(), 'Documents', 'AI Project'),
+    path.join(os.homedir(), '.noah-ai-hub', 'history', 'chains'),
+    path.join(os.homedir(), '.noah-ai-hub', 'history', 'spending'),
     ...getExtraRoots(),
   ]
     .filter(Boolean)
@@ -166,13 +169,9 @@ export function canonicalPathAllowMissing(targetPath: string): string {
   try {
     return fs.realpathSync.native(targetPath)
   } catch {
-    const parent = path.dirname(targetPath)
-    const base = path.basename(targetPath)
-    try {
-      return path.join(fs.realpathSync.native(parent), base)
-    } catch {
-      return path.resolve(targetPath)
-    }
+    const resolved = path.resolve(targetPath)
+    const parent = path.dirname(resolved)
+    return parent === resolved ? resolved : path.join(canonicalPathAllowMissing(parent), path.basename(resolved))
   }
 }
 
@@ -184,13 +183,7 @@ export function readFileInside(root: string, filePath: string): string {
 }
 
 function canonicalRoots(): string[] {
-  return resolvePermissionRoots().map((root) => {
-    try {
-      return fs.realpathSync.native(root)
-    } catch {
-      return root
-    }
-  })
+  return resolvePermissionRoots().map(canonicalPathAllowMissing)
 }
 
 function requestPermissionApproval(
@@ -198,12 +191,13 @@ function requestPermissionApproval(
   policy: PermissionPolicy,
   requiredPolicy: PermissionPolicy,
   targetPath?: string,
+  untilQuit = false,
 ): boolean {
   if (policy !== 'ask') return false
   const mainWindow = getMainWindow()
   const options: Electron.MessageBoxSyncOptions = {
     type: 'warning',
-    buttons: ['Allow Once', 'Deny'],
+    buttons: [untilQuit ? 'Allow Until ARCOS Quits' : 'Allow Once', 'Deny'],
     defaultId: 1,
     cancelId: 1,
     title: 'ARCOS Permission Approval',
@@ -212,16 +206,19 @@ function requestPermissionApproval(
       `Active policy: ${policy}`,
       `Required policy: ${requiredPolicy}`,
       targetPath ? `Target: ${targetPath}` : null,
+      untilQuit ? 'Either answer lasts until ARCOS quits or the permission policy changes.' : null,
     ].filter(Boolean).join('\n'),
   }
   const result = mainWindow ? dialog.showMessageBoxSync(mainWindow, options) : dialog.showMessageBoxSync(options)
   const approved = result === 0
+  const reason = approved ? `User approved this action ${untilQuit ? 'until ARCOS quits' : 'once'}.` : 'User denied this action.'
+  if (approved) appendLog('info', 'main', `${reason} Action: ${action}`, targetPath, 'trust_gate')
   notifyPermissionEvent({
     action,
     outcome: approved ? 'approved' : 'denied',
     activePolicy: policy,
     requiredPolicy,
-    reason: approved ? 'User approved this action once.' : 'User denied this action.',
+    reason,
     targetPath,
   })
   return approved
@@ -238,10 +235,37 @@ export function enforceWritePermission(action: string, targetPath?: string): Per
       ? null
       : permissionDenied(action, policy, targetPath ? 'unrestricted' : 'workspace-only', 'User denied this action.', targetPath)
   }
-  if (!targetPath) return null
+  return targetPath ? checkApprovedRoots(action, targetPath, policy) : null
+}
+
+function checkApprovedRoots(action: string, targetPath: string, policy: PermissionPolicy): PermissionDeniedResult | null {
   const resolved = canonicalPathAllowMissing(targetPath)
   const allowed = canonicalRoots().some((root) => isPathInside(root, resolved))
   return allowed ? null : permissionDenied(`${action} outside approved workspace roots`, policy, 'unrestricted', `Path is outside approved workspace roots: ${resolved}`, targetPath)
+}
+
+/** For records ARCOS saves by itself after each reply, at a path it built. Like workspace-only, ask mode does not prompt. */
+export function enforceAutomaticWritePermission(action: string, targetPath: string): PermissionDeniedResult | null {
+  const policy = getPermissionPolicy()
+  return policy === 'ask' ? checkApprovedRoots(action, targetPath, policy) : enforceWritePermission(action, targetPath)
+}
+
+const runAnswers = new Map<string, boolean>()
+
+/** Call this when the permission policy changes. */
+export function forgetRunAnswers(): void {
+  runAnswers.clear()
+}
+
+/** For steps that run on most chat messages. Ask mode prompts once for each action and keeps the answer until ARCOS quits. */
+export function enforceRunPermission(action: string): PermissionDeniedResult | null {
+  const policy = getPermissionPolicy()
+  if (policy !== 'ask') return enforceExecutePermission(action)
+  const approved = runAnswers.get(action) ?? requestPermissionApproval(action, policy, 'workspace-only', undefined, true)
+  runAnswers.set(action, approved)
+  return approved
+    ? null
+    : permissionDenied(action, policy, 'workspace-only', `User denied this action: ${action}. ARCOS asks again after it restarts or the permission policy changes.`)
 }
 
 /** Pass `unattended` when no person started the action: ask mode then refuses instead of showing a dialog that blocks the app. */

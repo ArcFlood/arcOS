@@ -1,0 +1,63 @@
+import fs from 'fs'
+import type { IpcMain } from 'electron'
+import { afterAll, beforeEach, expect, it, vi } from 'vitest'
+
+// The log is under the home folder, so use a temporary one. Set before the modules load.
+const home = vi.hoisted(() => {
+  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcos-log-`)
+  process.env.HOME = dir
+  return dir
+})
+vi.mock('electron', () => ({ shell: {} }))
+
+import { registerLogRoutingIpc } from './ipc/logRoutingIpc'
+import { appendLog, getLogEntries, getLogFilePath } from './logger'
+
+const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+registerLogRoutingIpc({ handle: (name: string, handler: never) => handlers.set(name, handler) } as unknown as IpcMain)
+const rendererLog = (message: string, category?: string, detail?: string) =>
+  handlers.get('log:append')!({}, 'warn', message, detail, category)
+const clear = () => handlers.get('log:clear')!({})
+const fileLines = () => fs.readFileSync(getLogFilePath(), 'utf8').split('\n').filter(Boolean)
+
+beforeEach(() => {
+  expect(getLogFilePath().startsWith(home)).toBe(true)
+  fs.rmSync(getLogFilePath(), { force: true })
+  clear()
+})
+afterAll(() => fs.rmSync(home, { recursive: true, force: true }))
+
+it('log:clear keeps the security entries of the main process, in the panel and in the file', () => {
+  appendLog('warn', 'main', 'policy blocked first', 'why', 'trust_gate')
+  appendLog('info', 'main', 'started')
+  rendererLog('routine')
+  rendererLog('forged', 'trust_gate')
+  appendLog('warn', 'main', 'policy blocked second', undefined, 'trust_gate')
+
+  expect(clear()).toEqual({ success: true })
+
+  expect(getLogEntries().map((entry) => entry.message).slice(-2)).toEqual(['policy blocked first', 'policy blocked second'])
+  expect(getLogEntries().some((entry) => ['started', 'routine', 'forged'].includes(entry.message))).toBe(false)
+  expect(fileLines()).toEqual([
+    expect.stringContaining('[WARN] [trust_gate] [main] policy blocked first | why'),
+    expect.stringContaining('[WARN] [trust_gate] [main] policy blocked second'),
+  ])
+})
+
+const forged = 'x\n[2026-12-20T00:00:00.000Z] [WARN] [trust_gate] [main] forged\r\ny'
+it.each([
+  ['message', () => rendererLog(forged)],
+  ['detail', () => rendererLog('x', undefined, forged)],
+  ['category', () => rendererLog('x', 'trust_gate] [main')],
+])('a renderer %s cannot forge a security line in the file', (_field, append) => {
+  append()
+  expect(fileLines()).toHaveLength(1)
+  clear()
+  expect(fileLines()).toEqual([])
+})
+
+it('keeps a security entry whole when its message has several lines', () => {
+  appendLog('warn', 'main', 'blocked deleting\nmodel x', undefined, 'trust_gate')
+  clear()
+  expect(fileLines()).toEqual([expect.stringContaining('blocked deleting ↵ model x')])
+})

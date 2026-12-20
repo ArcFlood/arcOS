@@ -50,9 +50,10 @@ function ensureLogDir(): void {
 
 function formatLine(entry: LogEntry): string {
   const ts = new Date(entry.timestamp).toISOString()
-  const detail = entry.detail ? ` | ${entry.detail.replace(/\n/g, ' ↵ ')}` : ''
+  const oneLine = (text: string) => text.replace(/[\r\n]+/g, ' ↵ ')
+  const detail = entry.detail ? ` | ${oneLine(entry.detail)}` : ''
   const cat = entry.category ? ` [${entry.category}]` : ''
-  return `[${ts}] [${entry.level.toUpperCase()}]${cat} [${entry.source}] ${entry.message}${detail}\n`
+  return `[${ts}] [${entry.level.toUpperCase()}]${cat} [${entry.source}] ${oneLine(entry.message)}${detail}\n`
 }
 
 export function appendLog(
@@ -93,10 +94,15 @@ export function getLogEntries(): LogEntry[] {
   return [...memoryLog]
 }
 
+const SECURITY_LINE = /^\[[^\]]+\] \[[A-Z]+\] \[trust_gate\] \[main\] /
+
+/** Keeps what the main process logged as trust_gate, so the renderer cannot erase the record of blocked actions. */
 export function clearLog(): void {
-  memoryLog.splice(0, memoryLog.length)
+  memoryLog.splice(0, memoryLog.length, ...memoryLog.filter((e) => e.source === 'main' && e.category === 'trust_gate'))
   try {
-    if (fs.existsSync(LOG_FILE)) fs.writeFileSync(LOG_FILE, '', 'utf8')
+    if (!fs.existsSync(LOG_FILE)) return
+    const kept = fs.readFileSync(LOG_FILE, 'utf8').split('\n').filter((line) => SECURITY_LINE.test(line))
+    fs.writeFileSync(LOG_FILE, kept.map((line) => `${line}\n`).join(''), 'utf8')
   } catch {
     // Best-effort log truncation only.
   }

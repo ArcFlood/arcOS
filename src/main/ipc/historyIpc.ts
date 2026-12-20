@@ -10,6 +10,7 @@ import {
   readSessionFile,
   saveLearning,
   shouldShowWeeklyDigest,
+  spendingCsvPath,
   writeSessionSummary,
   type LearningEntry,
   type SessionSummaryData,
@@ -112,9 +113,9 @@ export function registerHistoryIpc(
   })
 
   ipcMain.handle('spending:export-csv', (_event, params: { records: SpendingCsvRow[]; month?: string }) => {
-    const denied = enforceWritePermission('exporting spending CSV')
-    if (denied) return denied
     try {
+      const denied = enforceWritePermission('exporting spending CSV', spendingCsvPath(params.month))
+      if (denied) return denied
       const filePath = exportSpendingCsv(params.records, params.month)
       shell.openPath(path.dirname(filePath))
       return { success: true, filePath }

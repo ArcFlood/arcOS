@@ -19,7 +19,7 @@ vi.mock('child_process', async (original) => ({ ...await original<object>(), spa
 
 import { registerFabricIpc } from '../ipc/fabricIpc'
 import { registerRuntimeStatusIpc } from '../ipc/runtimeStatusIpc'
-import { enforceExecutePermission } from './policy'
+import { enforceExecutePermission, enforceRunPermission, forgetRunAnswers } from './policy'
 
 const ALLOW = 0
 const DENY = 1
@@ -47,12 +47,14 @@ beforeAll(() => {
   write('.nvm/versions/node/v22.0.0/bin/node')
   write('.nvm/versions/node/v22.0.0/lib/node_modules/openclaw/openclaw.mjs')
 
-  registerFabricIpc(ipcMain, activeStreams, enforceExecutePermission)
+  registerFabricIpc(ipcMain, activeStreams, enforceRunPermission)
   registerRuntimeStatusIpc(ipcMain, {
     appPath: '/app',
     getCodingRuntimePaths: () => ({ appPath: '/app', dirname: '/app', cwd: '/app', environment: 'development' }),
     findOpenClawRuntime: () => { throw new Error('unused') },
     enforceExecutePermission,
+    enforceRunPermission,
+    enforceAutomaticWritePermission: () => null,
   })
 })
 afterAll(() => {
@@ -61,6 +63,7 @@ afterAll(() => {
 })
 
 beforeEach(() => {
+  forgetRunAnswers()
   showMessageBoxSync.mockReset()
   spawn.mockReset()
   spawn.mockImplementation((_command: string, args: string[]) => {
@@ -122,14 +125,4 @@ describe.each(cases)('policy $mode, dialog answer $answer', ({ mode, answer, dia
       expect(result).toMatchObject({ success: false, error: expect.stringContaining('Permission Policy') })
     }
   })
-})
-
-it('asks again for every launch in ask mode', async () => {
-  policy.value = 'ask'
-  showMessageBoxSync.mockReturnValue(ALLOW)
-  await runFabric()
-  await runFabric()
-  await analyze()
-  await analyze()
-  expect(showMessageBoxSync).toHaveBeenCalledTimes(4)
 })
