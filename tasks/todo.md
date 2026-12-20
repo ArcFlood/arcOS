@@ -18,9 +18,9 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 2: Count today's words per panel (S)
 
-- [ ] A page script counts visible words per panel in the demo, leaving out tooltips, closed menus and screen-reader text
-- [ ] The count for `main` is saved, with the Transparency feed cleared
-- [ ] It opens all panels from one fixed old-style layout, so it still works after the grid changes
+- [x] A page script counts visible words per panel in the demo, leaving out tooltips, closed menus and screen-reader text
+- [x] The count for `main` is saved, with the Transparency feed cleared
+- [x] It opens all panels from one fixed old-style layout, so it still works after the grid changes
 - Verify: Run it twice in the browser: same numbers. No new package
 - Files: `scripts/count-words.js`, `spec/word-baseline.json`
 - Depends on: none

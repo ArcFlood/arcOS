@@ -113,7 +113,7 @@ Nothing overlaps or is cut off without a way to read it.
    | Routing | 139 | Discord | 15 |
    | Services | 99 | Automation | 10 |
 
-   Total 1,466. Transparency is counted again with an empty feed before work starts.
+   Total 1,466. The count to compare with is 1,065, in `word-baseline.json`: same screens, feed cleared, hidden text left out.
 2. A checklist in the pull request maps every removed sentence to its tooltip, its mark, or "duplicate of".
 3. With the `fabric` command missing or returning an error, a person can name the broken service from the top bar without
    opening a panel.
