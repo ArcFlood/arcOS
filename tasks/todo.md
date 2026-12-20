@@ -4,9 +4,9 @@ Spec: [docs/SPEC-demo-mode.md](../docs/SPEC-demo-mode.md). Plan: [plan.html](pla
 
 ## Task 1: The demo opens in a browser (M)
 
-- [ ] `npm run demo` opens ARCOS with no Electron, showing Terminal, Routing and Transparency
-- [ ] The fake API is typed as `Window['electron']`, and `npx tsc --noEmit` passes
-- [ ] Every module opens without crashing the app
+- [x] `npm run demo` opens ARCOS with no Electron, showing Terminal, Routing and Transparency
+- [x] The fake API is typed as `Window['electron']`, and `npx tsc --noEmit` passes
+- [x] Every module opens without crashing the app
 - Verify: type check; open each module in the browser; no console errors
 - Files: `vite.config.ts`, `package.json`, `src/renderer/demo/fakeElectron.ts`
 - Depends on: none
