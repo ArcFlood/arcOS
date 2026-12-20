@@ -134,6 +134,9 @@ app.on('window-all-closed', () => {
 
 registerWindowIpc(ipcMain, {
   getMainWindow: () => windowManager.getMainWindow(),
+  acknowledgeClose: () => {
+    windowManager.acknowledgeClose()
+  },
   continueClose: () => {
     windowManager.continueClose()
   },

@@ -8,6 +8,7 @@ type DetachedPanelPayload = {
 
 type WindowIpcDeps = {
   getMainWindow: () => BrowserWindow | null
+  acknowledgeClose: () => void
   continueClose: () => void
   cancelClose: () => void
   detachPanel: (moduleId: string, panelId: string, title?: string) => void
@@ -19,6 +20,7 @@ export function registerWindowIpc(ipcMain: IpcMain, deps: WindowIpcDeps): void {
   ipcMain.handle('get-platform', () => process.platform)
 
   ipcMain.handle('app-close:choose-terminal-action', async (_event, params: { terminalCount: number }) => {
+    deps.acknowledgeClose()
     const mainWindow = deps.getMainWindow()
     if (!mainWindow || mainWindow.isDestroyed()) return { action: 'cancel' }
     const choice = await dialog.showMessageBox(mainWindow, {

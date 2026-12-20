@@ -2,6 +2,8 @@ import { BrowserWindow } from 'electron'
 import path from 'path'
 import { loadRenderer } from './rendererLoader'
 
+const CLOSE_ANSWER_TIMEOUT_MS = 5_000
+
 type WindowManagerOptions = {
   isDev: boolean
   dirname: string
@@ -21,6 +23,7 @@ export class WindowManager {
   private readonly suppressedDetachedPanelNotifications = new Set<string>()
   private appCloseResolutionInProgress = false
   private appCloseResolved = false
+  private closeAnswerTimer: NodeJS.Timeout | undefined
 
   constructor(options: WindowManagerOptions) {
     this.isDev = options.isDev
@@ -62,9 +65,16 @@ export class WindowManager {
       event.preventDefault()
       if (this.appCloseResolutionInProgress) return
       this.appCloseResolutionInProgress = true
+      this.closeAnswerTimer = setTimeout(() => win.destroy(), CLOSE_ANSWER_TIMEOUT_MS)
       win.webContents.send('app-close:request')
     })
+    const closeIfWaiting = () => {
+      if (this.appCloseResolutionInProgress) win.destroy()
+    }
+    win.webContents.on('render-process-gone', closeIfWaiting)
+    win.on('unresponsive', closeIfWaiting)
     win.on('closed', () => {
+      this.acknowledgeClose()
       if (this.mainWindow === win) {
         this.mainWindow = null
       }
@@ -83,13 +93,20 @@ export class WindowManager {
     return this.mainWindow
   }
 
+  /** The page is alive and handling the close, so stop the countdown: the user may take any time to decide. */
+  acknowledgeClose(): void {
+    clearTimeout(this.closeAnswerTimer)
+  }
+
   continueClose(): void {
+    this.acknowledgeClose()
     this.appCloseResolutionInProgress = false
     this.appCloseResolved = true
     this.mainWindow?.close()
   }
 
   cancelClose(): void {
+    this.acknowledgeClose()
     this.appCloseResolutionInProgress = false
   }
 

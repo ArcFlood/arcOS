@@ -10,8 +10,9 @@ vi.mock('../database/operations', () => ({
   getSetting: (key: string) => settings.get(key) ?? null,
   setSetting: (key: string, value: string) => { settings.set(key, value) },
 }))
+const showMessageBox = vi.hoisted(() => vi.fn())
 const openPath = vi.hoisted(() => vi.fn(async () => ''))
-vi.mock('electron', () => ({ app: { getAppPath: () => '/app', getPath: () => '/app' }, safeStorage: {}, shell: { openPath } }))
+vi.mock('electron', () => ({ app: { getAppPath: () => '/app', getPath: () => '/app' }, dialog: { showMessageBox }, safeStorage: {}, shell: { openPath } }))
 const spawn = vi.hoisted(() => vi.fn())
 vi.mock('child_process', async (original) => ({ ...await original<object>(), spawn }))
 vi.mock('../logger', () => ({ log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }))
@@ -23,6 +24,7 @@ import { registerFabricIpc } from './fabricIpc'
 import { registerHistoryIpc } from './historyIpc'
 import { registerModelStreamingIpc } from './modelStreamingIpc'
 import { registerRuntimeStatusIpc } from './runtimeStatusIpc'
+import { registerWindowIpc } from './windowIpc'
 import { getRegisteredHooks } from '../hooks/hookRegistry'
 import { getOpenClawServiceInfo } from '../integrations/openclaw/runtime'
 
@@ -194,6 +196,21 @@ describe('claude-stream-start', () => {
     })
     expect(events.at(-1)).toMatchObject({ type: 'done', fullText: 'aaaa' })
   }, 2_000)
+})
+
+describe('app-close:choose-terminal-action', () => {
+  it('stops the close countdown before it waits for the user', () => {
+    showMessageBox.mockReturnValue(new Promise(() => {}))
+    const acknowledgeClose = vi.fn()
+    const handlers = collect((ipcMain) => registerWindowIpc(ipcMain, {
+      getMainWindow: () => ({ isDestroyed: () => false }) as never,
+      acknowledgeClose,
+      continueClose: vi.fn(), cancelClose: vi.fn(), detachPanel: vi.fn(), redockPanel: vi.fn(), syncDetachedPanels: vi.fn(),
+    }))
+    void handlers.get('app-close:choose-terminal-action')!({}, { terminalCount: 1 })
+    expect(showMessageBox).toHaveBeenCalledOnce()
+    expect(acknowledgeClose).toHaveBeenCalledOnce()
+  })
 })
 
 describe('open-path', () => {
