@@ -54,7 +54,7 @@ async function play(streamId: string, events: StreamEvent[]): Promise<void> {
   }
 }
 
-const tokens = (text: string) => text.split(/(?<=\s)/).map((token) => ({ type: 'token' as const, token }))
+const tokens = (text: string, type: 'token' | 'thinking' = 'token') => text.split(/(?<=\s)/).map((token) => ({ type, token }))
 
 /** The word after `demo:` in a new prompt picks the scenario. The chain appends older prompts below its heading. */
 function scenario(prompt: string): string | undefined {
@@ -65,7 +65,7 @@ function scenario(prompt: string): string | undefined {
 async function streamReply({ streamId, messages }: { streamId: string; messages: Array<{ content: string }> }): Promise<void> {
   const thinking = 'Reading the request and the context from each stage. Choosing a short, structured sample answer. '
   await play(streamId, [
-    ...thinking.repeat(3).split(/(?<=\s)/).map((token) => ({ type: 'thinking' as const, token })),
+    ...tokens(thinking.repeat(3), 'thinking'),
     ...(scenario(messages[messages.length - 1].content) === 'error'
       ? [...tokens(REPLY).slice(0, 12), { type: 'error' as const, error: 'Demo: the model stream stopped unexpectedly.' }]
       : [...tokens(REPLY), { type: 'done' as const, fullText: REPLY }]),
@@ -123,7 +123,7 @@ export const fakeElectron: Window['electron'] = {
   ollamaListModels: async () => ({ success: true, models: [MODEL] }),
   ollamaListModelDetails: async () => ({ success: true, models: [{ name: MODEL, sizeBytes: 9_300_000_000 }] }),
   ollamaStreamStart: streamReply,
-  ollamaPullModel: async () => {},
+  ollamaPullModel: ({ streamId }) => play(streamId, [{ type: 'error', error: 'Not available in demo mode.' }]),
   ollamaDeleteModel: unavailable,
   claudeStreamStart: streamReply,
   streamAbort: async (streamId) => ({ abortedCount: listeners.delete(streamId) ? 1 : 0 }),

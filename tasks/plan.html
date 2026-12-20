@@ -75,7 +75,7 @@
       events: [...start, analyzed, ['', 'Fabric stage evaluated'], composed, routed, done] },
     { name: 'demo:degraded', prompt: 'demo:degraded Summarize my week', path: 'degraded fallback', mode: 'Degraded',
       events: [...start, ['warn', 'OpenClaw gateway analysis failed'], ['', 'Fabric stage evaluated'], ['warn', 'Execution path resolved'], composed, routed, done] },
-    { name: 'demo:error', prompt: 'demo:error Summarize my week', path: 'openclaw plus fabric', mode: 'Normal', error: 'Demo: the model stream stopped unexpectedly.',
+    { name: 'demo:error', prompt: 'demo:error Summarize my week', path: 'openclaw plus fabric', mode: 'Degraded', error: 'Demo: the model stream stopped unexpectedly.',
       events: [...start, analyzed, ['ok', 'Fabric pattern summarize completed'], composed, routed, ['bad', 'Assistant response failed']] },
   ]
   const $ = (id) => document.getElementById(id)

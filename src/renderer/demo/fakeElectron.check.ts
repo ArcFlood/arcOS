@@ -127,3 +127,8 @@ test('stopping a stream ends its events', async () => {
   await fakeElectron.ollamaStreamStart({ streamId: 'stopped', model: 'qwen3:14b', messages: [{ role: 'user', content: 'Hi' }] })
   assert.equal(count, 3)
 })
+
+test('pulling a model reports an error instead of waiting forever', async () => {
+  const events = await collect('pull', () => fakeElectron.ollamaPullModel({ streamId: 'pull', modelName: 'any' }))
+  assert.equal(last(events).type, 'error')
+})
