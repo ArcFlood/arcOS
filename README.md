@@ -115,10 +115,14 @@ Useful commands:
 
 ```bash
 npm run dev
+npm run demo
 npm run build:dir
 npm run lint
+npm run test:demo
 npm run format:check
 ```
+
+`npm run demo` opens the real interface in a browser with sample data, so no local service or API key is needed. Start a prompt with `demo:nofabric`, `demo:degraded` or `demo:error` to see those paths. Chats reset on reload. `npm run test:demo` needs Node 22.18 or later.
 
 ## Project Status
 
