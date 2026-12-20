@@ -135,7 +135,7 @@ declare global {
         }
       }) => Promise<{ success: boolean; filePath?: string; error?: string }>
 
-      ollamaListModels: () => Promise<{ success: boolean; models: string[] }>
+      ollamaListModels: () => Promise<{ success: boolean; models: string[]; error?: string }>
       ollamaListModelDetails: () => Promise<{ success: boolean; models: LocalModelInfo[] }>
       ollamaStreamStart: (params: {
         streamId: string; model: string
@@ -681,8 +681,8 @@ type AuditReportMeta = {
 }
 
 // Watchdog types (Item 7)
-type WatchdogServiceState = 'unknown' | 'healthy' | 'degraded' | 'failed' | 'recovering'
-type WatchdogServiceEntry = {
+export type WatchdogServiceState = 'unknown' | 'healthy' | 'degraded' | 'failed' | 'recovering'
+export type WatchdogServiceEntry = {
   name: string
   displayName: string
   probeUrl: string
@@ -693,7 +693,7 @@ type WatchdogServiceEntry = {
   lastHealthy: string | null
   hint: string
 }
-type WatchdogStatus = {
+export type WatchdogStatus = {
   running: boolean
   lastSweep: string | null
   services: WatchdogServiceEntry[]

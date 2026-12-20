@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ServiceStatus } from '../../stores/types'
-import { useServiceStore } from '../../stores/serviceStore'
-import StatusIndicator from './StatusIndicator'
+import { useServiceStore, useServiceViews } from '../../stores/serviceStore'
+import StatusMark from '../visual/StatusMark'
 import ServiceButton from './ServiceButton'
 
 export default function ServiceCard({ service }: { service: ServiceStatus }) {
@@ -10,31 +10,17 @@ export default function ServiceCard({ service }: { service: ServiceStatus }) {
   const [copied, setCopied] = useState(false)
   const startService = useServiceStore((s) => s.startService)
   const stopService = useServiceStore((s) => s.stopService)
-  const availableOllamaModels = useServiceStore((s) => s.availableOllamaModels)
-  const ollamaNoModelsLoaded =
-    service.name === 'ollama' &&
-    service.running &&
-    !service.checking &&
-    !restarting &&
-    availableOllamaModels.length === 0
+  const view = useServiceViews().find((each) => each.id === service.name)!
+  const busy = view.state === 'busy' || restarting
+  const running = service.running === true
 
   const handleRestart = async () => {
     setRestarting(true)
     await stopService(service.name)
-    await new Promise((r) => setTimeout(r, 800))
-    await startService(service.name)
+    // Starting while the old one still runs would report a restart that never happened.
+    if (!useServiceStore.getState().getService(service.name)?.failed) await startService(service.name)
     setRestarting(false)
   }
-
-  const statusLabel = service.checking
-    ? 'Checking...'
-    : restarting
-    ? 'Restarting...'
-    : ollamaNoModelsLoaded
-    ? 'No Models Loaded'
-    : service.running
-    ? 'Running'
-    : 'Stopped'
 
   const openLink = async (target: string, kind: 'url' | 'path') => {
     if (kind === 'url') {
@@ -46,11 +32,10 @@ export default function ServiceCard({ service }: { service: ServiceStatus }) {
 
   const canManagePower = service.name !== 'ollama' && service.manageable !== false
   const logLines = [
-    service.running ? `${service.displayName} is running` : 'Service not running',
-    service.running && service.port ? `Listening on port ${service.port}` : null,
+    view.detail,
+    running && service.port ? `Listening on port ${service.port}` : null,
     service.name === 'ollama' ? `API: http://localhost:${service.port}/api` : null,
     ...(service.detailLines ?? []),
-    service.name === 'ollama' && ollamaNoModelsLoaded ? 'API reachable, but no chat-capable models are currently loaded.' : null,
   ].filter((line): line is string => Boolean(line))
 
   const handleCopyLogs = async () => {
@@ -62,7 +47,7 @@ export default function ServiceCard({ service }: { service: ServiceStatus }) {
   return (
     <div
       className={`rounded-xl border p-3 space-y-3 transition-colors duration-300 ${
-        service.running
+        running
           ? 'arcos-subpanel border-success/35'
           : 'arcos-subpanel'
       }`}
@@ -70,27 +55,11 @@ export default function ServiceCard({ service }: { service: ServiceStatus }) {
       {/* Header row */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <StatusIndicator
-            running={service.running}
-            checking={service.checking || restarting}
-            warning={ollamaNoModelsLoaded}
-          />
+          {view.state !== 'key-saved' && <StatusMark state={view.state} label="" />}
           <span className="text-sm font-medium text-text">{service.displayName}</span>
           <span className="text-[11px] text-text-muted">:{service.port}</span>
         </div>
-        <span
-          className={`text-[11px] font-semibold uppercase tracking-wider transition-colors ${
-            ollamaNoModelsLoaded
-              ? 'text-warning'
-              : service.running
-              ? 'text-success'
-              : service.checking || restarting
-              ? 'text-warning'
-              : 'text-text-muted'
-          }`}
-        >
-          {statusLabel}
-        </span>
+        <span className="text-[11px] text-text-muted">{restarting ? 'Restarting' : view.detail}</span>
       </div>
 
       {/* Controls */}
@@ -103,18 +72,18 @@ export default function ServiceCard({ service }: { service: ServiceStatus }) {
               <p className="text-[11px] text-text-muted">
                 Ollama is managed outside ARCOS. Restarting it here can disconnect loaded models from the runtime.
               </p>
-            ) : !service.running ? (
+            ) : !running ? (
               <ServiceButton
                 label="Start"
                 variant="start"
-                disabled={service.checking || restarting}
+                disabled={busy}
                 onClick={() => startService(service.name)}
               />
             ) : (
               <ServiceButton
                 label="Stop"
                 variant="stop"
-                disabled={service.checking || restarting}
+                disabled={busy}
                 onClick={() => stopService(service.name)}
               />
             )}
@@ -122,7 +91,7 @@ export default function ServiceCard({ service }: { service: ServiceStatus }) {
               <ServiceButton
                 label={restarting ? 'Restarting...' : 'Restart'}
                 variant="restart"
-                disabled={service.checking || restarting}
+                disabled={busy}
                 onClick={handleRestart}
               />
             )}
@@ -137,8 +106,8 @@ export default function ServiceCard({ service }: { service: ServiceStatus }) {
       </div>
 
       {/* Error */}
-      {service.error && (
-        <p className="text-xs text-danger bg-danger/10 rounded-lg px-2 py-1.5">{service.error}</p>
+      {service.failed && (
+        <p className="text-xs text-danger bg-danger/10 rounded-lg px-2 py-1.5">{service.failed.error}</p>
       )}
 
       {service.name === 'arc-memory' && (
@@ -158,30 +127,7 @@ export default function ServiceCard({ service }: { service: ServiceStatus }) {
               {copied ? 'Copied' : 'Copy'}
             </button>
           </div>
-          {service.running ? (
-            <>
-              <p className="text-success">{service.displayName} is running</p>
-              {service.port && <p className="text-text-muted">Listening on port {service.port}</p>}
-              {service.name === 'ollama' && (
-                <>
-                  <p className="text-text-muted">API: http://localhost:{service.port}/api</p>
-                  {ollamaNoModelsLoaded && (
-                    <p className="text-warning">API reachable, but no chat-capable models are currently loaded.</p>
-                  )}
-                </>
-              )}
-              {service.detailLines?.map((line) => (
-                <p key={line} className="text-text-muted">{line}</p>
-              ))}
-            </>
-          ) : (
-            <>
-              <p className="text-text-muted italic">Service not running</p>
-              {service.detailLines?.map((line) => (
-                <p key={line} className="text-text-muted">{line}</p>
-              ))}
-            </>
-          )}
+          {logLines.map((line) => <p key={line} className="text-text-muted">{line}</p>)}
           {service.links && service.links.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {service.links.map((link) => (

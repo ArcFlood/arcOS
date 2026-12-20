@@ -74,11 +74,11 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 8: One true state per service (M)
 
-- [ ] Never checked is `unknown`, and a start error stays until resolved
-- [ ] A failed model list is not "no models"
-- [ ] The feed gets an entry only when a service changes
-- [ ] All six services are covered, including Claude and Voice
-- [ ] The check and the monitor are compared in one place: the newer wins, and a restart is `busy`
+- [x] Never checked is `unknown`, and a start error stays until resolved
+- [x] A failed model list is not "no models"
+- [x] The feed gets an entry only when a service changes
+- [x] All six services are covered, including Claude and Voice
+- [x] The check and the monitor are compared in one place: the newer wins, and a restart is `busy`
 - Verify: State table tested row by row; 20 idle minutes add no entries
 - Files: `src/renderer/stores/serviceStore.ts`, `src/renderer/stores/types.ts`, `src/renderer/services/serviceState.ts`, `src/renderer/services/serviceState.test.ts`, `src/renderer/hooks/useAppBootstrap.ts`
 - Depends on: Task 6, Task 7

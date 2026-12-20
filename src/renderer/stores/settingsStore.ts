@@ -31,7 +31,8 @@ const DEFAULT_SETTINGS: AppSettings = {
 interface SettingsStore {
   settings: AppSettings
   settingsPanelOpen: boolean
-  hasApiKey: boolean
+  /** null until ARCOS has looked */
+  hasApiKey: boolean | null
   checkApiKey: () => Promise<void>
   setApiKey: (key: string) => Promise<boolean>   // write-only — never stored in renderer state
   updateSettings: (updates: Partial<AppSettings>) => void
@@ -85,7 +86,7 @@ function persistSettings(settings: AppSettings): void {
 export const useSettingsStore = create<SettingsStore>((set) => ({
   settings: { ...DEFAULT_SETTINGS },
   settingsPanelOpen: false,
-  hasApiKey: false,
+  hasApiKey: null,
 
   loadFromDb: async () => {
     try {

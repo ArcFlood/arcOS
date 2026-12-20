@@ -1,25 +1,7 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect } from 'react'
 import ServiceCard from '../services/ServiceCard'
 import { useServiceStore } from '../../stores/serviceStore'
 import { useToolExecutionStore } from '../../stores/toolExecutionStore'
-
-type WatchdogServiceState = 'unknown' | 'healthy' | 'degraded' | 'failed' | 'recovering'
-interface WatchdogServiceEntry {
-  name: string
-  displayName: string
-  probeUrl: string
-  state: WatchdogServiceState
-  consecutiveFailures: number
-  recoveryAttempts: number
-  lastChecked: string | null
-  lastHealthy: string | null
-  hint: string
-}
-interface WatchdogStatus {
-  running: boolean
-  lastSweep: string | null
-  services: WatchdogServiceEntry[]
-}
 
 const STATE_COLORS: Record<string, string> = {
   unknown:    'bg-slate-600 text-slate-300',
@@ -35,7 +17,7 @@ export default function ServicePanel() {
   const runs = useToolExecutionStore((s) => s.runs)
   const abortRun = useToolExecutionStore((s) => s.abortRun)
   const clearRuns = useToolExecutionStore((s) => s.clearRuns)
-  const [watchdogStatus, setWatchdogStatus] = useState<WatchdogStatus | null>(null)
+  const watchdogStatus = useServiceStore((s) => s.monitor)
   const orderedServices = [...services].sort((a, b) => {
     const order = ['openclaw', 'fabric', 'arc-memory', 'ollama']
     return order.indexOf(a.name) - order.indexOf(b.name)
@@ -44,33 +26,6 @@ export default function ServicePanel() {
   useEffect(() => {
     checkAllServices().catch(() => {})
   }, [checkAllServices])
-
-  // Load initial watchdog status
-  const loadWatchdogStatus = useCallback(async () => {
-    try {
-      const result = await window.electron.watchdogStatus?.()
-      if (result?.success && result.status) {
-        setWatchdogStatus(result.status)
-      }
-    } catch {
-      // watchdog may not be available
-    }
-  }, [])
-
-  useEffect(() => {
-    void loadWatchdogStatus()
-
-    // Subscribe to live watchdog pushes
-    const cleanup = window.electron.watchdogOnStatus?.((status: WatchdogStatus) => {
-      setWatchdogStatus(status)
-    })
-
-    void window.electron.watchdogSubscribe?.()
-
-    return () => {
-      cleanup?.()
-    }
-  }, [loadWatchdogStatus])
 
   const handleForceSweep = () => {
     void window.electron.watchdogSweep?.()
@@ -123,7 +78,7 @@ export default function ServicePanel() {
             Automated service monitor. Sweep forces an immediate health pass. Refresh only rechecks the service cards.
           </p>
           <div className="flex flex-wrap gap-1.5">
-            {watchdogStatus.services.map((ws: WatchdogServiceEntry) => (
+            {watchdogStatus.services.map((ws) => (
               <div key={ws.name} className="flex items-center gap-1 text-[10px]" title={ws.hint || ws.state}>
                 <span className={`px-1.5 py-0 rounded font-medium ${STATE_COLORS[ws.state] ?? STATE_COLORS.unknown}`}>
                   {ws.displayName}
@@ -132,9 +87,9 @@ export default function ServicePanel() {
               </div>
             ))}
           </div>
-          {watchdogStatus.services.some((ws: WatchdogServiceEntry) => ws.hint) && (
+          {watchdogStatus.services.some((ws) => ws.hint) && (
             <div className="text-[10px] text-yellow-400 bg-yellow-950/30 border border-yellow-800/40 rounded px-2 py-1">
-              {watchdogStatus.services.filter((ws: WatchdogServiceEntry) => ws.hint).map((ws: WatchdogServiceEntry) => (
+              {watchdogStatus.services.filter((ws) => ws.hint).map((ws) => (
                 <div key={ws.name}><span className="font-medium">{ws.displayName}:</span> {ws.hint}</div>
               ))}
             </div>

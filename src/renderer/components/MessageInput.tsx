@@ -141,7 +141,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
   ))
 
   const settings = useSettingsStore((s) => s.settings)
-  const hasApiKey = useSettingsStore((s) => s.hasApiKey)
+  const hasApiKey = useSettingsStore((s) => s.hasApiKey ?? false)
   const ollamaRunning = useServiceStore((s) => s.getService('ollama')?.running ?? false)
   const memoryRunning = useServiceStore((s) => s.getService('arc-memory')?.running ?? false)
   const openClawRunning = useServiceStore((s) => s.getService('openclaw')?.running ?? false)
