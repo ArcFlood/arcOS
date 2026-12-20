@@ -106,8 +106,8 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 11: Gauge, meter and request flow (S)
 
-- [ ] Handles zero, missing and over-limit values
-- [ ] Exact numbers stay visible
+- [x] Handles zero, missing and over-limit values
+- [x] Exact numbers stay visible
 - Verify: Tests for each edge value
 - Files: `src/renderer/components/visual/Gauge.tsx`, `src/renderer/components/visual/RequestFlow.tsx`, `src/renderer/components/visual/gaugeValue.ts`, `src/renderer/components/visual/gaugeValue.test.ts`
 - Depends on: Task 4, Task 9

@@ -18,6 +18,8 @@ const MARKS = {
 
 export type StatusState = keyof typeof MARKS
 export const STATUS_STATES = Object.keys(MARKS) as StatusState[]
+/** For a control that draws a mark but has its own name. */
+export const STATE_NAMES = Object.fromEntries(STATUS_STATES.map((state) => [state, MARKS[state].name])) as Record<StatusState, string>
 
 interface Props {
   state: StatusState
