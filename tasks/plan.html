@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan: ARCOS Demo Mode V1</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.55 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { line-height: 1.2; } h2 { margin-top: 2rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: .5rem .6rem; border-bottom: 1px solid #8886; }
+  code { font-size: .9em; }
+  li { margin: .35rem 0; }
+
+  .demo { width: min(72rem, calc(100vw - 2rem)); margin: 1.5rem 0 1.5rem 50%; transform: translateX(-50%); }
+  .pick { border: 0; padding: 0; margin: 0 0 .75rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+  .pick legend { padding: 0; margin-bottom: .5rem; font-weight: 600; }
+  .pick label { border: 1px solid #8888; border-radius: 8px; padding: .4rem .75rem; cursor: pointer; }
+  .pick label:has(:checked) { border-color: currentColor; font-weight: 600; }
+  .pick label:has(:focus-visible) { outline: 2px solid; outline-offset: 2px; }
+  .screen { background: #0f1114; color: #e6edf5; border: 1px solid #46515e; border-radius: 10px; overflow: hidden; font: 13px/1.5 'IBM Plex Sans', 'Avenir Next', system-ui, sans-serif; }
+  .bar { display: flex; gap: .5rem; align-items: center; padding: .55rem .8rem; background: #232a33; border-bottom: 1px solid #46515e; }
+  .bar b { margin-right: auto; letter-spacing: .12em; }
+  .bar span { border: 1px solid #46515e; border-radius: 6px; padding: .15rem .6rem; font-size: 11px; color: #93a0ad; background: #15191e; }
+  .grid { display: grid; grid-template-columns: 2fr 1fr 1fr; min-height: 31rem; }
+  .panel { min-width: 0; border-right: 1px solid #313944; background: #181d23; display: flex; flex-direction: column; }
+  .panel:last-child { border-right: 0; }
+  .panel h3 { margin: 0; padding: .5rem .8rem; font-size: 12px; background: #20262e; border-bottom: 1px solid #313944; }
+  .body { padding: .8rem; display: grid; gap: .55rem; align-content: start; flex: 1; }
+  .body p { margin: 0; overflow-wrap: anywhere; }
+  .me { justify-self: end; max-width: 75%; background: #566473; color: #fff; padding: .6rem .9rem; border-radius: 14px 14px 3px 14px; }
+  .ai { max-width: 88%; background: #1b2128; border: 1px solid #313944; padding: .6rem .9rem; border-radius: 14px 14px 14px 3px; }
+  .ai p + p { margin-top: .5rem; }
+  .dim { color: #93a0ad; font-size: 11px; }
+  .input { margin: .8rem; border: 1px solid #313944; border-radius: 12px; padding: .7rem .8rem; background: #1b2128; color: #93a0ad; }
+  .stat, .ev { border: 1px solid #313944; border-radius: 8px; background: #12161b; padding: .45rem .65rem; }
+  .stat b { display: block; font-weight: 500; }
+  .ev.ok { border-color: #61c08c88; } .ev.ok b { color: #7fd3a5; }
+  .ev.warn { border-color: #d4a25a99; } .ev.warn b { color: #e0b677; }
+  .ev.bad, .err { border-color: #d36d7099; } .ev.bad b, .err { color: #eb9497; }
+  .err { border: 1px solid #d36d7099; border-radius: 8px; background: #d36d701a; padding: .45rem .65rem; }
+  .ev b { font-weight: 600; font-size: 12px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .panel { border-right: 0; border-bottom: 1px solid #313944; } }
+</style>
+</head>
+<body>
+<h1>Plan: ARCOS Demo Mode V1</h1>
+<p>Source spec: <a href="../docs/SPEC-demo-mode.md">docs/SPEC-demo-mode.md</a>. Checklist: <a href="todo.md">todo.md</a>.</p>
+
+<h2>What you will see</h2>
+<p>This is a mockup of the demo, using the real ARCOS colors and event names. Pick a prompt to see what each scenario shows. The three modules sit side by side in a wide window and stack in a narrow one.</p>
+<div class="demo">
+  <fieldset class="pick" id="pick"><legend>Prompt sent in the Terminal</legend></fieldset>
+  <div class="screen" aria-live="polite">
+    <div class="bar"><b>ARCOS</b><span>Layouts</span><span>Workspace</span></div>
+    <div class="grid">
+      <section class="panel"><h3>Terminal 1</h3><div class="body" id="term"></div><div class="input">Message ARCOS</div></section>
+      <section class="panel"><h3>Routing</h3><div class="body" id="route"></div></section>
+      <section class="panel"><h3>Transparency</h3><div class="body" id="trace"></div></section>
+    </div>
+  </div>
+</div>
+<script>
+  // Static sample text only; nothing here is user input.
+  const start = [['', 'Received user prompt'], ['ok', 'PAI core context ready']]
+  const composed = ['ok', 'Response package composed']
+  const routed = ['', 'Routed to Local']
+  const done = ['ok', 'Completed assistant response']
+  const analyzed = ['ok', 'OpenClaw gateway analysis completed']
+  const scenarios = [
+    { name: 'Normal prompt', prompt: 'Summarize my week', path: 'openclaw plus fabric', mode: 'Normal',
+      events: [...start, analyzed, ['ok', 'Fabric pattern summarize completed'], composed, routed, done] },
+    { name: 'demo:nofabric', prompt: 'demo:nofabric What time is standup?', path: 'openclaw only', mode: 'Normal',
+      events: [...start, analyzed, ['', 'Fabric stage evaluated'], composed, routed, done] },
+    { name: 'demo:degraded', prompt: 'demo:degraded Summarize my week', path: 'degraded fallback', mode: 'Degraded',
+      events: [...start, ['warn', 'OpenClaw gateway analysis failed'], ['', 'Fabric stage evaluated'], ['warn', 'Execution path resolved'], composed, routed, done] },
+    { name: 'demo:error', prompt: 'demo:error Summarize my week', path: 'openclaw plus fabric', mode: 'Normal', error: 'Demo: the model stream stopped unexpectedly.',
+      events: [...start, analyzed, ['ok', 'Fabric pattern summarize completed'], composed, routed, ['bad', 'Assistant response failed']] },
+  ]
+  const $ = (id) => document.getElementById(id)
+  const stat = (k, v) => `<div class="stat"><span class="dim">${k}</span><b>${v}</b></div>`
+  function show(s) {
+    $('term').innerHTML = `<p class="me">${s.prompt}</p><div class="ai">` + (s.error
+      ? `<p class="err">Error: ${s.error}</p></div>`
+      : '<p><b>ANSWER:</b> This is a sample reply from demo mode.</p><p><b>STATUS:</b> No real model was called.</p></div>')
+      + '<p class="dim">qwen3:14b, local</p>'
+    $('route').innerHTML = stat('Ollama', 'Online') + stat('Chain Path', s.path) + stat('Mode', 'ollama')
+      + `<div class="stat"><span class="dim">Recent Decisions</span><b>ollama</b><p class="dim">${s.prompt}</p></div>`
+    $('trace').innerHTML = stat('Mode', s.mode) + [...s.events].reverse().map(([c, t]) => `<div class="ev ${c}"><b>${t}</b></div>`).join('')
+  }
+  $('pick').insertAdjacentHTML('beforeend', scenarios.map((s, i) =>
+    `<label><input type="radio" name="scenario" value="${i}"${i ? '' : ' checked'}> ${s.name}</label>`).join(''))
+  $('pick').addEventListener('change', (e) => show(scenarios[e.target.value]))
+  show(scenarios[0])
+</script>
+
+<h2>Overview</h2>
+<p><code>npm run demo</code> opens the real ARCOS interface in a browser. A fake <code>window.electron</code> supplies sample data, so no local service is needed. Four tasks, each leaving the app working.</p>
+
+
+<h2>Where the work happens</h2>
+<p>Another Claude session, "arcOS repository summary", is changing this same folder on branch <code>fix/audit-findings</code>. It has edited <code>package.json</code> and is adding tests for the routing and chain code.</p>
+<p>The demo is therefore built in a separate git worktree, on a new branch <code>demo-mode</code> cut from the current <code>main</code>. Nothing in that session's work is touched.</p>
+
+<h2>Decisions</h2>
+<ul>
+  <li><strong>Replace only <code>window.electron</code>.</strong> The real chain, routing and panels run unchanged, so the demo cannot drift from them.</li>
+  <li><strong>Inject the fake from Vite, only when serving in demo mode.</strong> The app never imports it, and a build never adds it.</li>
+  <li><strong>Type the fake against the real API.</strong> If a required method is added later, the type check fails until the fake has it.</li>
+  <li><strong>Use Node's built-in test runner.</strong> It needs no dependency. The file is named <code>fakeElectron.check.ts</code>, not <code>.test.ts</code> as in the spec, because the other session is adding Vitest, which would pick up <code>.test.ts</code> files and fail on this one.</li>
+</ul>
+
+<h2>Tasks</h2>
+<table>
+  <thead><tr><th>Task</th><th>Result you can see</th><th>Size</th></tr></thead>
+  <tbody>
+    <tr><td>1. The demo opens in a browser</td><td>Terminal, Routing and Transparency side by side; all other modules open safely</td><td>3 files</td></tr>
+    <tr><td>2. A normal prompt runs the full chain</td><td>Thinking, then a streamed reply, with each stage logged</td><td>3 files</td></tr>
+    <tr><td colspan="3"><strong>Checkpoint:</strong> the main flow works end to end</td></tr>
+    <tr><td>3. Failure scenarios</td><td><code>demo:nofabric</code>, <code>demo:degraded</code>, <code>demo:error</code>, and stopping a reply</td><td>2 files</td></tr>
+    <tr><td>4. Prove isolation and document it</td><td>No outside requests, no demo code in the packaged build, README line</td><td>1 file</td></tr>
+    <tr><td colspan="3"><strong>Checkpoint:</strong> all spec criteria met, ready for review</td></tr>
+  </tbody>
+</table>
+<p>The tasks run in order, because each builds on the same fake API file.</p>
+
+<h2>Risks</h2>
+<table>
+  <thead><tr><th>Risk</th><th>Impact</th><th>Response</th></tr></thead>
+  <tbody>
+    <tr><td>The other session changes the Electron API or <code>package.json</code></td><td>Medium</td><td>Whichever branch merges second may need a small conflict fix. Rerun the type check and the demo after merging.</td></tr>
+    <tr><td>Later messages include a summary of earlier ones, so an old <code>demo:error</code> could trigger again</td><td>Medium</td><td>Read the scenario word only from the new prompt. Task 3 tests this.</td></tr>
+    <tr><td><code>npm ci</code> must also compile the SQLite module for Electron, which can fail</td><td>Low</td><td>The demo does not use SQLite. Only the packaged-build check in Task 4 would be blocked, and it would be reported.</td></tr>
+    <tr><td>Lint or type check may already fail on <code>main</code></td><td>Low</td><td>Record the result before starting, then compare.</td></tr>
+  </tbody>
+</table>
+
+<h2>Open questions</h2>
+<p>None.</p>
+</body>
+</html>
