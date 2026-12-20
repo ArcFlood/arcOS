@@ -97,6 +97,56 @@ describe('ollama-stream-start', () => {
     const events = await run((async () => new Response('{"error":"model runner crashed"}')) as typeof fetch)
     expect(events).toEqual([{ type: 'error', error: 'model runner crashed' }])
   })
+
+  it('finishes on a final done line that has no newline', async () => {
+    const events = await run((async () => new Response(
+      '{"message":{"content":"he"}}\n{"message":{"content":"y"},"done":true,"eval_count":2}',
+    )) as typeof fetch)
+    expect(events).toEqual([
+      { type: 'token', token: 'he' },
+      { type: 'token', token: 'y' },
+      { type: 'done', fullText: 'hey', evalTokens: 2 },
+    ])
+  })
+
+  it('keeps the text when the stream ends after tokens but before done', async () => {
+    const events = await run((async () => new Response('{"message":{"content":"hi"}}\n')) as typeof fetch)
+    expect(events).toEqual([{ type: 'token', token: 'hi' }, { type: 'done', fullText: 'hi' }])
+  })
+
+  it('reports an error when the stream ends without tokens', async () => {
+    const events = await run((async () => new Response('{"message":{"thinking":"hmm"}}\nnot json\n')) as typeof fetch)
+    expect(events).toEqual([
+      { type: 'thinking', token: 'hmm' },
+      { type: 'error', error: expect.stringContaining('without returning any tokens') },
+    ])
+  })
+
+  it('stops quietly when the user aborts it', async () => {
+    let signal!: AbortSignal
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      signal = init.signal!
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"message":{"content":"hi"}}\n'))
+          signal.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')))
+        },
+      }))
+    })
+    const send = vi.fn()
+    const streams = new Map<string, AbortController>()
+    const handlers = collect((ipcMain) => registerModelStreamingIpc(ipcMain, streams, () => '', () => null))
+    const chatting = handlers.get('ollama-stream-start')!(
+      { sender: { isDestroyed: () => false, send } },
+      { streamId: 's', model: 'qwen2.5-coder', messages: [], numCtx: 8192 },
+    )
+    while (send.mock.calls.length === 0) await new Promise((resolve) => { setImmediate(resolve) })
+    expect(handlers.get('stream-abort')!({}, 's')).toEqual({ abortedCount: 1 })
+    await chatting
+    expect(signal.aborted).toBe(true)
+    expect(send.mock.calls.map(([, data]) => (data as { type: string }).type)).toEqual(['token'])
+    expect(streams.size).toBe(0)
+  })
 })
 
 describe('ollama-pull-model', () => {
