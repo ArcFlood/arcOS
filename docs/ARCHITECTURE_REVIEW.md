@@ -2,7 +2,8 @@
 
 **Source:** [Architecture Evaluation — ARCOS (#1)](https://github.com/ArcFlood/arcOS/issues/1)
 **Issue opened:** 2026-06-19
-**This doc last reconciled against code:** 2026-06-23
+**Full reconciliation against code:** 2026-06-23
+**Partial update:** 2026-12-20 (C1, C3, vault write timing and `shell: true` only)
 
 This file is the tracked, code-verified version of the architecture evaluation
 filed in issue #1. The issue combined two passes — a debug pass anchored on the
@@ -38,11 +39,14 @@ stages between user input and model output, plus async-capable subsystems
    OpenClaw/Fabric when offline.
 2. **"Degraded with warning" needs a defined contract.** See the failure-mode
    matrix below — now documented here rather than living as tribal knowledge.
-3. **ARC-Memory write timing.** Resolved as a non-issue for the response path:
-   vault writes are **export-time only** (`memory:vault-write`), not in the
-   streaming path, so a slow/failed write cannot block or corrupt a response.
-   (The remaining concern is that the write is synchronous on the main thread —
-   see **C6**.)
+3. **ARC-Memory write timing.** Not a risk to the response itself: the vault
+   write (`memory:vault-write`) starts after the answer has finished streaming,
+   so a failed write cannot corrupt it. But the write is **automatic**: the whole
+   conversation is written to the vault after every successful answer
+   (`MessageInput.tsx`), not only on export, when `VAULT_PATH` is set and the
+   permission policy allows it. That is an open privacy concern, not yet in the
+   defect list below.
+   The write is also synchronous on the main thread — see **C6**.
 4. **OpenClaw process model.** Confirmed: OpenClaw runs as a **spawned
    subprocess** (`integrations/openclaw/runtime.ts`, `child_process.spawn`), so
    its failure cannot crash the app — consistent with degraded-with-warning.
@@ -61,7 +65,7 @@ stages between user input and model output, plus async-capable subsystems
 | **OpenClaw** | Skip live analysis, warn, continue to Fabric. ARCOS still loads workspace context files. `chainPath → degraded-fallback`. |
 | **Fabric** | Skip pattern routing, warn, send composed prompt direct. `chainPath → openclaw-only` or `degraded-fallback`. |
 | **Response Composer** | Pass raw model output, flag "uncomposed". |
-| **ARC-Memory** | Queue/skip the write, never block the response (writes are export-time). |
+| **ARC-Memory** | Queue/skip the write, never block the response (the write runs after each successful answer). |
 | **Ollama** | Only true hard-fail point for local inference; surfaced clearly. |
 
 Chain paths emitted by `canonicalChainService.ts`:
@@ -72,27 +76,20 @@ Chain paths emitted by `canonicalChainService.ts`:
 ## Consolidated defect list (code-verified)
 
 Severity and IDs preserved from issue #1. "Verified" = re-checked against the
-current source on 2026-06-23.
+current source on 2026-06-23, unless the status gives a later date.
 
 | ID | Defect | Severity | File | Status |
 |----|--------|----------|------|--------|
-| **C1** | Claude API key stored plaintext in SQLite | Medium-High (secret-at-rest) | `services/apiKeyStore.ts` → `database/operations.ts` | **Fixed 2026-12-19** (Electron `safeStorage`) |
+| **C1** | Claude API key stored plaintext in SQLite | Medium-High (secret-at-rest) | `services/apiKeyStore.ts` → `database/operations.ts` | **Fixed 2026-12-19** (Electron `safeStorage`). Keys saved by older versions are encrypted on first read; rotate them, since old bytes may remain in the database file |
 | **C2** | `open-path` IPC has no policy gate / containment check | Medium (security) | `ipc/runtimeStatusIpc.ts` | **Open — verified** |
-| **C3** | Model stream fetch has no connect/idle timeout | Medium (reliability) | `ipc/modelStreamingIpc.ts` | **Partly fixed 2026-12-19** (Ollama has an idle timeout; Claude does not) |
+| **C3** | Model stream fetch has no connect/idle timeout | Medium (reliability) | `renderer/services/ollamaService.ts` (done), `ipc/modelStreamingIpc.ts` (Claude) | **Partly fixed 2026-12-19** (Ollama has an idle timeout; Claude does not) |
 | **C4** | Close handler can deadlock on unresponsive renderer | Medium (reliability) | `windows/windowManager.ts` | **Open — verified** |
 | **C5** | OpenClaw gateway default timeout is 5 minutes | Low-Medium (UX) | `integrations/openclaw/runtime.ts` | **Open — verified** |
-| **C6** | Export vault write is synchronous on the main thread | Low (polish) | `ipc/memoryIpc.ts` | **Open — verified** |
+| **C6** | Vault write is synchronous on the main thread | Low (polish) | `ipc/memoryIpc.ts` | **Open — verified** |
 | **C7** | DB multi-statement writes not wrapped in a transaction | Low (durability) | `database/operations.ts` | **Open — verified** |
 | **C8** | No persistent degraded-stage indicator in the UI | Low (UX) | renderer Routing/Trace panels | **Open — needs visual check** |
 
 ### Details and proposed fixes
-
-**C1 — API key plaintext in SQLite.** `apiKeyStore.ts` writes the raw key via
-`setSetting('claude-api-key', …)` straight into `~/.noah-ai-hub/conversations.db`
-through `better-sqlite3`, unencrypted. The renderer flow is otherwise correct
-(renderer only sees `hasApiKey: boolean`). Fix: encrypt with Electron
-`safeStorage.encryptString` (or OS keychain) before write; decrypt in main at use.
-Highest-ranked because it is a standing secret exposure, not a triggered condition.
 
 **C2 — `open-path` no policy gate.** The `open-path` handler validates only
 type/length, then calls `shell.openPath(targetPath)`. The sibling `open-external`
@@ -101,11 +98,11 @@ call `enforceExecutePermission` + `isPathInside(known roots)` before `openPath`.
 `enforceExecutePermission` is already injected into this module but is not applied
 on this path.
 
-**C3 — Model stream missing timeout.** Both `ollama-stream-start` and
-`claude-stream-start` rely only on a manual `AbortController`; a stalled socket
-hangs the stream. The memory/service calls already use `AbortSignal.timeout`; the
-model path is the inconsistent one. Fix: add a connect timeout + idle-token timer;
-always clear `activeStreams` on exit (the `finally` already deletes — keep that).
+**C3 — Claude stream missing timeout.** Ollama is done: `ollamaService.ts` aborts
+the stream after 90 seconds without output. `claude-stream-start` still relies only
+on a manual `AbortController`, so a stalled socket hangs the stream. Fix: add a
+connect timeout + idle-token timer for Claude; always clear `activeStreams` on exit
+(the `finally` already deletes — keep that).
 
 **C4 — Close handler deadlock.** `windowManager.ts` `win.on('close')`
 `preventDefault()`s and waits for the renderer to call `continueClose()` /
@@ -119,8 +116,9 @@ a stuck call reads as a freeze. Fix: 30–60s interactive default; long ceiling 
 for explicit long ops; show elapsed time in the trace.
 
 **C6 — Synchronous vault write.** `memory:vault-write` uses `fs.mkdirSync` +
-`fs.writeFileSync` inline on the main thread. User-triggered and not in the stream,
-so low impact, but large exports cause UI jank. Fix: `fs.promises.writeFile` /
+`fs.writeFileSync` inline on the main thread. It runs after every successful
+answer, not during the stream, and writes the whole conversation each time, so long
+conversations can cause UI jank. Fix: `fs.promises.writeFile` /
 `mkdir`.
 
 **C7 — DB write transactions.** `operations.ts` writes a conversation and its
@@ -138,12 +136,14 @@ persistent badge rather than only a transient notice. Needs a visual check.
 
 Both the issue's hypotheses and the cold scan agree these are **not** problems:
 
-- Memory write does not block or corrupt the response path (it is export-time).
+- Memory write does not corrupt the response (it starts after the answer finishes).
+  This does not clear the automatic write itself; see risk 3 above.
 - Per-stage "degraded with warning" is implemented in `canonicalChainService.ts`.
 - OpenClaw runs as a spawned subprocess; its failure cannot crash the app.
 - Electron is hardened (`contextIsolation` / `sandbox` / `nodeIntegration:false` /
   `webSecurity`; allowlisted preload; filtered/validated channels).
-- No command injection (argv-array `spawn`, no `shell: true`).
+- No command injection. One `spawn` uses `shell: true` (`watchdog/recoveryRecipes.ts`),
+  but it only runs fixed commands from `RECOVERY_RECIPES`. Never pass input into it.
 - Service control is allowlisted and permission-gated.
 - Plugins are JSON manifests, not executed code (loader validates + sanitizes).
 - Watchdog caps recovery attempts (no restart loop).
@@ -155,18 +155,17 @@ Both the issue's hypotheses and the cold scan agree these are **not** problems:
 
 Security first, then reliability, then UX, then polish, then the open checks.
 
-1. **C1** — encrypt API key at rest → `services/apiKeyStore.ts`
-2. **C2** — policy-gate `open-path` → `ipc/runtimeStatusIpc.ts` (+ `permissions/policy.ts`)
-3. **C3** — model stream connect/idle timeout → `ipc/modelStreamingIpc.ts`
-4. **C4** — close-handler timeout + gone/unresponsive → `windows/windowManager.ts`
-5. **C5** — lower OpenClaw interactive timeout → `integrations/openclaw/runtime.ts`
-6. **C6** — async vault write → `ipc/memoryIpc.ts`
-7. **C7** — verify/add DB write transactions → `database/operations.ts`
-8. **C8** — confirm persistent degraded-stage UI → renderer Routing/Trace panels
+1. **C2** — policy-gate `open-path` → `ipc/runtimeStatusIpc.ts` (+ `permissions/policy.ts`)
+2. **C3** — Claude stream connect/idle timeout → `ipc/modelStreamingIpc.ts`
+3. **C4** — close-handler timeout + gone/unresponsive → `windows/windowManager.ts`
+4. **C5** — lower OpenClaw interactive timeout → `integrations/openclaw/runtime.ts`
+5. **C6** — async vault write → `ipc/memoryIpc.ts`
+6. **C7** — verify/add DB write transactions → `database/operations.ts`
+7. **C8** — confirm persistent degraded-stage UI → renderer Routing/Trace panels
 
-> Net from the original review: 0 critical, 1 medium-high (secret-at-rest),
-> 4 medium, 3 low/open. The defensive baseline is strong; the remaining work is
-> hardening edges, not structural rework.
+> Still open: 0 critical, 3 medium (C2–C4), 4 low or low-medium (C5–C8). The
+> defensive baseline is strong; the remaining work is hardening edges, not
+> structural rework.
 
 ---
 

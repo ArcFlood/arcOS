@@ -31,7 +31,7 @@ ARCOS currently includes:
 - a 4-mode permission policy (`readonly` / `workspace-only` / `ask` / `unrestricted`) gating write/execute IPC
 - Electron hardening in place: `contextIsolation`, `sandbox`, `nodeIntegration: false`, `webSecurity`, allowlisted preload, validated IPC channels
 
-> Hardening backlog (8 verified items, none structural) is tracked in
+> Hardening backlog (none structural) is tracked in
 > [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md), reconciled from
 > [issue #1](https://github.com/ArcFlood/arcOS/issues/1). The Claude API key (C1) is now
 > encrypted at rest.
@@ -142,7 +142,7 @@ Implemented and usable:
 - startup greeting overlay
 - direct ARCOS-hosted ElevenLabs playback
 - main-process refactor out of a single `main.ts` god file
-- canonical execution chain (PAI core → OpenClaw → Fabric → Response Composer → model) with degraded-with-warning per stage
+- canonical execution chain with degraded-with-warning per stage
 - service watchdog with recovery recipes; daily audit engine
 - Discord gateway integration with channel mapping
 - detached panels and multi-window workspace transfer

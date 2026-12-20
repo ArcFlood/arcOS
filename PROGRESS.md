@@ -46,7 +46,7 @@
 | P20 | Permission Policy System | 4 policies, path containment, write/execute gates | ✅ Complete |
 | P21 | Integrations — Discord & Voice | Discord gateway + auto-respond, ElevenLabs playback | ✅ Complete |
 | P22 | Telemetry & Dev Tools | Hestia metrics, Dev Tools, platform updates, bug report | ✅ Complete |
-| P23 | Hardening Backlog (issue #1) | C1–C8 from the architecture review | 🔲 Open |
+| P23 | Hardening Backlog (issue #1) | C2–C8 from the architecture review (C1 fixed) | 🔲 Open |
 
 > Note: Our implementation combined WBS phases and re-ordered them for faster delivery.
 > WBS P2 (SQLite) was completed in P7. P16–P22 cover work done after the v2.2.0 RAG
@@ -197,7 +197,7 @@
 
 | Task | Status | Notes |
 |------|--------|-------|
-| API key isolation to main process | ✅ Done | Raw key stored in SQLite DB key `claude-api-key`; renderer gets only `hasApiKey: boolean`; never transits IPC after write |
+| API key isolation to main process | ✅ Done | Key stored in SQLite DB key `claude-api-key`, encrypted with Electron `safeStorage` since 2026-12-19; renderer gets only `hasApiKey: boolean`; never transits IPC after write |
 | Write-only ApiKeyInput component | ✅ Done | Draft input never stored in state; Save button calls `apiKeySet` IPC; shows configured/not-configured badge only |
 | Remove `claudeApiKey` from renderer state | ✅ Done | Stripped from `AppSettings`, `DEFAULT_SETTINGS`, `chatService.ts` SendOptions, `claudeService.ts` params |
 | Plugin prompt injection defense | ✅ Done | `validateSystemPrompt()` in loader.ts: 8000-char cap + 8 injection regex patterns (ignore previous instructions, jailbreak, etc.) |
@@ -304,7 +304,7 @@ Implements the intended request path end-to-end with per-stage tracing.
 | Chain paths | ✅ Done | `direct-pass-through`, `openclaw-only`, `openclaw-plus-fabric`, `degraded-fallback` |
 | OpenClaw analysis stage | ✅ Done | `openclaw:analyze` IPC → `integrations/openclaw/analysis.ts`; returns tier + Fabric suggestion + confidence |
 | OpenClaw context load | ✅ Done | `integrations/openclaw/runtime.ts` reads `~/.openclaw/workspace` (AGENTS/SOUL/MEMORY/HEARTBEAT) |
-| Fabric resolution + execution | ✅ Done | OpenClaw suggestion resolved to an installed pattern, executed via Fabric (server or CLI) |
+| Fabric resolution + execution | ✅ Done | OpenClaw suggestion resolved to an installed pattern, executed via the Fabric CLI |
 | Response Composer stage | ✅ Done | Preserves Fabric output; enforces PAI sections (ANSWER…COMPLETED) |
 | Test bypass (`T` toggle) | ✅ Done | Terminal direct path: `ARCOS → model`, skipping PAI/OpenClaw/Fabric |
 | Degraded-with-warning | ✅ Done | Each stage emits trace + `degraded` flag instead of hard-failing |
@@ -361,10 +361,10 @@ Implements the intended request path end-to-end with per-stage tracing.
 
 ### P23 — Hardening Backlog (issue #1) 🔲 Open
 
-Tracked in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md). Eight
-code-verified items (C1–C8), security → reliability → UX → polish → open checks.
-None are structural; all are edge-hardening. C1 (encrypt API key at rest) is the
-highest-ranked.
+Tracked in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md). Seven
+items are open (C2–C8), security → reliability → UX → polish → open checks.
+None are structural; all are edge-hardening. C1 (encrypt API key at rest) is
+fixed. C2 (the `open-path` permission check) is next.
 
 ---
 
@@ -378,7 +378,7 @@ highest-ranked.
 
 **Fabric child_process, not REST** — ARCOS runs the `fabric` command directly. The earlier REST calls used addresses that Fabric's server does not have, so they always failed over to the command.
 
-**API Key Isolation (P10)** — Raw Claude API key is written to SQLite by main process only (`claude-api-key` setting key). Renderer never holds the raw key — only a `hasApiKey: boolean`. This prevents the key from appearing in renderer memory dumps or transiting IPC on every message.
+**API Key Isolation (P10)** — The Claude API key is encrypted with Electron `safeStorage` and written to SQLite by main process only (`claude-api-key` setting key). Renderer never holds the raw key — only a `hasApiKey: boolean`. This prevents the key from appearing in renderer memory dumps or transiting IPC on every message.
 
 **Plugin Injection Defense (P10)** — Before writing any plugin JSON, `validateSystemPrompt()` checks: (1) length ≤ 8000 chars, (2) text doesn't match 8 injection patterns (e.g., "ignore previous instructions", "you are now", "jailbreak"). Plugin IDs are sanitized to `[a-z0-9-_]` only.
 
@@ -386,7 +386,7 @@ highest-ranked.
 
 **RAG Quality Pipeline (P14)** — Phase 2 adds a 4-step query pipeline: (1) HyDE generates a hypothetical answer and embeds that instead of the raw query — better recall for semantic mismatch queries; (2) cross-encoder reranker (`ms-marco-MiniLM-L-6-v2`) rescores top-20 hits with precise relevance scores; (3) context compressor summarizes lower-ranked chunks with qwen3:14b if the total exceeds 2000 tokens; (4) file watcher auto-indexes vault changes within 5 seconds. All Phase 2 components have graceful fallbacks — if qwen3:14b is unavailable, HyDE and compression degrade silently.
 
-**Vault Write-Back (P15)** — Conversations can be pushed directly to the Obsidian vault via the ⬡ button on each ConversationItem. The main process reads `VAULT_PATH` from `memory-service/.env`, writes `VAULT_PATH/arcos/YYYY-MM-DD_slug.md` with `source: arcos` frontmatter, and the file watcher auto-indexes it within 5s — closing the full loop: ARCOS → Obsidian vault → ARC-Memory search. The "Open in Obsidian" button in MemoryPanel chunk cards uses the `obsidian://open?vault=...` URI scheme (available via `obsidian_uri` field returned by `/query`).
+**Vault Write-Back (P15)** — Each conversation is written to the Obsidian vault automatically after every successful answer (`MessageInput.tsx`). The main process reads `VAULT_PATH` from `memory-service/.env`, writes `VAULT_PATH/arcos/YYYY-MM-DD_slug.md` with `source: arcos` frontmatter, and the file watcher auto-indexes it within 5s — closing the full loop: ARCOS → Obsidian vault → ARC-Memory search. The "Open in Obsidian" button in MemoryPanel chunk cards uses the `obsidian://open?vault=...` URI scheme (available via `obsidian_uri` field returned by `/query`).
 
 **Modular Main Process (P16)** — `main.ts` is a thin composition root. Each IPC surface is its own `ipc/*` module registered with explicit dependencies (e.g. `getApiKeyFromDb`, `enforceExecutePermission`). This makes the trust boundary auditable: you can read one file to see exactly what a channel does and which permission gate it passes through.
 
