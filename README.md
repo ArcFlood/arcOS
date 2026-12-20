@@ -123,7 +123,11 @@ npm test
 npm run lint
 npm run test:demo
 npm run format:check
+npm run test:memory
+npm run check:bundle
 ```
+
+`npm install` copies a pre-push hook into `.git/hooks`, shared by every worktree. It runs lint, typecheck, `npm test`, the format check, the bundle check and `npm run test:memory`. Run `npm run prepare` after editing `.githooks/pre-push`. It needs [uv](https://docs.astral.sh/uv/). It checks the files on disk, so commit or set aside unfinished edits first. `git push --no-verify` skips it.
 
 `npm run demo` opens the real interface in a browser with sample data, so no local service or API key is needed. Start a prompt with `demo:nofabric`, `demo:degraded` or `demo:error` to see those paths. Chats reset on reload. `npm run test:demo` needs Node 22.18 or later.
 

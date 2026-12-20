@@ -12,6 +12,8 @@
     "test:demo": "node --test --test-timeout=5000 src/renderer/demo/fakeElectron.check.ts",
     "typecheck": "tsc && tsc -p tsconfig.node.json",
     "test": "vitest run",
+    "test:memory": "cd memory-service && uv run --isolated --no-project --python 3.12 --with pytest,python-frontmatter,fastapi,python-dotenv,httpx,lancedb,pyarrow,watchdog,tqdm python -m pytest -q tests",
+    "check:bundle": "vite build && ! grep -q 'Could not dynamically require' dist-electron/main.js",
     "build": "npm run typecheck && vite build && electron-builder",
     "build:mac": "npm run typecheck && vite build && electron-builder --mac",
     "build:dir": "npm run typecheck && vite build && electron-builder --dir",
@@ -21,6 +23,7 @@
     "precommit": "npm run lint && npm run typecheck && npm test && npm run format:check",
     "validate:chain": "node scripts/validate-chain.mjs",
     "preview": "vite preview",
+    "prepare": "cp .githooks/pre-push \"$(git rev-parse --git-common-dir)/hooks/\" || true",
     "postinstall": "electron-builder install-app-deps"
   },
   "dependencies": {
