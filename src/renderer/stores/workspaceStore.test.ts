@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { drag, swap } from '../workspace/gridGeometry'
 import type { WorkspaceGridModule } from '../workspace/types'
 
@@ -283,12 +283,10 @@ describe('importing a layout file', () => {
     expect(useConversationStore.getState().conversations.map((chat) => chat.id)).toEqual([module.conversationId])
   })
 
-  it('closes the old page\'s detached windows, because every imported module arrives docked', async () => {
+  it('leaves no detached module behind, because every imported module arrives docked', async () => {
     page(box('away', 'tools', 0, 0, 6, 11, { detached: true }))
-    const sync = vi.fn()
-    Object.assign(window.electron, { workspaceSyncDetachedPanels: sync })
-    await importFile(2, { modules: [box('a', 'routing', 0, 0, 6, 11)] })
-    expect(sync).toHaveBeenLastCalledWith([])
+    await importFile(2, { modules: [box('a', 'routing', 0, 0, 6, 11, { detached: true })] })
+    expect(store().layout.modules.some((module) => module.detached)).toBe(false)
   })
 
   it('asks before replacing the page, naming the layout, and changes nothing when cancelled', async () => {
@@ -347,6 +345,36 @@ describe('re-docking', () => {
     store().redockAllPanels()
     expect(places()).toEqual({ a: [0, 0, 6, 11], b: [6, 0, 6, 11] })
     expect(store().layout.modules.every((module) => !module.detached)).toBe(true)
+  })
+})
+
+describe('detached windows', () => {
+  afterEach(() => useWorkspaceStore.setState({ following: false }))
+
+  it('reads the newest saved workspace before changing anything, so it never saves an old copy over it', () => {
+    const newer = { version: 3, activePageId: 'p', activeLayoutId: null, savedLayouts: [], pages: [{ id: 'p', label: 'Lab', createdAt: 1, layout: { modules: [
+      box('a', 'chat', 0, 0, 6, 21, { detached: true, conversationId: 'c1' }),
+      box('b', 'routing', 6, 0, 6, 11),
+    ] } }] }
+    storage.set('arcos-workspace-v3', JSON.stringify(newer))
+    useWorkspaceStore.setState({ following: true, activePageId: 'p', layout: { modules: [box('a', 'chat', 0, 0, 6, 21, { detached: true, conversationId: 'c1' })] } })
+    store().setModuleConversation('a', 'c2')
+    const saved = JSON.parse(storage.get('arcos-workspace-v3')!).pages[0].layout.modules
+    expect(saved.map((module: WorkspaceGridModule) => [module.id, module.conversationId ?? null])).toEqual([['a', 'c2'], ['b', null]])
+  })
+
+  it('leaves the list of detached windows to the main window, which sends it from one place', () => {
+    const sync = vi.fn()
+    Object.assign(window.electron, { workspaceSyncDetachedPanels: sync })
+    page(box('a', 'tools', 0, 0, 6, 11, { detached: true }))
+    store().hydrate()
+    store().createTerminal()
+    store().redockPanel('a')
+    store().removeModule('a')
+    store().undo()
+    store().createPage('Lab')
+    store().resetWorkspace()
+    expect(sync).not.toHaveBeenCalled()
   })
 })
 

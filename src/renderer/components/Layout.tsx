@@ -110,11 +110,13 @@ export default function Layout() {
   const deleteConversation = useConversationStore((s) => s.deleteConversation)
   const closeConversation = useConversationStore((s) => s.closeConversation)
   const hydrateWorkspace = useWorkspaceStore((s) => s.hydrate)
-  const detachedModules = useWorkspaceStore((s) => s.layout.modules.filter((module) => module.detached).map((module) => ({
+  const workspaceHydrated = useWorkspaceStore((s) => s.hydrated)
+  // Text, so the list is sent only when it changes: sending it again would bring every detached window to the front.
+  const detachedModules = useWorkspaceStore((s) => JSON.stringify(s.layout.modules.filter((module) => module.detached).map((module) => ({
     moduleId: module.id,
     panelId: module.panelId,
     title: module.title,
-  })))
+  }))))
   const createTerminal = useWorkspaceStore((s) => s.createTerminal)
   const cyclePage = useWorkspaceStore((s) => s.cyclePage)
   const layout = useWorkspaceStore((s) => s.layout)
@@ -162,8 +164,9 @@ export default function Layout() {
   }, [])
 
   useEffect(() => {
-    void window.electron.workspaceSyncDetachedPanels?.(detachedModules)
-  }, [detachedModules])
+    // Before the workspace is read the list is the default's empty one, which would close every open window.
+    if (workspaceHydrated) void window.electron.workspaceSyncDetachedPanels?.(JSON.parse(detachedModules))
+  }, [workspaceHydrated, detachedModules])
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {

@@ -110,13 +110,10 @@ export class WindowManager {
     this.appCloseResolutionInProgress = false
   }
 
-  createDetachedPanelWindow(moduleId: string, panelId: string, title?: string): BrowserWindow {
+  createDetachedPanelWindow(moduleId: string, panelId: string, title?: string, behind = false): BrowserWindow {
     const existing = this.detachedPanelWindows.get(moduleId)
-    if (existing && !existing.isDestroyed()) {
-      existing.show()
-      existing.focus()
-      return existing
-    }
+    // A window that is already open never takes focus: it would jump in front of the one being worked in.
+    if (existing && !existing.isDestroyed()) return existing
 
     const win = new BrowserWindow({
       width: 1080,
@@ -136,7 +133,7 @@ export class WindowManager {
     })
 
     win.setTitle(`ARCOS · ${title ?? panelId}`)
-    win.once('ready-to-show', () => win.show())
+    win.once('ready-to-show', () => (behind ? win.showInactive() : win.show()))
     loadRenderer(win, {
       isDev: this.isDev,
       distIndexPath: path.join(this.dirname, '../dist/index.html'),
@@ -168,7 +165,7 @@ export class WindowManager {
   syncDetachedPanels(modules: DetachedPanelPayload[]): void {
     const desired = new Set(modules.map((module) => module.moduleId))
     for (const module of modules) {
-      this.createDetachedPanelWindow(module.moduleId, module.panelId, module.title)
+      this.createDetachedPanelWindow(module.moduleId, module.panelId, module.title, true)
     }
     for (const [moduleId] of this.detachedPanelWindows) {
       if (!desired.has(moduleId)) {

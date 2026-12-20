@@ -240,9 +240,9 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 23: Detached windows stop overwriting (M)
 
-- [ ] A detached window never saves an old layout over a new one
-- [ ] Windows never jump to the front while you work
-- [ ] Re-docking always succeeds
+- [x] A detached window never saves an old layout over a new one
+- [x] Windows never jump to the front while you work
+- [x] Re-docking always succeeds
 - Verify: Tests first; then two windows in the real app
 - Files: `src/renderer/components/Layout.tsx`, `src/renderer/components/workspace/DetachedPanelWindow.tsx`, `src/renderer/stores/workspaceStore.ts`, `src/main/windows/windowManager.ts`, `src/main/windows/windowManager.test.ts`
 - Depends on: Task 16

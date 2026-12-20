@@ -1,9 +1,12 @@
+import { useEffect } from 'react'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
+import { WORKSPACE_KEY } from '../../workspace/layoutStorage'
 import { WorkspacePanelId } from '../../workspace/types'
 import { confirmResetWorkspace } from '../../workspace/confirmReset'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import WorkspacePanelContent from './WorkspacePanelContent'
 import PanelErrorBoundary from './PanelErrorBoundary'
+import Tooltip from '../visual/Tooltip'
 import useAppBootstrap from '../../hooks/useAppBootstrap'
 
 interface DetachedPanelWindowProps {
@@ -13,9 +16,22 @@ interface DetachedPanelWindowProps {
 
 export default function DetachedPanelWindow({ panelId, moduleId }: DetachedPanelWindowProps) {
   const panel = WORKSPACE_PANELS.find((entry) => entry.id === panelId)
-  const redockPanel = useWorkspaceStore((s) => s.redockPanel)
   const recordPanelFailure = useWorkspaceStore((s) => s.recordPanelFailure)
+  // Saves here too, so re-docking works when the main window is closed; the store re-reads the workspace first.
+  const redockPanel = () => {
+    useWorkspaceStore.getState().redockPanel(moduleId)
+    window.close()
+  }
   useAppBootstrap()
+
+  useEffect(() => {
+    useWorkspaceStore.setState({ following: true })
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === WORKSPACE_KEY) useWorkspaceStore.getState().hydrate()
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   if (!panel) {
     return (
@@ -39,12 +55,14 @@ export default function DetachedPanelWindow({ panelId, moduleId }: DetachedPanel
           <p className="truncate text-sm font-semibold text-text">{panel.title}</p>
         </div>
         <div className="titlebar-no-drag ml-3 flex items-center gap-2">
-          <button
-            onClick={() => redockPanel(moduleId)}
-            className="arcos-action-primary rounded-md px-2.5 py-1.5 text-[11px]"
-          >
-            Re-dock
-          </button>
+          <Tooltip text="Close this window and put the module back on the grid">
+            <button
+              onClick={redockPanel}
+              className="arcos-action-primary rounded-md px-2.5 py-1.5 text-[11px]"
+            >
+              Re-dock
+            </button>
+          </Tooltip>
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-auto">
@@ -56,10 +74,10 @@ export default function DetachedPanelWindow({ panelId, moduleId }: DetachedPanel
           <WorkspacePanelContent
             moduleId={moduleId}
             panelId={panelId}
-            onOpenHistory={() => redockPanel(moduleId)}
-            onOpenMemory={() => redockPanel(moduleId)}
-            onOpenLog={() => redockPanel(moduleId)}
-            onOpenSettings={() => redockPanel(moduleId)}
+            onOpenHistory={redockPanel}
+            onOpenMemory={redockPanel}
+            onOpenLog={redockPanel}
+            onOpenSettings={redockPanel}
           />
         </PanelErrorBoundary>
       </div>
