@@ -12,7 +12,11 @@ export default defineConfig({
       {
         entry: 'src/main/main.ts',
         vite: {
-          build: { outDir: 'dist-electron' },
+          build: {
+            outDir: 'dist-electron',
+            // Native module: bundling it breaks loading of its .node file.
+            rollupOptions: { external: ['better-sqlite3'] },
+          },
         },
       },
       {
