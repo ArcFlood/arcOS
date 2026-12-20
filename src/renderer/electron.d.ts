@@ -368,8 +368,9 @@ declare global {
           clear: () => Promise<{ success: boolean; error?: string }>
         }
         settings: {
-          get: (key: string) => Promise<{ success: boolean; value: string | null; error?: string }>
-          set: (key: string, value: string) => Promise<{ success: boolean; error?: string }>
+          /** For 'app-settings', permissionPolicy is the enforced policy. It can differ from the stored or requested one. */
+          get: (key: string) => Promise<{ success: boolean; value: string | null; permissionPolicy?: import('./stores/types').PermissionPolicy; error?: string }>
+          set: (key: string, value: string) => Promise<{ success: boolean; permissionPolicy?: import('./stores/types').PermissionPolicy; error?: string }>
         }
       }
 
