@@ -115,6 +115,15 @@ describe('bug-report:submit', () => {
     expect(showMessageBoxSync).toHaveBeenCalledTimes(prompts)
   })
 
+  it('ask mode shows the whole issue it posts, title, labels and body (C12)', async () => {
+    await submit('ask', ALLOW)
+    const detail = (showMessageBoxSync.mock.calls[0].at(-1) as { detail: string }).detail
+    const args = spawn.mock.calls.find(([command, a]) => command === 'gh' && a[0] === 'issue')![1] as string[]
+    expect(detail).toContain(`Issue title: ${args[args.indexOf('--title') + 1]}`)
+    expect(detail).toContain(`Labels: ${args[args.indexOf('--label') + 1]}`)
+    expect(detail).toContain(args[args.indexOf('--body') + 1])
+  })
+
   it('saves the report before it asks, so quitting at the prompt does not lose it', async () => {
     const reports = path.join(home, '.noah-ai-hub', 'bug-reports')
     fs.rmSync(reports, { recursive: true, force: true })

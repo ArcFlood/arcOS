@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog } from 'electron'
+import { createHash } from 'crypto'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -186,12 +187,27 @@ function canonicalRoots(): string[] {
   return resolvePermissionRoots().map(canonicalPathAllowMissing)
 }
 
+/** Longest content a dialog shows. Longer content is refused, because the user could not check all of it. */
+export const MAX_APPROVAL_CONTENT = 4000
+const HIDDEN_CHARACTERS = /[^\n\t\P{Cc}]|\p{Cf}/gu
+
+/** Shows control, zero-width and text-direction characters as \u{...}, so the dialog cannot hide or reorder text. */
+export function visibleText(text: string): string {
+  return text.replace(HIDDEN_CHARACTERS, (char) => `\\u{${char.codePointAt(0)!.toString(16).toUpperCase()}}`)
+}
+
+type ApprovalRequest = {
+  targetPath?: string
+  untilQuit?: boolean
+  /** Exactly what the action will send, save or delete. The caller must act on this same value after approval. */
+  content?: string
+}
+
 function requestPermissionApproval(
   action: string,
   policy: PermissionPolicy,
   requiredPolicy: PermissionPolicy,
-  targetPath?: string,
-  untilQuit = false,
+  { targetPath, untilQuit = false, content }: ApprovalRequest = {},
 ): boolean {
   if (policy !== 'ask') return false
   const mainWindow = getMainWindow()
@@ -207,12 +223,14 @@ function requestPermissionApproval(
       `Required policy: ${requiredPolicy}`,
       targetPath ? `Target: ${targetPath}` : null,
       untilQuit ? 'Either answer lasts until ARCOS quits or the permission policy changes.' : null,
+      content !== undefined ? `\nExactly this will be used:\n${visibleText(content)}` : null,
     ].filter(Boolean).join('\n'),
   }
   const result = mainWindow ? dialog.showMessageBoxSync(mainWindow, options) : dialog.showMessageBoxSync(options)
   const approved = result === 0
   const reason = approved ? `User approved this action ${untilQuit ? 'until ARCOS quits' : 'once'}.` : 'User denied this action.'
-  if (approved) appendLog('info', 'main', `${reason} Action: ${action}`, targetPath, 'trust_gate')
+  const digest = content !== undefined ? ` Content sha256: ${createHash('sha256').update(content).digest('hex')}` : ''
+  if (approved) appendLog('info', 'main', `${reason} Action: ${action}${digest}`, targetPath, 'trust_gate')
   notifyPermissionEvent({
     action,
     outcome: approved ? 'approved' : 'denied',
@@ -224,16 +242,26 @@ function requestPermissionApproval(
   return approved
 }
 
-export function enforceWritePermission(action: string, targetPath?: string): PermissionDeniedResult | null {
+/** Asks in ask mode. Content too long to show in full is refused, because the user could not check all of it. */
+function askOrDeny(action: string, policy: PermissionPolicy, requiredPolicy: PermissionPolicy, request: ApprovalRequest): PermissionDeniedResult | null {
+  const { content, targetPath } = request
+  if (content !== undefined && content.length > MAX_APPROVAL_CONTENT) {
+    return permissionDenied(action, policy, requiredPolicy, `Its content is ${content.length} characters, more than the ${MAX_APPROVAL_CONTENT} a permission dialog can show.`, targetPath)
+  }
+  return requestPermissionApproval(action, policy, requiredPolicy, request)
+    ? null
+    : permissionDenied(action, policy, requiredPolicy, 'User denied this action.', targetPath)
+}
+
+/** Pass `content` when the action sends, saves or deletes something the user should see before approving it. */
+export function enforceWritePermission(action: string, targetPath?: string, { content }: { content?: string } = {}): PermissionDeniedResult | null {
   const policy = getPermissionPolicy()
   if (policy === 'unrestricted') return null
   if (policy === 'readonly') {
     return permissionDenied(action, policy, 'workspace-only', `Writes are not allowed in ${policy} mode.`, targetPath)
   }
   if (policy === 'ask') {
-    return requestPermissionApproval(action, policy, targetPath ? 'unrestricted' : 'workspace-only', targetPath)
-      ? null
-      : permissionDenied(action, policy, targetPath ? 'unrestricted' : 'workspace-only', 'User denied this action.', targetPath)
+    return askOrDeny(action, policy, targetPath ? 'unrestricted' : 'workspace-only', { targetPath, content })
   }
   return targetPath ? checkApprovedRoots(action, targetPath, policy) : null
 }
@@ -266,24 +294,25 @@ export function forgetRunAnswers(): void {
 export function enforceRunPermission(action: string): PermissionDeniedResult | null {
   const policy = getPermissionPolicy()
   if (policy !== 'ask') return enforceExecutePermission(action)
-  const approved = runAnswers.get(action) ?? requestPermissionApproval(action, policy, 'workspace-only', undefined, true)
+  const approved = runAnswers.get(action) ?? requestPermissionApproval(action, policy, 'workspace-only', { untilQuit: true })
   runAnswers.set(action, approved)
   return approved
     ? null
     : permissionDenied(action, policy, 'workspace-only', `User denied this action: ${action}. ARCOS asks again after it restarts or the permission policy changes.`)
 }
 
-/** Pass `unattended` when no person started the action: ask mode then refuses instead of showing a dialog that blocks the app. */
-export function enforceExecutePermission(action: string, { unattended = false } = {}): PermissionDeniedResult | null {
+/**
+ * Pass `unattended` when no person started the action: ask mode then refuses instead of showing a dialog that blocks the app.
+ * Pass `content` when the action sends something the user should see before approving it.
+ */
+export function enforceExecutePermission(action: string, { unattended = false, content }: { unattended?: boolean; content?: string } = {}): PermissionDeniedResult | null {
   const policy = getPermissionPolicy()
   if (policy === 'unrestricted' || policy === 'workspace-only') return null
   if (policy === 'ask') {
     if (unattended) {
       return permissionDenied(action, policy, 'workspace-only', `Automatically ${action} needs your approval in ${policy} mode.`)
     }
-    return requestPermissionApproval(action, policy, 'workspace-only')
-      ? null
-      : permissionDenied(action, policy, 'workspace-only', 'User denied this action.')
+    return askOrDeny(action, policy, 'workspace-only', { content })
   }
   return permissionDenied(action, policy, 'workspace-only', `Execute actions are not allowed in ${policy} mode.`)
 }

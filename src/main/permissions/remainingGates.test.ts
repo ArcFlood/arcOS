@@ -12,7 +12,7 @@ const home = vi.hoisted(() => {
 })
 const state = vi.hoisted(() => ({ policy: '' }))
 const showMessageBoxSync = vi.hoisted(() => vi.fn())
-const db = vi.hoisted(() => ({ deleteConversation: vi.fn(), clearSpending: vi.fn() }))
+const db = vi.hoisted(() => ({ deleteConversation: vi.fn(), clearSpending: vi.fn(), getConversationTitle: vi.fn(), listSpending: vi.fn() }))
 const discord = vi.hoisted(() => ({
   sendMessage: vi.fn(),
   fetchChannelHistory: vi.fn(),
@@ -43,7 +43,7 @@ import { registerLogRoutingIpc } from '../ipc/logRoutingIpc'
 import { registerPluginIpc } from '../ipc/pluginIpc'
 import { ingestHookEvent } from '../hooks/hookRegistry'
 import { getLogEntries } from '../logger'
-import { enforceWritePermission } from './policy'
+import { MAX_APPROVAL_CONTENT, enforceExecutePermission, enforceWritePermission } from './policy'
 
 const ALLOW = 0
 const DENY = 1
@@ -63,6 +63,8 @@ beforeEach(() => {
   showMessageBoxSync.mockReset()
   for (const mock of [...Object.values(db), ...Object.values(discord)]) mock.mockReset()
   discord.sendMessage.mockResolvedValue(true)
+  db.getConversationTitle.mockReturnValue('Trip plans')
+  db.listSpending.mockReturnValue([{}, {}, {}])
   runAudit.mockReset().mockResolvedValue({ id: 'report' })
 })
 afterAll(() => fs.rmSync(home, { recursive: true, force: true }))
@@ -107,6 +109,66 @@ describe.each(actions)('$name', ({ run, done, times = 1 }) => {
     expect(done()).toBe(0)
     expect(showMessageBoxSync).toHaveBeenCalledTimes(prompts)
   })
+})
+
+const dialogDetail = () => (showMessageBoxSync.mock.calls[0].at(-1) as { detail: string }).detail
+
+describe('the ask-mode dialog shows exactly what the action will use (C12)', () => {
+  beforeEach(() => {
+    state.policy = 'ask'
+    showMessageBoxSync.mockReturnValue(ALLOW)
+  })
+
+  it('discord:send shows the channel and the message text it then sends', async () => {
+    await call('discord:send', channel, '  meet at 5  ')
+    expect(dialogDetail()).toContain(`Channel: ${channel}\n\nmeet at 5`)
+    expect(discord.sendMessage).toHaveBeenCalledWith(channel, 'meet at 5')
+  })
+
+  it('discord:send refuses a message longer than Discord accepts, so what is sent is what was shown', async () => {
+    expect(await call('discord:send', channel, 'x'.repeat(2001))).toMatchObject({ success: false })
+    expect(showMessageBoxSync).not.toHaveBeenCalled()
+    expect(discord.sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('discord:save-config shows every setting it then saves', async () => {
+    await call('discord:save-config', { projectMapping: { [channel]: 'arcos' }, monitoredChannels: [channel], autoRespond: true })
+    expect(JSON.parse(dialogDetail().split('Exactly this will be used:\n')[1])).toEqual({
+      autoRespond: true,
+      monitoredChannels: [channel],
+      projectMapping: { [channel]: 'arcos' },
+    })
+    expect(discord.setAutoRespond).toHaveBeenCalledWith(true)
+  })
+
+  it('db:conversations:delete shows the saved title, not one the renderer sends', async () => {
+    await call('db:conversations:delete', 'c1')
+    expect(db.getConversationTitle).toHaveBeenCalledWith('c1')
+    expect(dialogDetail()).toContain('Conversation: Trip plans')
+    expect(db.deleteConversation).toHaveBeenCalledWith('c1')
+  })
+
+  it('db:conversations:delete says when the conversation does not exist', async () => {
+    db.getConversationTitle.mockReturnValue(null)
+    await call('db:conversations:delete', 'c9')
+    expect(dialogDetail()).toContain('Conversation id c9 (not found)')
+  })
+
+  it('db:spending:clear shows how many records it deletes', async () => {
+    await call('db:spending:clear')
+    expect(dialogDetail()).toContain('3 spending records')
+  })
+
+  it('shows hidden and text-direction characters instead of letting them disguise the text', async () => {
+    await call('discord:send', channel, 'safe\u202Etxt.exe\u200Bend\rmore')
+    expect(dialogDetail()).toContain('safe\\u{202E}txt.exe\\u{200B}end\\u{D}more')
+  })
+})
+
+it('content too long to show in a dialog is refused without asking', () => {
+  state.policy = 'ask'
+  expect(enforceExecutePermission('send it', { content: 'x'.repeat(MAX_APPROVAL_CONTENT + 1) })).toMatchObject({ permissionDenied: true })
+  expect(showMessageBoxSync).not.toHaveBeenCalled()
 })
 
 it('one Discord settings save asks once in ask mode', async () => {

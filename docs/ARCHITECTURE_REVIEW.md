@@ -91,10 +91,27 @@ current source on 2026-06-23, unless the status gives a later date.
 | **C9** | `session:read`, `learnings:read` and `audit:read` returned any file the app could read | High, if the renderer is compromised | `sessionHistory.ts`, `audit/auditEngine.ts` | **Fixed 2026-12-20** (each reads only its own folder, through `readFileInside`) |
 | **C10** | The renderer can change its own permission policy through `db:settings:set` | Medium, if the renderer is compromised | `ipc/databaseIpc.ts` | **Fixed 2026-12-20** |
 | **C11** | Permanent deletes, Discord settings and sending, Run Audit and automatic records ignored the permission policy | Medium, if the renderer is compromised | `ipc/databaseIpc.ts`, `ipc/discordIpc.ts`, `ipc/auditIpc.ts`, `ipc/hookIpc.ts`, `ipc/pluginIpc.ts`, `ipc/logRoutingIpc.ts`, `discord/discordGateway.ts` | **Fixed 2026-12-20** |
-| **C12** | Permission dialogs name the action but not its content (Discord message text, chat title, settings change), so a compromised renderer can swap the content behind an approval | Medium, if the renderer is compromised | `permissions/policy.ts` | **Open** |
+| **C12** | Permission dialogs name the action but not its content (Discord message text, chat title, settings change), so a compromised renderer can swap the content behind an approval | Medium, if the renderer is compromised | `permissions/policy.ts`, `ipc/discordIpc.ts`, `ipc/databaseIpc.ts`, `bugReport.ts` | **Fixed 2026-12-20** |
 | **C13** | `hook:emit` accepts any object shape and shows it in every window; `discord:connect` has no policy check; `arcos.log` is never rotated | Low | `ipc/hookIpc.ts`, `ipc/discordIpc.ts`, `logger.ts` | **Open** |
 
 ### Details and proposed fixes
+
+**C12 — Approval dialogs show the content (fixed).** In ask mode, `enforceWritePermission` and
+`enforceExecutePermission` take a `content` option. The dialog shows it under "Exactly this will
+be used", and the handler then acts on that same validated value in the main process, so the
+renderer cannot change it after the user approves. What each dialog shows:
+
+| Action | Content shown |
+|---|---|
+| Send a Discord message | Channel id and the exact text (now capped at Discord's 2000 characters, so nothing is cut after approval) |
+| Save Discord settings | Every setting being saved, as JSON |
+| Delete a conversation | The title read from the database, not one the renderer sends |
+| Clear spending records | How many records will be deleted |
+| Post a bug report to GitHub | The issue title, labels and the whole body passed to `gh` |
+
+Control, zero-width and text-direction characters are shown as `\u{...}`, so they cannot hide
+or reorder text. Content over 4000 characters is refused without a dialog, because the user could
+not check all of it. The log records a SHA-256 of approved content, not the content itself.
 
 **C11 — Remaining IPC handlers (fixed).** The owner chose these rules:
 
@@ -180,8 +197,12 @@ Security first, then UX, then polish, then the open checks.
 2. **C6** — async vault write → `ipc/memoryIpc.ts`
 3. **C7** — verify/add DB write transactions → `database/operations.ts`
 4. **C8** — confirm persistent degraded-stage UI → renderer Routing/Trace panels
+5. **C13** — validate `hook:emit` events, gate `discord:connect`, rotate `arcos.log` → `ipc/hookIpc.ts`, `ipc/discordIpc.ts`, `logger.ts`
 
-> Still open: 0 critical, 0 medium, 4 low or low-medium (C5–C8). The
+Done: **C12** (approval dialogs show the exact content) was fixed on 2026-12-20, ahead of C5–C8
+because it was the last medium item.
+
+> Still open: 0 critical, 0 medium, 5 low or low-medium (C5–C8, C13). The
 > defensive baseline is strong; the remaining work is hardening edges, not
 > structural rework.
 
