@@ -1,4 +1,4 @@
-import { ModelTier, RoutingAggressiveness, RoutingMode, TaskArea } from '../stores/types'
+import { Plugin, ModelTier, RoutingAggressiveness, RoutingMode, TaskArea } from '../stores/types'
 
 export type RoutingDecision = {
   tier: ModelTier
@@ -23,7 +23,7 @@ export function routeQuery(
   spendingToday: number,
   dailyLimit: number
 ): RoutingDecision {
-  if (spendingToday >= dailyLimit && ollamaRunning) {
+  if (spendingToday >= dailyLimit) {
     return { tier: 'ollama', reason: `Daily budget ($${dailyLimit}) reached — local model` }
   }
 
@@ -51,6 +51,48 @@ export function routeQuery(
   if (isMid) return { tier: 'haiku', reason: 'Moderate complexity → Haiku' }
   if (!ollamaRunning) return { tier: 'haiku', reason: 'Ollama offline → Haiku' }
   return { tier: 'arc-sonnet', reason: 'Long query → A.R.C.' }
+}
+
+export interface ModelRoute extends RoutingDecision {
+  initialTier: ModelTier
+  initialReason: string
+  fallbackToLocal: boolean
+}
+
+/** The one place that decides which model answers a request. */
+export function chooseModel(opts: {
+  prompt: string
+  mode: RoutingMode
+  aggressiveness: RoutingAggressiveness
+  ollamaRunning: boolean
+  spendingToday: number
+  dailyLimit: number
+  hasApiKey: boolean
+  plugin?: Pick<Plugin, 'name' | 'tier'> | null
+  openClawTier?: ModelTier
+}): ModelRoute {
+  const { plugin, openClawTier } = opts
+  const openClawMayChoose = opts.mode === 'auto' && opts.spendingToday < opts.dailyLimit
+
+  let decision: RoutingDecision
+  if (plugin) {
+    decision = { tier: plugin.tier, reason: `Plugin: ${plugin.name} → ${TIER_DISPLAY_LABELS[plugin.tier]}` }
+  } else if (openClawTier && openClawMayChoose) {
+    decision = { tier: openClawTier, reason: `OpenClaw gateway → ${TIER_DISPLAY_LABELS[openClawTier]}` }
+  } else {
+    decision = routeQuery(opts.prompt, opts.mode, opts.aggressiveness, opts.ollamaRunning, opts.spendingToday, opts.dailyLimit)
+  }
+
+  const fallbackToLocal = decision.tier !== 'ollama' && !opts.hasApiKey && opts.ollamaRunning
+  return {
+    tier: fallbackToLocal ? 'ollama' : decision.tier,
+    reason: fallbackToLocal
+      ? `${decision.reason} · Claude API key missing, falling back to ${TIER_DISPLAY_LABELS.ollama}.`
+      : decision.reason,
+    initialTier: decision.tier,
+    initialReason: decision.reason,
+    fallbackToLocal,
+  }
 }
 
 export const TIER_LABELS: Record<ModelTier, string> = {

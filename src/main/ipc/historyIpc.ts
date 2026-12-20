@@ -34,11 +34,12 @@ export function registerHistoryIpc(
 
   ipcMain.handle('session:write-summary', async (_event, params: {
     data: SessionSummaryData
+    allowCloud: boolean
   }) => {
     const denied = enforceWritePermission('writing session summary')
     if (denied) return denied
-    const { data } = requireObject(params, 'session summary payload') as unknown as { data: SessionSummaryData }
-    const apiKey = getApiKeyFromDb()
+    const { data, allowCloud } = requireObject(params, 'session summary payload') as unknown as { data: SessionSummaryData; allowCloud?: unknown }
+    const apiKey = allowCloud === true ? getApiKeyFromDb() : ''
     let topics = ''
 
     if (apiKey) {

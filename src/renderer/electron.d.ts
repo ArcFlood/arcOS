@@ -122,10 +122,8 @@ declare global {
           }
           rebuiltSystemPrompt: string
           rebuiltUserPrompt: string
-          routingPrompt: string
           composedSystemPrompt?: string
           composedUserPrompt?: string
-          routingContextPrompt?: string
         }
         dispatch: {
           modelTier: string
@@ -142,6 +140,7 @@ declare global {
       ollamaStreamStart: (params: {
         streamId: string; model: string
         messages: Array<{ role: string; content: string }>
+        numCtx: number
       }) => Promise<void>
 
       claudeStreamStart: (params: {
@@ -311,7 +310,7 @@ declare global {
       sessionRead: (filePath: string) => Promise<{ success: boolean; content: string; error?: string }>
       sessionWriteSummary: (params: {
         data: SessionSummaryData
-        apiKey?: string
+        allowCloud: boolean
       }) => Promise<{ success: boolean; filePath?: string; error?: string }>
       sessionShouldShowDigest: (lastDate: string | null) => Promise<{ show: boolean }>
 

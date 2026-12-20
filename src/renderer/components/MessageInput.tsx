@@ -9,8 +9,9 @@ import { useMessageQueueStore } from '../stores/messageQueueStore'
 import { useTraceStore } from '../stores/traceStore'
 import { sendMessage } from '../services/chatService'
 import { executeCanonicalChain } from '../services/canonicalChainService'
-import { classifyTaskArea, modelForTaskArea, routeQuery, TIER_DISPLAY_LABELS } from '../utils/routing'
+import { chooseModel, classifyTaskArea, modelForTaskArea, routeQuery, TIER_DISPLAY_LABELS } from '../utils/routing'
 import { searchMemory, MemoryCitation, sourceLabel } from '../services/memoryService'
+import { trimHistory } from '../utils/history'
 import { saveConversationToVault } from '../utils/exportConversation'
 
 interface Props {
@@ -95,6 +96,9 @@ function compactThinkingPreview(text: string, max = 900): string {
 const ARCOS_VOICE_PLAYBACK_ENABLED = true
 const LOCAL_CONTEXT_BUDGET_TOKENS = 8192
 const CLAUDE_CONTEXT_BUDGET_TOKENS = 200000
+// Room left for the answer; matches max_tokens for Claude.
+const LOCAL_ANSWER_RESERVE_TOKENS = 2048
+const CLAUDE_ANSWER_RESERVE_TOKENS = 8096
 
 type RequestTokenBudget = {
   used: number
@@ -337,15 +341,30 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
         })
       }
 
+      const chooseRoute = (openClawTier?: ModelTier) => {
+        const route = chooseModel({
+          prompt: resolvedContent,
+          mode: settings.routingMode,
+          aggressiveness: settings.routingAggressiveness,
+          ollamaRunning,
+          // Read now, not at render: a queued message must see what earlier ones spent.
+          spendingToday: useCostStore.getState().getSummary().today,
+          dailyLimit: settings.dailyBudgetLimit,
+          hasApiKey,
+          plugin: resolvedPlugin,
+          openClawTier,
+        })
+        return { ...route, modelId: modelIdForTier(route.tier, assignedLocalModel) }
+      }
+
       const canonicalChain = fastTestMode
         ? {
             rebuiltUserPrompt: resolvedContent,
             rebuiltSystemPrompt: '',
             usesPaiSystemPrompt: false,
-            routingPrompt: resolvedContent,
             composedUserPrompt: resolvedContent,
             composedSystemPrompt: '',
-            routingContextPrompt: resolvedContent,
+            route: chooseRoute(),
             composerStage: {
               canonicalName: 'Response Composer' as const,
               legacyName: 'prompt rebuilder' as const,
@@ -366,6 +385,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
                 installedPatternCount: 0,
                 executed: false,
                 error: null,
+                estimatedCost: 0,
               },
             },
           }
@@ -376,7 +396,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
             isConversationStart: history.filter((message) => message.role === 'user' || message.role === 'assistant').length === 0,
             memoryCitations: stagedMemory?.citations ?? [],
             plugin: resolvedPlugin,
-            preferredLocalModel: assignedLocalModel,
+            chooseRoute,
             services: {
               openClawRunning,
               fabricRunning,
@@ -385,31 +405,31 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
 
       setConversationStatus(convId, 'ready')
 
-      // Route decision (may be overridden by plugin tier below)
-      const { tier, reason } = routeQuery(canonicalChain.routingPrompt, settings.routingMode, settings.routingAggressiveness, ollamaRunning, spendingToday, settings.dailyBudgetLimit)
+      const { tier: effectiveTier, modelId: finalModelId, fallbackToLocal, initialTier, initialReason } = canonicalChain.route
+      const effectiveReason = `${canonicalChain.route.reason} Task area: ${taskArea}.`
 
-      // Effective tier — plugin overrides router
-      const routedTier = resolvedPlugin ? resolvedPlugin.tier : (canonicalChain.openClawTierOverride ?? tier)
-      const routedReason = resolvedPlugin
-        ? `Plugin: ${resolvedPlugin.name} → ${TIER_DISPLAY_LABELS[resolvedPlugin.tier]}`
-        : canonicalChain.openClawTierOverride
-        ? `OpenClaw gateway → ${TIER_DISPLAY_LABELS[canonicalChain.openClawTierOverride]}`
-        : reason
-      const shouldFallbackToLocal = routedTier !== 'ollama' && !hasApiKey && ollamaRunning
-      const effectiveTier = shouldFallbackToLocal ? 'ollama' : routedTier
-      const effectiveReason = shouldFallbackToLocal
-        ? `${routedReason} · Claude API key missing, falling back to ${TIER_DISPLAY_LABELS.ollama}. Task area: ${taskArea}.`
-        : `${routedReason} Task area: ${taskArea}.`
-      const finalModelId = modelIdForTier(effectiveTier, assignedLocalModel)
+      // Fabric may have run on a paid model before the answer; count it toward the budget.
+      const fabricCost = canonicalChain.diagnostics.fabric.estimatedCost
+      if (fabricCost > 0) {
+        addRecord({ id: crypto.randomUUID(), amount: fabricCost, model: effectiveTier, conversationId: convId })
+      }
+
+      const contextBudget = contextBudgetForTier(effectiveTier)
+      const recentHistory = trimHistory(
+        history.filter((message) => message.role === 'user' || message.role === 'assistant'),
+        contextBudget
+          - (effectiveTier === 'ollama' ? LOCAL_ANSWER_RESERVE_TOKENS : CLAUDE_ANSWER_RESERVE_TOKENS)
+          - estimateTokens(canonicalChain.rebuiltSystemPrompt)
+          - estimateTokens(canonicalChain.rebuiltUserPrompt)
+      )
 
       const estimatedInputTokens = estimateTokens(
         [
-          ...history.map((message) => message.content),
+          ...recentHistory.map((message) => message.content),
           canonicalChain.rebuiltSystemPrompt,
           canonicalChain.rebuiltUserPrompt,
         ].join('\n')
       )
-      const contextBudget = contextBudgetForTier(effectiveTier)
       setRequestTokenBudget({
         used: estimatedInputTokens,
         max: contextBudget,
@@ -438,11 +458,11 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
 
       window.electron.routingAppend?.({
         timestamp: new Date().toISOString(),
-        queryPreview: canonicalChain.routingPrompt.slice(0, 80),
+        queryPreview: resolvedContent.slice(0, 80),
         chosenTier: effectiveTier,
         reason: effectiveReason,
         confidence: resolvedPlugin ? 1 : 0.72,
-        wasOverridden: settings.routingMode !== 'auto' || Boolean(resolvedPlugin) || shouldFallbackToLocal,
+        wasOverridden: settings.routingMode !== 'auto' || Boolean(resolvedPlugin) || fallbackToLocal,
         conversationId: convId,
         estimatedCost,
         requestTokens: {
@@ -488,11 +508,11 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
             ? { id: resolvedPlugin.id, name: resolvedPlugin.name, tier: resolvedPlugin.tier }
             : null,
           routing: {
-            initialTier: routedTier,
-            initialReason: routedReason,
+            initialTier,
+            initialReason,
             effectiveTier,
             effectiveReason,
-            fallbackToLocal: shouldFallbackToLocal,
+            fallbackToLocal,
             estimatedCost,
           },
           chain: {
@@ -507,10 +527,8 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
             fabric: canonicalChain.diagnostics.fabric,
             rebuiltSystemPrompt: canonicalChain.rebuiltSystemPrompt,
             rebuiltUserPrompt: canonicalChain.rebuiltUserPrompt,
-            routingPrompt: canonicalChain.routingPrompt,
             composedSystemPrompt: canonicalChain.composedSystemPrompt,
             composedUserPrompt: canonicalChain.composedUserPrompt,
-            routingContextPrompt: canonicalChain.routingContextPrompt,
           },
           dispatch: {
             modelTier: effectiveTier,
@@ -550,15 +568,15 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       await sendMessage({
         content: canonicalChain.rebuiltUserPrompt,
         tier: effectiveTier,
-        conversationHistory: [...history, { role: 'user', content: canonicalChain.rebuiltUserPrompt }],
+        conversationHistory: [...recentHistory, { role: 'user', content: canonicalChain.rebuiltUserPrompt }],
         settings: {
           ollamaModel: assignedLocalModel,
+          ollamaContextTokens: LOCAL_CONTEXT_BUDGET_TOKENS,
           extendedThinking: settings.extendedThinking,
         },
         // Plugin system prompt override
         prebuiltSystemPrompt: canonicalChain.usesPaiSystemPrompt ? canonicalChain.rebuiltSystemPrompt : undefined,
         systemPromptOverride: resolvedPlugin?.systemPrompt,
-        tierOverride: resolvedPlugin?.tier,
         onToken: (token) => {
           accumulatedContent += token
           updateMessage(convId, assistantMsg.id, {
@@ -767,7 +785,6 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
     findByCommand,
     activatePlugin,
     ollamaRunning,
-    spendingToday,
     hasApiKey,
     updateMessage,
     addMessage,

@@ -4,6 +4,10 @@ import { MemoryCitation, sourceLabel } from './memoryService'
 import { ModelTier, Plugin } from '../stores/types'
 import { ChainPath, TraceEntry, useTraceStore } from '../stores/traceStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import { estimateCost, estimateTokens } from '../stores/costStore'
+import { ModelRoute } from '../utils/routing'
+
+export type ChainRoute = ModelRoute & { modelId: string }
 
 export interface CanonicalChainOptions {
   prompt: string
@@ -12,7 +16,8 @@ export interface CanonicalChainOptions {
   isConversationStart: boolean
   memoryCitations: MemoryCitation[]
   plugin: Plugin | null
-  preferredLocalModel: string
+  /** Called once, after OpenClaw and before Fabric, so both Fabric and the answer use the same model. */
+  chooseRoute: (openClawTier?: ModelTier) => ChainRoute
   services: {
     openClawRunning: boolean
     fabricRunning: boolean
@@ -23,10 +28,9 @@ export interface CanonicalChainResult {
   rebuiltUserPrompt: string
   rebuiltSystemPrompt: string
   usesPaiSystemPrompt: boolean
-  routingPrompt: string
   composedUserPrompt: string
   composedSystemPrompt: string
-  routingContextPrompt: string
+  route: ChainRoute
   composerStage: {
     canonicalName: 'Response Composer'
     legacyName: 'prompt rebuilder'
@@ -40,10 +44,11 @@ export interface CanonicalChainResult {
     openClawContextFiles: string[]
     fabric: FabricPatternResolution & {
       executed: boolean
-      mode?: 'server' | 'cli'
+      mode?: 'cli'
       stage?: string
       output?: string
       error?: string | null
+      estimatedCost: number
     }
   }
 }
@@ -135,14 +140,6 @@ function buildMemorySection(memoryCitations: MemoryCitation[]): string {
     .join('\n\n')
 }
 
-function buildMemorySummary(memoryCitations: MemoryCitation[]): string {
-  if (memoryCitations.length === 0) return 'No staged memory.'
-  return [
-    `${memoryCitations.length} staged memory citation(s).`,
-    ...memoryCitations.slice(0, 3).map((citation, index) => `${index + 1}. ${citation.title} (${sourceLabel(citation.source_type)})`),
-  ].join('\n')
-}
-
 function buildConversationSection(history: Array<{ role: string; content: string }>): string {
   const recent = history
     .filter((message) => message.role === 'user' || message.role === 'assistant')
@@ -153,23 +150,20 @@ function buildConversationSection(history: Array<{ role: string; content: string
     .join('\n\n')
 }
 
-function buildConversationSummary(history: Array<{ role: string; content: string }>, rawExchangeLimit = 10): string {
+function buildConversationSummary(history: Array<{ role: string; content: string }>, recapExchangeLimit = 10): string {
   const recent = history.filter((message) => message.role === 'user' || message.role === 'assistant')
   if (recent.length === 0) return 'No prior thread context.'
 
-  const rawMessageLimit = Math.max(2, rawExchangeLimit * 2)
-  const recentTurns = recent.slice(-rawMessageLimit)
-  const compactedCount = Math.max(0, recent.length - recentTurns.length)
+  const recentTurns = recent.slice(-recapExchangeLimit * 2)
+  const olderCount = recent.length - recentTurns.length
   const userCount = recent.filter((message) => message.role === 'user').length
   const assistantCount = recent.filter((message) => message.role === 'assistant').length
 
   return [
     `Recent thread summary: ${recent.length} prior message(s) (${userCount} user, ${assistantCount} assistant).`,
-    compactedCount > 0
-      ? `${compactedCount} older message(s) compacted out of the raw context window. Original saved thread content is preserved outside this prompt.`
-      : 'No older messages were compacted for this request.',
+    olderCount > 0 ? `${olderCount} older message(s) are not recapped here.` : null,
     ...recentTurns.map((message) => `${message.role.toUpperCase()}: ${summarizeInline(message.content, 180)}`),
-  ].join('\n')
+  ].filter(Boolean).join('\n')
 }
 
 function buildOpenClawDecisionEnvelope(
@@ -197,14 +191,15 @@ function buildOpenClawDecisionEnvelope(
 function buildFabricComposerBlock(
   fabric: CanonicalChainResult['diagnostics']['fabric'],
   fallbackBlock: string,
+  maxChars: number,
 ): string {
   if (!fabric.executed) {
     return fallbackBlock
   }
 
   const output = fabric.output ?? ''
-  const trimmedOutput = output.length > 2200
-    ? `${output.slice(0, 2200)}\n\n[Fabric output truncated for local model efficiency]`
+  const trimmedOutput = output.length > maxChars
+    ? `${output.slice(0, maxChars)}\n\n[Fabric output truncated to fit the model]`
     : output
 
   return [
@@ -358,6 +353,8 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     degraded: !openClawContext.success,
   })
 
+  const route = opts.chooseRoute(openClawTierOverride)
+
   const fabricResolution = resolveFabricPatternSelection(
     fabricPatternSuggestion,
     fabricIntentSuggestion,
@@ -367,6 +364,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     ...fabricResolution,
     executed: false,
     error: null,
+    estimatedCost: 0,
   }
 
   appendTrace({
@@ -446,7 +444,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
         fabricResolution.resolvedPattern,
         fabricInput,
         undefined,
-        opts.preferredLocalModel
+        route.modelId
       )
       fabricOutputBlock = [
         `Requested pattern: ${fabricResolution.requestedPattern ?? 'none'}`,
@@ -475,6 +473,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
       fabricDiagnostics.mode = fabricResult.mode
       fabricDiagnostics.stage = fabricResult.stage
       fabricDiagnostics.output = fabricResult.output
+      fabricDiagnostics.estimatedCost = estimateCost(route.tier, estimateTokens(fabricInput), estimateTokens(fabricResult.output))
     } catch (error) {
       chainPath = 'degraded-fallback'
       appendTrace({
@@ -528,34 +527,28 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
   const responseComposerInstruction = buildResponseComposerInstruction(fabricDiagnostics.executed)
   const responseTunerSection = buildResponseTunerSection()
   const compactConversationSummary = buildConversationSummary(opts.conversationHistory)
-  const compactMemorySummary = buildMemorySummary(opts.memoryCitations)
   const openClawDecisionEnvelope = buildOpenClawDecisionEnvelope(openClawAnalysis, openClawError)
-  const compactFabricBlock = buildFabricComposerBlock(fabricDiagnostics, fabricOutputBlock)
-  const usesPaiSystemPrompt = opts.isConversationStart
-  const rebuiltSystemPrompt = usesPaiSystemPrompt
-    ? [
-        arcPrompt,
-        '',
-        '## Execution Requirement',
-        'You are responding through the ARCOS canonical execution chain. Preserve the PAI operating contract across the thread.',
-      ]
-        .filter(Boolean)
-        .join('\n')
-    : ''
+  const compactFabricBlock = buildFabricComposerBlock(fabricDiagnostics, fabricOutputBlock, route.tier === 'ollama' ? 2200 : 40_000)
+  const rebuiltSystemPrompt = [
+    arcPrompt,
+    '',
+    '## Execution Requirement',
+    'You are responding through the ARCOS canonical execution chain. Preserve the PAI operating contract across the thread.',
+  ].join('\n')
 
   const rebuiltUserPrompt = [
     opts.prompt,
     '',
     '## Per-Message Chain Context',
-    `This is ${usesPaiSystemPrompt ? 'the first message in the thread' : 'a follow-up message in an existing thread'}.`,
+    `This is ${opts.isConversationStart ? 'the first message in the thread' : 'a follow-up message in an existing thread'}.`,
     `Active plugin: ${opts.plugin ? `${opts.plugin.name} (${opts.plugin.architectureRole})` : 'none'}`,
     `Plugin target stages: ${opts.plugin ? opts.plugin.targetStages.join(', ') : 'none'}`,
     '',
     '### Thread Summary',
     compactConversationSummary,
     '',
-    '### Memory Summary',
-    compactMemorySummary,
+    '### Memory',
+    memorySection,
     '',
     '### OpenClaw Decision Envelope',
     openClawDecisionEnvelope,
@@ -591,7 +584,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     source: 'chat',
     level: 'success',
     title: 'Response package composed',
-    detail: `PAI system prompt ${usesPaiSystemPrompt ? 'attached for thread start' : 'not attached for this follow-up message'}. Final system prompt size: ${rebuiltSystemPrompt.length} chars. Final user payload size: ${rebuiltUserPrompt.length} chars. OpenClaw runtime files remain internal to the OpenClaw stage. Required PAI sections enforced.${fabricDiagnostics.executed ? ' Fabric output preservation mode active.' : ''}`,
+    detail: `PAI system prompt attached. Final system prompt size: ${rebuiltSystemPrompt.length} chars. Final user payload size: ${rebuiltUserPrompt.length} chars. OpenClaw runtime files remain internal to the OpenClaw stage. Required PAI sections enforced.${fabricDiagnostics.executed ? ' Fabric output preservation mode active.' : ''}`,
     conversationId: opts.conversationId,
     stage: 'Response Composer',
     executionState: 'model_dispatch',
@@ -601,27 +594,10 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
   return {
     rebuiltUserPrompt,
     rebuiltSystemPrompt,
-    usesPaiSystemPrompt,
+    usesPaiSystemPrompt: true,
     composedUserPrompt: rebuiltUserPrompt,
     composedSystemPrompt: rebuiltSystemPrompt,
-    routingPrompt: [
-      opts.prompt,
-      '',
-      compactMemorySummary,
-      '',
-      openClawDecisionEnvelope,
-      '',
-      compactFabricBlock,
-    ].join('\n'),
-    routingContextPrompt: [
-      opts.prompt,
-      '',
-      compactMemorySummary,
-      '',
-      openClawDecisionEnvelope,
-      '',
-      compactFabricBlock,
-    ].join('\n'),
+    route,
     composerStage: {
       canonicalName: 'Response Composer',
       legacyName: 'prompt rebuilder',

@@ -5,9 +5,12 @@ export interface StreamCallbacks {
   onError: (error: Error) => void
 }
 
+const SILENCE_TIMEOUT_MS = 90_000
+
 export async function streamOllamaChat(
   model: string,
   messages: Array<{ role: string; content: string }>,
+  numCtx: number,
   callbacks: StreamCallbacks
 ): Promise<void> {
   const streamId = crypto.randomUUID()
@@ -21,15 +24,20 @@ export async function streamOllamaChat(
       return true
     }
 
-    const timeout = window.setTimeout(() => {
+    const onSilence = () => {
       if (!settle()) return
       cleanup()
-      callbacks.onError(new Error('Ollama stream timed out before ARCOS received a response.'))
+      void window.electron.streamAbort(streamId)
+      callbacks.onError(new Error('Ollama stream timed out: no output for 90 seconds.'))
       resolve()
-    }, 90000)
+    }
+    let timeout = window.setTimeout(onSilence, SILENCE_TIMEOUT_MS)
 
     const cleanup = window.electron.onStreamEvent(streamId, (raw) => {
       const data = raw as { type: string; token?: string; fullText?: string; evalTokens?: number; error?: string }
+      if (settled) return
+      window.clearTimeout(timeout)
+      timeout = window.setTimeout(onSilence, SILENCE_TIMEOUT_MS)
 
       if (data.type === 'token' && data.token) {
         fullText += data.token
@@ -51,7 +59,7 @@ export async function streamOllamaChat(
       }
     })
 
-    void window.electron.ollamaStreamStart({ streamId, model, messages }).catch((error) => {
+    void window.electron.ollamaStreamStart({ streamId, model, messages, numCtx }).catch((error) => {
       if (!settle()) return
       window.clearTimeout(timeout)
       cleanup()

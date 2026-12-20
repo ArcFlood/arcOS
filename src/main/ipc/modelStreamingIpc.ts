@@ -19,22 +19,28 @@ export function registerModelStreamingIpc(
     streamId: string
     model: string
     messages: Array<{ role: string; content: string }>
+    numCtx: number
   }) => {
-    const { streamId, model, messages } = params
+    const { streamId, model, messages, numCtx } = params
     const controller = new AbortController()
     activeStreams.set(streamId, controller)
     const emit = makeEmitter(event, streamId)
 
     try {
-      const res = await fetch('http://localhost:11434/api/chat', {
+      const startChat = (think: boolean) => fetch('http://localhost:11434/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, messages, stream: true, think: true }),
+        body: JSON.stringify({ model, messages, stream: true, think, options: { num_ctx: numCtx } }),
         signal: controller.signal,
       })
+      let res = await startChat(true)
+      let txt = res.ok ? '' : await res.text()
+      if (res.status === 400 && txt.includes('does not support thinking')) {
+        res = await startChat(false)
+        txt = res.ok ? '' : await res.text()
+      }
 
       if (!res.ok) {
-        const txt = await res.text()
         const msg = `Ollama error ${res.status}: ${txt}`
         log.error('Ollama stream error', msg)
         emit({ type: 'error', error: msg })
