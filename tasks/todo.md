@@ -13,22 +13,22 @@ Spec: [docs/SPEC-demo-mode.md](../docs/SPEC-demo-mode.md). Plan: [plan.html](pla
 
 ## Task 2: A normal prompt runs the full chain (S)
 
-- [ ] The reply shows the thinking state, then streams in
-- [ ] Transparency lists every chain stage, and Routing lists the request
-- [ ] The Terminal `T` toggle streams a reply without the chain stages
+- [x] The reply shows the thinking state, then streams in
+- [x] Transparency lists every chain stage, and Routing lists the request
+- [x] The Terminal `T` toggle streams a reply without the chain stages
 - Verify: write `npm run test:demo` checks first and see them fail, then pass; send a prompt in the browser
 - Files: `src/renderer/demo/fakeElectron.ts`, `src/renderer/demo/fakeElectron.check.ts`, `package.json`
 - Depends on: Task 1
 
 ## Checkpoint: main flow
 
-- [ ] Type check and tests pass, and a prompt works end to end in the browser
+- [x] Type check and tests pass, and a prompt works end to end in the browser
 
 ## Task 3: Failure scenarios (S)
 
-- [ ] `demo:nofabric`, `demo:degraded` and `demo:error` each give the result in the spec
-- [ ] A normal prompt sent after `demo:error` in the same Terminal succeeds
-- [ ] Stopping a reply ends its stream
+- [x] `demo:nofabric`, `demo:degraded` and `demo:error` each give the result in the spec
+- [x] A normal prompt sent after `demo:error` in the same Terminal succeeds
+- [x] Stopping a reply ends its stream
 - Verify: failing checks first; run each scenario in the browser
 - Files: `src/renderer/demo/fakeElectron.ts`, `src/renderer/demo/fakeElectron.check.ts`
 - Depends on: Task 2

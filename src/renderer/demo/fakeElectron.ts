@@ -32,6 +32,7 @@ type StreamEvent =
   | { type: 'meta'; mode: 'server'; stage: string }
   | { type: 'thinking' | 'token'; token: string }
   | { type: 'done'; fullText: string }
+  | { type: 'error'; error: string }
 
 const listeners = new Map<string, (data: unknown) => void>()
 const routingEntries: Awaited<ReturnType<Window['electron']['routingGetEntries']>>['entries'] = []
@@ -55,12 +56,19 @@ async function play(streamId: string, events: StreamEvent[]): Promise<void> {
 
 const tokens = (text: string) => text.split(/(?<=\s)/).map((token) => ({ type: 'token' as const, token }))
 
-async function streamReply({ streamId }: { streamId: string }): Promise<void> {
+/** The word after `demo:` in a new prompt picks the scenario. The chain appends older prompts below its heading. */
+function scenario(prompt: string): string | undefined {
+  const [newPrompt] = prompt.split('\n\n## Per-Message Chain Context')
+  return /demo:(nofabric|degraded|error)\b/.exec(newPrompt)?.[1]
+}
+
+async function streamReply({ streamId, messages }: { streamId: string; messages: Array<{ content: string }> }): Promise<void> {
   const thinking = 'Reading the request and the context from each stage. Choosing a short, structured sample answer. '
   await play(streamId, [
     ...thinking.repeat(3).split(/(?<=\s)/).map((token) => ({ type: 'thinking' as const, token })),
-    ...tokens(REPLY),
-    { type: 'done', fullText: REPLY },
+    ...(scenario(messages[messages.length - 1].content) === 'error'
+      ? [...tokens(REPLY).slice(0, 12), { type: 'error' as const, error: 'Demo: the model stream stopped unexpectedly.' }]
+      : [...tokens(REPLY), { type: 'done' as const, fullText: REPLY }]),
   ])
 }
 
@@ -93,8 +101,10 @@ export const fakeElectron: Window['electron'] = {
 
   loadArcPrompts: async () => ({ success: true, content: 'You are A.R.C., running in demo mode.', source: 'demo' }),
   openClawContext: async () => ({ success: true, workspacePath: 'demo workspace', files: [] }),
-  openClawAnalyze: async () => {
+  openClawAnalyze: async ({ prompt }) => {
     await wait(400)
+    if (scenario(prompt) === 'degraded') return { success: false, error: 'Demo: OpenClaw returned no usable analysis.' }
+    const useFabric = scenario(prompt) !== 'nofabric'
     return {
       success: true,
       raw: '{}',
@@ -102,8 +112,8 @@ export const fakeElectron: Window['electron'] = {
         summary: 'Sample analysis: a short request that a local model can answer.',
         intent: 'summarize',
         recommended_tier: 'ollama',
-        should_use_fabric: true,
-        fabric_pattern: 'summarize',
+        should_use_fabric: useFabric,
+        fabric_pattern: useFabric ? 'summarize' : null,
         confidence: 0.9,
       },
     }

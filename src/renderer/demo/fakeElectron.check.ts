@@ -94,3 +94,36 @@ test('the routing log returns what was added', async () => {
   await fakeElectron.routingAppend({ timestamp: '2026-01-01T00:00:00Z', queryPreview: 'q', chosenTier: 'ollama', reason: 'r', confidence: 1, wasOverridden: false })
   assert.equal(last((await fakeElectron.routingGetEntries()).entries).queryPreview, 'q')
 })
+
+test('demo:nofabric skips Fabric', async () => {
+  const { success, analysis } = await analyze('demo:nofabric What time is standup?')
+  assert.equal(success, true)
+  assert.equal(analysis?.should_use_fabric, false)
+})
+
+test('demo:degraded fails the OpenClaw analysis', async () => {
+  const { success, error } = await analyze('demo:degraded Summarize my week')
+  assert.equal(success, false)
+  assert.ok(error)
+})
+
+test('demo:error fails partway through the reply', async () => {
+  const events = await chat('error', 'demo:error Summarize my week')
+  assert.ok(events.some((event) => event.type === 'token'))
+  assert.equal(last(events).type, 'error')
+})
+
+test('a normal prompt succeeds after demo:error appears in the thread summary', async () => {
+  const events = await chat('after-error', 'Try again\n\n## Per-Message Chain Context\nUSER: demo:error Summarize my week')
+  assert.equal(last(events).type, 'done')
+})
+
+test('stopping a stream ends its events', async () => {
+  let count = 0
+  fakeElectron.onStreamEvent('stopped', () => {
+    count += 1
+    if (count === 3) void fakeElectron.streamAbort('stopped')
+  })
+  await fakeElectron.ollamaStreamStart({ streamId: 'stopped', model: 'qwen3:14b', messages: [{ role: 'user', content: 'Hi' }] })
+  assert.equal(count, 3)
+})
