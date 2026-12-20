@@ -1,14 +1,18 @@
 import { EventEmitter } from 'events'
+import http from 'http'
+import type { AddressInfo } from 'net'
 import { PassThrough } from 'stream'
 import type { IpcMain } from 'electron'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const settings = new Map([['claude-api-key', 'enc:abc'], ['app-settings', '{}']])
 vi.mock('../database/operations', () => ({
   getSetting: (key: string) => settings.get(key) ?? null,
   setSetting: (key: string, value: string) => { settings.set(key, value) },
 }))
-vi.mock('electron', () => ({ safeStorage: {}, shell: {} }))
+const showMessageBox = vi.hoisted(() => vi.fn())
+const openPath = vi.hoisted(() => vi.fn(async () => ''))
+vi.mock('electron', () => ({ app: { getAppPath: () => '/app', getPath: () => '/app' }, dialog: { showMessageBox }, safeStorage: {}, shell: { openPath } }))
 const spawn = vi.hoisted(() => vi.fn())
 vi.mock('child_process', async (original) => ({ ...await original<object>(), spawn }))
 vi.mock('../logger', () => ({ log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }))
@@ -19,6 +23,10 @@ import { registerDatabaseIpc } from './databaseIpc'
 import { registerFabricIpc } from './fabricIpc'
 import { registerHistoryIpc } from './historyIpc'
 import { registerModelStreamingIpc } from './modelStreamingIpc'
+import { registerRuntimeStatusIpc } from './runtimeStatusIpc'
+import { registerWindowIpc } from './windowIpc'
+import { getRegisteredHooks } from '../hooks/hookRegistry'
+import { getOpenClawServiceInfo } from '../integrations/openclaw/runtime'
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 function collect(register: (ipcMain: IpcMain) => void): Map<string, Handler> {
@@ -115,5 +123,135 @@ describe('fabric-run-pattern', () => {
     const events = send.mock.calls.map(([, data]) => data as { type: string })
     expect(events.at(-1)).toMatchObject({ type: 'error', error: expect.stringContaining('no vendor') })
     expect(events.some((event) => event.type === 'done')).toBe(false)
+  })
+})
+
+describe('claude-stream-start', () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+  // A real socket, so the test proves that the timeout really ends a stalled request.
+  const run = async (respond: (res: http.ServerResponse) => void, drive: (send: ReturnType<typeof vi.fn>, streams: Map<string, AbortController>) => Promise<void>) => {
+    const server = http.createServer((_req, res) => respond(res))
+    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
+    const { port } = server.address() as AddressInfo
+    const realFetch = fetch
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => realFetch(`http://127.0.0.1:${port}`, init))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const send = vi.fn()
+    const activeStreams = new Map<string, AbortController>()
+    const handlers = collect((ipcMain) => registerModelStreamingIpc(ipcMain, activeStreams, () => 'sk-test', () => null))
+    const finished = handlers.get('claude-stream-start')!(
+      { sender: { isDestroyed: () => false, send } },
+      { streamId: 's', model: 'm', systemPrompt: '', messages: [] },
+    )
+    try {
+      await drive(send, activeStreams)
+      await finished
+    } finally {
+      server.closeAllConnections()
+      server.close()
+    }
+    expect(activeStreams.size).toBe(0)
+    return send.mock.calls.map(([, data]) => data as { type: string; error?: string })
+  }
+  const token = 'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"a"}}\n\n'
+  const until = async (ready: () => boolean) => {
+    while (!ready()) await new Promise((resolve) => { setImmediate(resolve) })
+  }
+
+  it('reports an error when Claude never answers', async () => {
+    let requested = false
+    const events = await run(() => { requested = true }, async () => {
+      await until(() => requested)
+      vi.advanceTimersByTime(90_000)
+    })
+    expect(events).toEqual([{ type: 'error', error: expect.stringContaining('timed out') }])
+  }, 2_000)
+
+  it('reports an error when the stream goes silent', async () => {
+    const events = await run((res) => { res.write(token) }, async (send) => {
+      await until(() => send.mock.calls.length === 1)
+      vi.advanceTimersByTime(90_000)
+    })
+    expect(events.map((event) => event.type)).toEqual(['token', 'error'])
+  }, 2_000)
+
+  it('reports no error when the user stops the stream', async () => {
+    const events = await run((res) => { res.write(token) }, async (send, streams) => {
+      await until(() => send.mock.calls.length === 1)
+      streams.get('s')!.abort()
+    })
+    expect(events.map((event) => event.type)).toEqual(['token'])
+  }, 2_000)
+
+  it('lets a long answer finish while data keeps arriving', async () => {
+    let res!: http.ServerResponse
+    const events = await run((response) => { res = response; res.write(token) }, async (send) => {
+      for (let received = 1; received <= 3; received += 1) {
+        await until(() => send.mock.calls.length === received)
+        vi.advanceTimersByTime(60_000)
+        res.write(token)
+      }
+      res.end('data: {"type":"message_stop"}\n\n')
+    })
+    expect(events.at(-1)).toMatchObject({ type: 'done', fullText: 'aaaa' })
+  }, 2_000)
+})
+
+describe('app-close:choose-terminal-action', () => {
+  it('stops the close countdown before it waits for the user', () => {
+    showMessageBox.mockReturnValue(new Promise(() => {}))
+    const acknowledgeClose = vi.fn()
+    const handlers = collect((ipcMain) => registerWindowIpc(ipcMain, {
+      getMainWindow: () => ({ isDestroyed: () => false }) as never,
+      acknowledgeClose,
+      continueClose: vi.fn(), cancelClose: vi.fn(), detachPanel: vi.fn(), redockPanel: vi.fn(), syncDetachedPanels: vi.fn(),
+    }))
+    void handlers.get('app-close:choose-terminal-action')!({}, { terminalCount: 1 })
+    expect(showMessageBox).toHaveBeenCalledOnce()
+    expect(acknowledgeClose).toHaveBeenCalledOnce()
+  })
+})
+
+describe('open-path', () => {
+  // Finding the active repository runs the real git.
+  beforeEach(async () => {
+    spawn.mockImplementation((await vi.importActual<typeof import('child_process')>('child_process')).spawn)
+  })
+  const info = getOpenClawServiceInfo()
+  const open = (target: unknown, denied: unknown = null) => {
+    openPath.mockClear()
+    const handlers = collect((ipcMain) => registerRuntimeStatusIpc(ipcMain, {
+      appPath: process.cwd(),
+      getCodingRuntimePaths: () => ({
+        appPath: process.cwd(), dirname: process.cwd(), cwd: process.cwd(), environment: 'development',
+      }),
+      findOpenClawRuntime: () => { throw new Error('unused') },
+      enforceExecutePermission: () => denied,
+    }))
+    return handlers.get('open-path')!({}, target)
+  }
+
+  it.each([info.workspacePath, info.logsPath, info.configPath, process.cwd(), getRegisteredHooks()[0].sourceFile!])(
+    'opens %s, which the app shows as a link', async (target) => {
+      expect(await open(target)).toMatchObject({ success: true })
+      expect(openPath).toHaveBeenCalledWith(target)
+    })
+
+  it.each(['/System/Applications/Calculator.app', `${info.workspacePath}/evil.command`, `${info.workspacePath}/../..`, 42])(
+    'refuses %s', async (target) => {
+      expect(await open(target)).toMatchObject({ success: false })
+      expect(openPath).not.toHaveBeenCalled()
+    })
+
+  it('reports the error when the system cannot open the path', async () => {
+    openPath.mockResolvedValueOnce('No such file')
+    expect(await open(info.logsPath)).toEqual({ success: false, error: 'No such file' })
+  })
+
+  it('obeys the permission policy', async () => {
+    const denied = { success: false, permissionDenied: true }
+    expect(await open(info.logsPath, denied)).toEqual(denied)
+    expect(openPath).not.toHaveBeenCalled()
   })
 })

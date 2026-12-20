@@ -124,6 +124,13 @@ export function canonicalPathAllowMissing(targetPath: string): string {
   }
 }
 
+/** Reads a file only if it really sits in root, after links are resolved. Use this for any path the renderer sends. */
+export function readFileInside(root: string, filePath: string): string {
+  const resolved = canonicalPathAllowMissing(filePath)
+  if (!isPathInside(canonicalPathAllowMissing(root), resolved)) throw new Error(`Path is outside ${root}`)
+  return fs.readFileSync(resolved, 'utf8')
+}
+
 function canonicalRoots(): string[] {
   return resolvePermissionRoots().map((root) => {
     try {

@@ -3,7 +3,7 @@
 **Source:** [Architecture Evaluation — ARCOS (#1)](https://github.com/ArcFlood/arcOS/issues/1)
 **Issue opened:** 2026-06-19
 **Full reconciliation against code:** 2026-06-23
-**Partial update:** 2026-12-20 (C1, C3, vault write timing and `shell: true` only)
+**Partial update:** 2026-12-20 (C1 to C4, vault write timing and `shell: true` only)
 
 This file is the tracked, code-verified version of the architecture evaluation
 filed in issue #1. The issue combined two passes — a debug pass anchored on the
@@ -81,34 +81,31 @@ current source on 2026-06-23, unless the status gives a later date.
 | ID | Defect | Severity | File | Status |
 |----|--------|----------|------|--------|
 | **C1** | Claude API key stored plaintext in SQLite | Medium-High (secret-at-rest) | `services/apiKeyStore.ts` → `database/operations.ts` | **Fixed 2026-12-19** (Electron `safeStorage`). Keys saved by older versions are encrypted on first read; rotate them, since old bytes may remain in the database file |
-| **C2** | `open-path` IPC has no policy gate / containment check | Medium (security) | `ipc/runtimeStatusIpc.ts` | **Open — verified** |
-| **C3** | Model stream fetch has no connect/idle timeout | Medium (reliability) | `renderer/services/ollamaService.ts` (done), `ipc/modelStreamingIpc.ts` (Claude) | **Partly fixed 2026-12-19** (Ollama has an idle timeout; Claude does not) |
-| **C4** | Close handler can deadlock on unresponsive renderer | Medium (reliability) | `windows/windowManager.ts` | **Open — verified** |
+| **C2** | `open-path` IPC has no policy gate / containment check | Medium (security) | `ipc/runtimeStatusIpc.ts` | **Fixed 2026-12-20** |
+| **C3** | Model stream fetch has no connect/idle timeout | Medium (reliability) | `renderer/services/ollamaService.ts`, `ipc/modelStreamingIpc.ts` (Claude) | **Fixed 2026-12-20** (both stop after 90 seconds without data) |
+| **C4** | Close handler can deadlock on unresponsive renderer | Medium (reliability) | `windows/windowManager.ts` | **Fixed 2026-12-20** |
 | **C5** | OpenClaw gateway default timeout is 5 minutes | Low-Medium (UX) | `integrations/openclaw/runtime.ts` | **Open — verified** |
 | **C6** | Vault write is synchronous on the main thread | Low (polish) | `ipc/memoryIpc.ts` | **Open — verified** |
 | **C7** | DB multi-statement writes not wrapped in a transaction | Low (durability) | `database/operations.ts` | **Open — verified** |
 | **C8** | No persistent degraded-stage indicator in the UI | Low (UX) | renderer Routing/Trace panels | **Open — needs visual check** |
+| **C9** | `session:read`, `learnings:read` and `audit:read` returned any file the app could read | High, if the renderer is compromised | `sessionHistory.ts`, `audit/auditEngine.ts` | **Fixed 2026-12-20** (each reads only its own folder, through `readFileInside`) |
+| **C10** | The renderer can change its own permission policy through `db:settings:set` | Medium, if the renderer is compromised | `ipc/databaseIpc.ts` | **Open — verified 2026-12-20** (needs a design decision) |
 
 ### Details and proposed fixes
 
-**C2 — `open-path` no policy gate.** The `open-path` handler validates only
-type/length, then calls `shell.openPath(targetPath)`. The sibling `open-external`
-handler is correctly gated with `requireHttpUrl` — use it as the template. Fix:
-call `enforceExecutePermission` + `isPathInside(known roots)` before `openPath`.
-`enforceExecutePermission` is already injected into this module but is not applied
-on this path.
+**C2 — `open-path` (fixed).** The handler opens only the exact paths the UI links to
+(OpenClaw workspace, logs and config, the active repository, and hook source files),
+and then applies `enforceExecutePermission`. It does not accept every path inside those
+folders, because opening a file there could run it. To link a new path from the UI, add
+it to `isLinkedPath`.
 
-**C3 — Claude stream missing timeout.** Ollama is done: `ollamaService.ts` aborts
-the stream after 90 seconds without output. `claude-stream-start` still relies only
-on a manual `AbortController`, so a stalled socket hangs the stream. Fix: add a
-connect timeout + idle-token timer for Claude; always clear `activeStreams` on exit
-(the `finally` already deletes — keep that).
+**C3 — Claude stream timeout (fixed).** `claude-stream-start` aborts after 90 seconds
+without data, including while it waits for the first byte, and reports an error.
 
-**C4 — Close handler deadlock.** `windowManager.ts` `win.on('close')`
-`preventDefault()`s and waits for the renderer to call `continueClose()` /
-`cancelClose()` with no timeout and no `render-process-gone` / `unresponsive`
-handling. Fix: 3–5s fallback timer → force `continueClose()`; auto-continue on
-`render-process-gone` / `unresponsive`.
+**C4 — Close handler deadlock (fixed).** The window closes after 5 seconds if the page
+does not answer, or as soon as Electron reports that the page crashed or hung. The countdown
+stops when the save dialog opens, so a slow decision never discards a conversation.
+A close that fails in the page is cancelled, so the user can try again.
 
 **C5 — OpenClaw 5-minute default timeout.** `runOpenClawGatewayCall(method,
 params, timeoutMs = 300000)` defaults to 300000 ms; under the serial chain + voice
@@ -153,17 +150,15 @@ Both the issue's hypotheses and the cold scan agree these are **not** problems:
 
 ## Recommended execution order
 
-Security first, then reliability, then UX, then polish, then the open checks.
+Security first, then UX, then polish, then the open checks.
 
-1. **C2** — policy-gate `open-path` → `ipc/runtimeStatusIpc.ts` (+ `permissions/policy.ts`)
-2. **C3** — Claude stream connect/idle timeout → `ipc/modelStreamingIpc.ts`
-3. **C4** — close-handler timeout + gone/unresponsive → `windows/windowManager.ts`
-4. **C5** — lower OpenClaw interactive timeout → `integrations/openclaw/runtime.ts`
-5. **C6** — async vault write → `ipc/memoryIpc.ts`
-6. **C7** — verify/add DB write transactions → `database/operations.ts`
-7. **C8** — confirm persistent degraded-stage UI → renderer Routing/Trace panels
+1. **C10** — let only the main process loosen the permission policy → `ipc/databaseIpc.ts`
+2. **C5** — lower OpenClaw interactive timeout → `integrations/openclaw/runtime.ts`
+3. **C6** — async vault write → `ipc/memoryIpc.ts`
+4. **C7** — verify/add DB write transactions → `database/operations.ts`
+5. **C8** — confirm persistent degraded-stage UI → renderer Routing/Trace panels
 
-> Still open: 0 critical, 3 medium (C2–C4), 4 low or low-medium (C5–C8). The
+> Still open: 0 critical, 1 medium (C10), 4 low or low-medium (C5–C8). The
 > defensive baseline is strong; the remaining work is hardening edges, not
 > structural rework.
 

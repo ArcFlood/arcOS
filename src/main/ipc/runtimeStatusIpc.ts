@@ -1,8 +1,9 @@
 import os from 'os'
 import { shell, type IpcMain } from 'electron'
 import { writeChainArtifact, type ChainArtifact } from '../chainHistory'
+import { getRegisteredHooks } from '../hooks/hookRegistry'
 import { analyzeWithOpenClaw, type OpenClawAnalysisRequest } from '../integrations/openclaw/analysis'
-import { loadOpenClawContext, type OpenClawRuntime } from '../integrations/openclaw/runtime'
+import { getOpenClawServiceInfo, loadOpenClawContext, type OpenClawRuntime } from '../integrations/openclaw/runtime'
 import { requireHttpUrl, requireObject, requireString, optionalString } from './validation'
 import { getCodingRuntimeStatus, resolveActiveRepositoryPath } from '../services/codingRuntimeStatus'
 import { getHestiaSystemMetrics, type HestiaSystemMetrics } from '../services/hestiaMetrics'
@@ -22,6 +23,14 @@ type RuntimeStatusIpcDeps = {
   }
   findOpenClawRuntime: () => OpenClawRuntime
   enforceExecutePermission: (action: string) => unknown
+}
+
+// The exact paths the UI links to. Not "anything inside these folders": opening a file there could run it.
+async function isLinkedPath(targetPath: string, deps: RuntimeStatusIpcDeps): Promise<boolean> {
+  const { workspacePath, logsPath, configPath } = getOpenClawServiceInfo()
+  if ([workspacePath, logsPath, configPath].includes(targetPath)) return true
+  if (getRegisteredHooks().some((hook) => hook.sourceFile === targetPath)) return true
+  return targetPath === await resolveActiveRepositoryPath(deps.getCodingRuntimePaths())
 }
 
 export function registerRuntimeStatusIpc(ipcMain: IpcMain, deps: RuntimeStatusIpcDeps): void {
@@ -76,14 +85,14 @@ export function registerRuntimeStatusIpc(ipcMain: IpcMain, deps: RuntimeStatusIp
     }
   })
 
-  ipcMain.handle('open-path', (_event, requestedPath: unknown) => {
+  ipcMain.handle('open-path', async (_event, requestedPath: unknown) => {
     try {
       const targetPath = requireString(requestedPath, 'target path', 4096)
-      const error = shell.openPath(targetPath)
-      return Promise.resolve(error).then((result) => ({
-        success: result.length === 0,
-        error: result || undefined,
-      }))
+      if (!await isLinkedPath(targetPath, deps)) throw new Error('This path is not one ARCOS links to')
+      const denied = deps.enforceExecutePermission(`opening ${targetPath}`)
+      if (denied) return denied
+      const error = await shell.openPath(targetPath)
+      return { success: error.length === 0, error: error || undefined }
     } catch (e) {
       return { success: false, error: String(e) }
     }

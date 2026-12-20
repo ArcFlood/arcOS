@@ -336,7 +336,10 @@ export default function Layout() {
 
         await window.electron.appCloseContinue?.()
       }
-      void run()
+      run().catch((error) => {
+        console.error('[Layout] Close failed', error)
+        void window.electron.appCloseCancel?.()
+      })
     })
     return () => cleanup?.()
   }, [conversations, deleteConversation, layout.modules, setModuleConversation])
