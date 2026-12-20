@@ -20,6 +20,7 @@ import path from 'path'
 import fs from 'fs'
 import type { BrowserWindow } from 'electron'
 import { log } from '../logger'
+import { getPermissionPolicy } from '../permissions/policy'
 
 // ── Constants ─────────────────────────────────────────────────────
 
@@ -95,13 +96,16 @@ interface PersistedDiscordConfig {
   autoRespond: boolean
 }
 
+/** Channel ids go into Discord API paths with the bot token, so only real ids are accepted. */
+export const DISCORD_ID = /^\d{17,20}$/
+
 function loadConfig(): void {
   try {
     if (fs.existsSync(CONFIG_PATH)) {
       const raw = fs.readFileSync(CONFIG_PATH, 'utf8')
       const config = JSON.parse(raw) as PersistedDiscordConfig
-      projectMapping = config.projectMapping ?? {}
-      monitoredChannels = config.monitoredChannels ?? []
+      projectMapping = Object.fromEntries(Object.entries(config.projectMapping ?? {}).filter(([id]) => DISCORD_ID.test(id)))
+      monitoredChannels = (config.monitoredChannels ?? []).filter((id) => DISCORD_ID.test(id))
       autoRespond = config.autoRespond ?? false
     }
   } catch {
@@ -265,6 +269,14 @@ async function pollChannel(channelId: string): Promise<DiscordMessage[]> {
   return parsed
 }
 
+let autoReplyPauseLogged = false
+
+/** Read Only and Ask Each Time send nothing that no person approved. */
+function autoReplyPaused(): boolean {
+  const policy = getPermissionPolicy()
+  return policy === 'readonly' || policy === 'ask'
+}
+
 async function pollAll(): Promise<void> {
   for (const channelId of monitoredChannels) {
     try {
@@ -278,11 +290,16 @@ async function pollAll(): Promise<void> {
         // Broadcast to renderer
         broadcastMessage(msg, projectName)
 
-        // Auto-respond if enabled
-        if (autoRespond && responseHandler) {
+        // Auto-respond if enabled. It logs a pause once, until replies resume.
+        if (autoRespond && responseHandler && autoReplyPaused()) {
+          if (!autoReplyPauseLogged) log.warn(`[discord] Auto-respond is paused: ${getPermissionPolicy()} mode does not send Discord messages by itself.`, undefined, 'trust_gate')
+          autoReplyPauseLogged = true
+        } else if (autoRespond && responseHandler) {
+          autoReplyPauseLogged = false
           try {
             const reply = await responseHandler(msg, channelId, projectName)
-            if (reply) {
+            // Writing the reply can take a while, so check again in case the policy changed.
+            if (reply && !autoReplyPaused()) {
               await sendMessage(channelId, reply)
             }
           } catch (e) {

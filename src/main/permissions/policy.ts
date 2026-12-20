@@ -244,6 +244,11 @@ function checkApprovedRoots(action: string, targetPath: string, policy: Permissi
   return allowed ? null : permissionDenied(`${action} outside approved workspace roots`, policy, 'unrestricted', `Path is outside approved workspace roots: ${resolved}`, targetPath)
 }
 
+/** For records ARCOS keeps by itself on every message. Read Only keeps them off disk without logging a refusal for each one. */
+export function allowsAutomaticRecords(): boolean {
+  return getPermissionPolicy() !== 'readonly'
+}
+
 /** For records ARCOS saves by itself after each reply, at a path it built. Like workspace-only, ask mode does not prompt. */
 export function enforceAutomaticWritePermission(action: string, targetPath: string): PermissionDeniedResult | null {
   const policy = getPermissionPolicy()

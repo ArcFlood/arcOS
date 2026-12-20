@@ -1,0 +1,191 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import type { IpcMain } from 'electron'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// Hook and routing records go under the home folder, so use a temporary one. Set before the modules load.
+const home = vi.hoisted(() => {
+  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcos-remaining-`)
+  process.env.HOME = dir
+  return dir
+})
+const state = vi.hoisted(() => ({ policy: '' }))
+const showMessageBoxSync = vi.hoisted(() => vi.fn())
+const db = vi.hoisted(() => ({ deleteConversation: vi.fn(), clearSpending: vi.fn() }))
+const discord = vi.hoisted(() => ({
+  sendMessage: vi.fn(),
+  fetchChannelHistory: vi.fn(),
+  setProjectMapping: vi.fn(),
+  setMonitoredChannels: vi.fn(),
+  setAutoRespond: vi.fn(),
+}))
+const runAudit = vi.hoisted(() => vi.fn())
+vi.mock('electron', () => ({
+  app: { getPath: () => home, getAppPath: () => home },
+  BrowserWindow: {},
+  dialog: { showMessageBoxSync },
+  safeStorage: {},
+  shell: {},
+}))
+vi.mock('../database/operations', () => ({
+  getSetting: () => JSON.stringify({ permissionPolicy: state.policy }),
+  ...db,
+}))
+vi.mock('../discord/discordGateway', () => ({ ...discord, DISCORD_ID: /^\d{17,20}$/ }))
+vi.mock('../audit/auditEngine', () => ({ runAudit }))
+
+import { registerAuditIpc } from '../ipc/auditIpc'
+import { registerDatabaseIpc } from '../ipc/databaseIpc'
+import { registerDiscordIpc } from '../ipc/discordIpc'
+import { registerHookIpc } from '../ipc/hookIpc'
+import { registerLogRoutingIpc } from '../ipc/logRoutingIpc'
+import { registerPluginIpc } from '../ipc/pluginIpc'
+import { ingestHookEvent } from '../hooks/hookRegistry'
+import { getLogEntries } from '../logger'
+import { enforceWritePermission } from './policy'
+
+const ALLOW = 0
+const DENY = 1
+const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+const ipcMain = { handle: (name: string, handler: never) => handlers.set(name, handler) } as unknown as IpcMain
+registerAuditIpc(ipcMain)
+registerDatabaseIpc(ipcMain)
+registerDiscordIpc(ipcMain)
+registerHookIpc(ipcMain)
+registerLogRoutingIpc(ipcMain)
+registerPluginIpc(ipcMain, enforceWritePermission)
+const call = (name: string, ...args: unknown[]) => handlers.get(name)!({}, ...args)
+
+beforeEach(() => {
+  expect(os.homedir()).toBe(home)
+  fs.rmSync(path.join(home, '.noah-ai-hub'), { recursive: true, force: true })
+  showMessageBoxSync.mockReset()
+  for (const mock of [...Object.values(db), ...Object.values(discord)]) mock.mockReset()
+  discord.sendMessage.mockResolvedValue(true)
+  runAudit.mockReset().mockResolvedValue({ id: 'report' })
+})
+afterAll(() => fs.rmSync(home, { recursive: true, force: true }))
+
+const allowed = [
+  { policy: 'workspace-only', answer: DENY, prompts: 0 },
+  { policy: 'unrestricted', answer: DENY, prompts: 0 },
+  { policy: 'ask', answer: ALLOW, prompts: 1 },
+]
+const refused = [
+  { policy: 'readonly', answer: ALLOW, prompts: 0, message: 'not allowed in readonly mode' },
+  { policy: 'ask', answer: DENY, prompts: 1, message: 'User denied this action' },
+]
+
+const channel = '123456789012345678'
+const actions = [
+  { name: 'db:conversations:delete', run: () => call('db:conversations:delete', 'c1'), done: () => db.deleteConversation.mock.calls.length },
+  { name: 'db:spending:clear', run: () => call('db:spending:clear'), done: () => db.clearSpending.mock.calls.length },
+  {
+    name: 'discord:save-config',
+    run: () => call('discord:save-config', { projectMapping: { [channel]: 'arcos' }, monitoredChannels: [channel], autoRespond: true }),
+    done: () => discord.setProjectMapping.mock.calls.length + discord.setMonitoredChannels.mock.calls.length + discord.setAutoRespond.mock.calls.length,
+    times: 3,
+  },
+  { name: 'discord:send', run: () => call('discord:send', channel, 'hello'), done: () => discord.sendMessage.mock.calls.length },
+  { name: 'audit:run', run: () => call('audit:run'), done: () => runAudit.mock.calls.length },
+]
+
+describe.each(actions)('$name', ({ run, done, times = 1 }) => {
+  it.each(allowed)('runs in $policy mode when allowed', async ({ policy, answer, prompts }) => {
+    state.policy = policy
+    showMessageBoxSync.mockReturnValue(answer)
+    expect(await run()).toMatchObject({ success: true })
+    expect(done()).toBe(times)
+    expect(showMessageBoxSync).toHaveBeenCalledTimes(prompts)
+  })
+
+  it.each(refused)('does nothing in $policy mode when refused', async ({ policy, answer, prompts, message }) => {
+    state.policy = policy
+    showMessageBoxSync.mockReturnValue(answer)
+    expect(await run()).toMatchObject({ success: false, permissionDenied: true, error: expect.stringContaining(message) })
+    expect(done()).toBe(0)
+    expect(showMessageBoxSync).toHaveBeenCalledTimes(prompts)
+  })
+})
+
+it('one Discord settings save asks once in ask mode', async () => {
+  state.policy = 'ask'
+  showMessageBoxSync.mockReturnValue(ALLOW)
+  await call('discord:save-config', { projectMapping: {}, monitoredChannels: [], autoRespond: false })
+  expect(showMessageBoxSync).toHaveBeenCalledTimes(1)
+})
+
+it.each([
+  ['discord:send', () => call('discord:send', '../webhooks/1/token?', 'hello')],
+  ['discord:channel-history', () => call('discord:channel-history', '../users/@me?')],
+  ['discord:save-config monitored', () => call('discord:save-config', { projectMapping: {}, monitoredChannels: ['../x'], autoRespond: false })],
+  ['discord:save-config mapping', () => call('discord:save-config', { projectMapping: { '../x': 'p' }, monitoredChannels: [], autoRespond: false })],
+])('%s refuses a channel id that is not a Discord id', async (_name, run) => {
+  state.policy = 'unrestricted'
+  expect(await run()).toMatchObject({ success: false, error: expect.stringContaining('must be a Discord id') })
+  expect(discord.sendMessage).not.toHaveBeenCalled()
+  expect(discord.setProjectMapping).not.toHaveBeenCalled()
+})
+
+it('the separate Discord settings channels are gone, so nothing can skip the check', () => {
+  expect(['discord:set-mapping', 'discord:set-monitored', 'discord:set-auto-respond'].filter((name) => handlers.has(name))).toEqual([])
+})
+
+const hookEvent = { id: 'h1', eventType: 'request.accepted', stage: 'intake', status: 'completed', timestamp: '2026-12-20T00:00:00.000Z', requestId: 'r1', summary: 'ok' }
+const routingEntry = { timestamp: '2026-12-20T00:00:00.000Z', queryPreview: 'q', chosenTier: 'ollama', reason: 'r', confidence: 1, wasOverridden: false }
+const filesIn = (dir: string) => {
+  const full = path.join(home, '.noah-ai-hub', dir)
+  return fs.existsSync(full) ? fs.readdirSync(full) : []
+}
+
+const records = [
+  { name: 'hook:emit', run: () => call('hook:emit', hookEvent), dir: 'hook-logs' },
+  { name: 'plugin:run-hook', run: () => call('plugin:run-hook', { pluginId: 'p', pluginName: 'P', hookType: 'onActivate' }), dir: 'hook-logs' },
+  { name: 'routing:append', run: () => call('routing:append', routingEntry), dir: path.join('history', 'routing') },
+]
+
+describe.each(records)('$name', ({ run, dir }) => {
+  it('saves nothing to disk in readonly mode, and does not flood the log with refusals', async () => {
+    state.policy = 'readonly'
+    const before = getLogEntries().length
+    expect(await run()).toMatchObject({ success: true })
+    expect(filesIn(dir)).toEqual([])
+    expect(getLogEntries().length).toBe(before)
+  })
+
+  it.each(['ask', 'workspace-only', 'unrestricted'])('saves without asking in %s mode', async (policy) => {
+    state.policy = policy
+    expect(await run()).toMatchObject({ success: true })
+    expect(filesIn(dir)).toHaveLength(1)
+    expect(showMessageBoxSync).not.toHaveBeenCalled()
+  })
+})
+
+it('a hook event from the main process itself, such as the watchdog, stays off disk in readonly mode', () => {
+  state.policy = 'readonly'
+  ingestHookEvent(hookEvent as never)
+  expect(filesIn('hook-logs')).toEqual([])
+})
+
+it('hook:emit refuses an event too large to store', async () => {
+  state.policy = 'unrestricted'
+  expect(await call('hook:emit', { ...hookEvent, details: 'x'.repeat(200_000) })).toMatchObject({ success: false })
+  expect(filesIn('hook-logs')).toEqual([])
+})
+
+it('log:append still saves renderer errors in readonly mode', async () => {
+  state.policy = 'readonly'
+  expect(await call('log:append', 'error', 'page crashed')).toEqual({ success: true })
+  expect(getLogEntries().at(-1)).toMatchObject({ source: 'renderer', message: 'page crashed' })
+})
+
+describe('routing:get-entries', () => {
+  it.each(['../../x', '2026-12-2', '2026-12-20x', '2026/12/20'])('refuses the date %s', async (date) => {
+    expect(await call('routing:get-entries', date)).toMatchObject({ success: false, entries: [] })
+  })
+
+  it('reads a YYYY-MM-DD date', async () => {
+    expect(await call('routing:get-entries', '2026-12-20')).toEqual({ success: true, entries: [] })
+  })
+})

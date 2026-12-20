@@ -1,5 +1,6 @@
 import { shell, type IpcMain } from 'electron'
 import { appendLog, clearLog, getLogEntries, getLogFilePath, type LogCategory } from '../logger'
+import { allowsAutomaticRecords } from '../permissions/policy'
 import { appendRoutingEntry, getRoutingEntries, getRoutingLogDates, type RoutingEntry } from '../routingLog'
 import { optionalString, requireObject, requireString } from './validation'
 
@@ -33,12 +34,21 @@ export function registerLogRoutingIpc(ipcMain: IpcMain): void {
   })
 
   ipcMain.handle('routing:append', (_event, entry: RoutingEntry) => {
-    try { appendRoutingEntry(requireObject(entry, 'routing entry') as unknown as RoutingEntry); return { success: true } }
+    try {
+      const routingEntry = requireObject(entry, 'routing entry')
+      if (JSON.stringify(routingEntry).length > 100_000) throw new Error('routing entry is too large')
+      if (allowsAutomaticRecords()) appendRoutingEntry(routingEntry as unknown as RoutingEntry)
+      return { success: true }
+    }
     catch (e) { return { success: false, error: String(e) } }
   })
 
   ipcMain.handle('routing:get-entries', (_event, dateStr?: string) => {
-    try { return { success: true, entries: getRoutingEntries(optionalString(dateStr, 'routing date', 20)) } }
+    try {
+      const date = optionalString(dateStr, 'routing date', 20)
+      if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('routing date must be YYYY-MM-DD')
+      return { success: true, entries: getRoutingEntries(date) }
+    }
     catch (e) { return { success: false, entries: [], error: String(e) } }
   })
 

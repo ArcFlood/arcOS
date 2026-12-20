@@ -42,6 +42,11 @@ const LOG_FILE = path.join(LOG_DIR, 'arcos.log')
 
 const memoryLog: LogEntry[] = []
 
+/** What the main process logged about the permission policy. The renderer cannot write these. */
+function isSecurityEntry(entry: LogEntry): boolean {
+  return entry.source === 'main' && entry.category === 'trust_gate'
+}
+
 function ensureLogDir(): void {
   if (!fs.existsSync(LOG_DIR)) {
     fs.mkdirSync(LOG_DIR, { recursive: true })
@@ -73,10 +78,12 @@ export function appendLog(
     category,
   }
 
-  // Keep in memory (cap at MAX_ENTRIES)
+  // Keep in memory (cap at MAX_ENTRIES). Evict the oldest entry that is not a security entry, so a flood from the renderer cannot push those out.
   memoryLog.push(entry)
   if (memoryLog.length > MAX_ENTRIES) {
-    memoryLog.splice(0, memoryLog.length - MAX_ENTRIES)
+    // shortcut: repeated refusals are each kept, so 500 of them still push out older security entries; merge repeats if that happens.
+    const oldest = memoryLog.findIndex((e) => !isSecurityEntry(e))
+    memoryLog.splice(oldest === -1 ? 0 : oldest, 1)
   }
 
   // Write to file (best-effort — never crash the app over logging)
@@ -98,7 +105,7 @@ const SECURITY_LINE = /^\[[^\]]+\] \[[A-Z]+\] \[trust_gate\] \[main\] /
 
 /** Keeps what the main process logged as trust_gate, so the renderer cannot erase the record of blocked actions. */
 export function clearLog(): void {
-  memoryLog.splice(0, memoryLog.length, ...memoryLog.filter((e) => e.source === 'main' && e.category === 'trust_gate'))
+  memoryLog.splice(0, memoryLog.length, ...memoryLog.filter(isSecurityEntry))
   try {
     if (!fs.existsSync(LOG_FILE)) return
     const kept = fs.readFileSync(LOG_FILE, 'utf8').split('\n').filter((line) => SECURITY_LINE.test(line))
