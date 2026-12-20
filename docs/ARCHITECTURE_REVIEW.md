@@ -90,8 +90,26 @@ current source on 2026-06-23, unless the status gives a later date.
 | **C8** | No persistent degraded-stage indicator in the UI | Low (UX) | renderer Routing/Trace panels | **Open — needs visual check** |
 | **C9** | `session:read`, `learnings:read` and `audit:read` returned any file the app could read | High, if the renderer is compromised | `sessionHistory.ts`, `audit/auditEngine.ts` | **Fixed 2026-12-20** (each reads only its own folder, through `readFileInside`) |
 | **C10** | The renderer can change its own permission policy through `db:settings:set` | Medium, if the renderer is compromised | `ipc/databaseIpc.ts` | **Fixed 2026-12-20** |
+| **C11** | Permanent deletes, Discord settings and sending, Run Audit and automatic records ignored the permission policy | Medium, if the renderer is compromised | `ipc/databaseIpc.ts`, `ipc/discordIpc.ts`, `ipc/auditIpc.ts`, `ipc/hookIpc.ts`, `ipc/pluginIpc.ts`, `ipc/logRoutingIpc.ts`, `discord/discordGateway.ts` | **Fixed 2026-12-20** |
+| **C12** | Permission dialogs name the action but not its content (Discord message text, chat title, settings change), so a compromised renderer can swap the content behind an approval | Medium, if the renderer is compromised | `permissions/policy.ts` | **Open** |
+| **C13** | `hook:emit` accepts any object shape and shows it in every window; `discord:connect` has no policy check; `arcos.log` is never rotated | Low | `ipc/hookIpc.ts`, `ipc/discordIpc.ts`, `logger.ts` | **Open** |
 
 ### Details and proposed fixes
+
+**C11 — Remaining IPC handlers (fixed).** The owner chose these rules:
+
+| Action | Read Only | Ask Each Time | Workspace Only, Unrestricted |
+|---|---|---|---|
+| Delete a conversation, clear spending records | Blocked | Dialog | Allowed |
+| Save Discord settings (one dialog per save), send a Discord message | Blocked | Dialog | Allowed |
+| Discord auto-respond | Paused | Paused | Sends |
+| Run Audit button (the 3 AM audit runs in every mode) | Blocked | Dialog | Allowed |
+| Hook, plugin and routing records | Not saved to disk | Saved, no dialog | Saved |
+| Error log, saving chats and spending | Saved | Saved, no dialog | Saved |
+
+Discord channel ids must be 17 to 20 digits, and `routing:get-entries` accepts only
+`YYYY-MM-DD`. When the in-memory log is full, it drops the oldest entry that is not a
+main-process `trust_gate` entry, so renderer messages cannot push security entries out.
 
 **C10 — Permission policy (fixed).** Every save of `app-settings` goes through
 `saveAppSettings` in `permissions/policy.ts`. A looser policy needs the user's yes in a
