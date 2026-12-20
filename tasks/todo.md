@@ -98,8 +98,8 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 10: Notices have a severity (S)
 
-- [ ] "Created page" is information, not a fault
-- [ ] Clearing notices also clears old panel failures
+- [x] "Created page" is information, not a fault
+- [x] Clearing notices also clears old panel failures
 - Verify: Store tests
 - Files: `src/renderer/stores/workspaceStore.ts`, `src/renderer/components/workspace/WorkspaceShell.tsx`, `src/renderer/stores/workspaceStore.test.ts`
 - Depends on: none

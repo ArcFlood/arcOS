@@ -46,3 +46,35 @@ describe('adding a module', () => {
     expect(placementBlocker(detached, 'tools', 1, 1)).toBeNull()
   })
 })
+
+describe('notices', () => {
+  const store = useWorkspaceStore.getState
+  beforeEach(() => store().clearNotices())
+
+  it('treats a created page as information', () => {
+    store().createPage('Lab')
+    expect(store().notices).toEqual([{ level: 'info', text: 'Created workspace page "Lab".' }])
+  })
+
+  it('treats a blocked action as a warning and a crashed panel as an error', () => {
+    useWorkspaceStore.setState({ layout: { rows: 1, columns: 1, modules: [] } })
+    store().addPanelAtCell('routing', 1, 1)
+    store().showPanel('tools')
+    store().recordPanelFailure('routing')
+    expect(store().notices.map((notice) => notice.level)).toEqual(['warning', 'error'])
+  })
+
+  it('shows a repeated notice once, as the newest', () => {
+    store().recordPanelFailure('routing')
+    store().recordPanelFailure('tools')
+    store().recordPanelFailure('routing')
+    expect(store().notices).toHaveLength(2)
+    expect(store().notices[1].text).toMatch(/^Routing/)
+  })
+
+  it('leaves nothing behind when cleared', () => {
+    store().recordPanelFailure('routing')
+    store().clearNotices()
+    expect(store().notices).toEqual([])
+  })
+})
