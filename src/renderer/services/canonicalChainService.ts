@@ -10,6 +10,7 @@ import { ModelRoute } from '../utils/routing'
 export type ChainRoute = ModelRoute & { modelId: string }
 
 export interface CanonicalChainOptions {
+  requestId: string
   prompt: string
   conversationId: string
   conversationHistory: Array<{ role: string; content: string }>
@@ -52,8 +53,6 @@ export interface CanonicalChainResult {
     }
   }
 }
-
-const appendTrace = (entry: Omit<TraceEntry, 'id' | 'timestamp'>) => useTraceStore.getState().appendEntry(entry)
 
 const LEGACY_DEFAULT_RESPONSE_TUNER_IDENTITY =
   'ARCOS is the operating surface for PAI. It should present itself as the visible control plane coordinating the execution chain, not as a generic assistant shell.'
@@ -219,12 +218,14 @@ function mapOpenClawTier(value?: string): ModelTier | undefined {
 }
 
 export async function executeCanonicalChain(opts: CanonicalChainOptions): Promise<CanonicalChainResult> {
+  const appendTrace = (entry: Omit<TraceEntry, 'id' | 'timestamp' | 'requestId' | 'conversationId'>) =>
+    useTraceStore.getState().appendEntry({ ...entry, requestId: opts.requestId, conversationId: opts.conversationId })
+
   appendTrace({
     source: 'chat',
     level: 'info',
     title: 'Received user prompt',
     detail: 'ARCOS has started the canonical execution chain for this request.',
-    conversationId: opts.conversationId,
     stage: 'user prompt',
     executionState: 'query_received',
     relatedPanels: ['chat', 'transparency'],
@@ -235,7 +236,6 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     level: 'info',
     title: 'Assembling PAI core context',
     detail: 'Loading baseline ARC prompt, recent thread context, plugin contract, and staged memory for the request.',
-    conversationId: opts.conversationId,
     stage: 'PAI core context',
     executionState: 'context_loading',
     relatedPanels: ['prompt_inspector', 'memory', 'transparency'],
@@ -253,7 +253,6 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     level: 'success',
     title: 'PAI core context ready',
     detail: `${opts.memoryCitations.length} memory citations and ${Math.min(opts.conversationHistory.length, 6)} recent conversation items were prepared. ARC prompt source: ${source}.`,
-    conversationId: opts.conversationId,
     stage: 'PAI core context',
     executionState: 'context_loading',
     relatedPanels: ['prompt_inspector', 'memory', 'transparency'],
@@ -266,11 +265,15 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     detail: opts.services.openClawRunning
       ? 'Loading linked OpenClaw workspace context before downstream prompt shaping.'
       : 'OpenClaw service is not running. ARCOS will still load workspace context files, but live OpenClaw orchestration is unavailable.',
-    conversationId: opts.conversationId,
     stage: 'OpenClaw',
     executionState: 'service_action',
     relatedPanels: ['services', 'runtime', 'transparency'],
     degraded: !opts.services.openClawRunning,
+    steps: {
+      plan: opts.services.openClawRunning
+        ? { state: 'busy', detail: 'OpenClaw is planning' }
+        : { state: 'off', detail: 'OpenClaw is not running' },
+    },
   })
 
   const openClawContext = await window.electron.openClawContext()
@@ -312,10 +315,10 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
           fabricPatternSuggestion ? `Fabric suggestion: ${fabricPatternSuggestion}.` : '',
           !fabricPatternSuggestion && fabricIntentSuggestion ? `Fabric intent: ${fabricIntentSuggestion}.` : '',
         ].filter(Boolean).join(' '),
-        conversationId: opts.conversationId,
         stage: 'OpenClaw',
         executionState: 'service_action',
         relatedPanels: ['services', 'runtime', 'transparency'],
+        steps: { plan: { state: 'working', detail: analysis.summary ?? 'Planned' } },
       })
     } else {
       chainPath = 'degraded-fallback'
@@ -325,12 +328,12 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
         level: 'warn',
         title: 'OpenClaw gateway analysis failed',
         detail: analysisResult.error ?? 'OpenClaw did not return a usable orchestration result.',
-        conversationId: opts.conversationId,
         stage: 'OpenClaw',
         executionState: 'degraded',
         relatedPanels: ['services', 'runtime', 'transparency'],
         degraded: true,
         failureType: 'service_health',
+        steps: { plan: { state: 'failed', detail: openClawError } },
         chainPath: 'degraded-fallback',
       })
     }
@@ -346,7 +349,6 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     detail: openClawContext.success
       ? `${openClawFiles.length} workspace files loaded from ${openClawContext.workspacePath ?? 'OpenClaw workspace'}.`
       : openClawContext.error ?? 'OpenClaw workspace context was unavailable.',
-    conversationId: opts.conversationId,
     stage: 'OpenClaw',
     executionState: 'service_action',
     relatedPanels: ['services', 'runtime', 'prompt_inspector'],
@@ -367,11 +369,12 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     estimatedCost: 0,
   }
 
+  const fabricWanted = Boolean(fabricPatternSuggestion || fabricIntentSuggestion)
   appendTrace({
     source: 'fabric',
     level: opts.services.fabricRunning
       ? (fabricResolution.strategy === 'unresolved' ? 'warn' : fabricResolution.resolvedPattern ? 'success' : 'info')
-      : 'warn',
+      : fabricWanted ? 'warn' : 'info',
     title: opts.services.fabricRunning
       ? (fabricResolution.resolvedPattern ? 'Fabric skill resolved' : fabricPatternSuggestion || fabricIntentSuggestion ? 'Fabric skill unresolved' : 'Fabric stage evaluated')
       : 'Fabric stage degraded',
@@ -382,14 +385,22 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
           ? `${fabricResolution.reason} Requested pattern: ${fabricPatternSuggestion ?? 'none'}. Requested intent: ${fabricIntentSuggestion ?? 'none'}.`
           : 'Fabric is participating in the chain as a shaping checkpoint for this request. No Fabric pattern was selected.')
       : 'Fabric is offline. The chain continues with a direct pass-through at the Fabric stage.',
-    conversationId: opts.conversationId,
     stage: 'Fabric',
     executionState: 'tool_running',
     relatedPanels: ['tools', 'services', 'transparency'],
-    degraded: !opts.services.fabricRunning || fabricResolution.strategy === 'unresolved',
+    degraded: fabricWanted && !fabricResolution.resolvedPattern,
+    steps: {
+      fabric: !fabricWanted
+        ? { state: 'skipped', detail: 'No Fabric pattern was needed' }
+        : !opts.services.fabricRunning
+        ? { state: 'off', detail: 'Fabric is not running' }
+        : fabricResolution.resolvedPattern
+        ? { state: 'busy', detail: fabricResolution.resolvedPattern }
+        : { state: 'failed', detail: fabricResolution.reason },
+    },
   })
 
-  if (opts.services.fabricRunning && (fabricPatternSuggestion || fabricIntentSuggestion) && !fabricResolution.resolvedPattern) {
+  if (opts.services.fabricRunning && fabricWanted && !fabricResolution.resolvedPattern) {
     chainPath = 'degraded-fallback'
     fabricOutputBlock = [
       'Fabric selection could not be resolved to an installed pattern.',
@@ -403,7 +414,6 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
       level: 'warn',
       title: 'Fabric selection could not be resolved',
       detail: fabricResolution.reason,
-      conversationId: opts.conversationId,
       stage: 'Fabric',
       executionState: 'degraded',
       relatedPanels: ['tools', 'transparency'],
@@ -421,7 +431,6 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
       level: 'info',
       title: `Running Fabric pattern ${fabricResolution.resolvedPattern}`,
       detail: `Executing the Fabric stage during normal chat after resolving the OpenClaw selection via ${fabricResolution.strategy} matching.`,
-      conversationId: opts.conversationId,
       stage: 'Fabric',
       executionState: 'tool_running',
       relatedPanels: ['tools', 'transparency', 'prompt_inspector'],
@@ -462,12 +471,12 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
         level: 'success',
         title: `Fabric pattern ${fabricResolution.resolvedPattern} completed`,
         detail: `${fabricResult.output.length} characters returned via ${fabricResult.mode ?? 'unknown'} execution.\n${previewDetail(fabricResult.output)}`,
-        conversationId: opts.conversationId,
         stage: fabricResult.stage ?? 'Fabric',
         executionState: 'completed',
         relatedPanels: ['tools', 'prompt_inspector', 'transparency'],
         entityLabel: fabricResolution.resolvedPattern,
         chainPath,
+        steps: { fabric: { state: 'working', detail: fabricResolution.resolvedPattern } },
       })
       fabricDiagnostics.executed = true
       fabricDiagnostics.mode = fabricResult.mode
@@ -481,13 +490,13 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
         level: 'error',
         title: `Fabric pattern ${fabricResolution.resolvedPattern} failed`,
         detail: String(error),
-        conversationId: opts.conversationId,
         stage: 'Fabric',
         executionState: 'failed',
         relatedPanels: ['tools', 'services', 'transparency'],
         entityLabel: fabricResolution.resolvedPattern,
         failureType: 'tool_runtime',
         chainPath,
+        steps: { fabric: { state: 'failed', detail: String(error) } },
       })
       fabricOutputBlock = `Pattern ${fabricResolution.resolvedPattern} failed: ${String(error)}`
       fabricDiagnostics.error = String(error)
@@ -506,7 +515,6 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
         : chainPath === 'degraded-fallback'
         ? 'Request path degraded: ARCOS continued without the full intended OpenClaw/Fabric runtime path.'
         : 'Request path: PAI core context -> Response Composer -> model.',
-    conversationId: opts.conversationId,
     stage: 'execution path',
     executionState: chainPath === 'degraded-fallback' ? 'degraded' : 'routing',
     relatedPanels: ['transparency', 'routing', 'prompt_inspector'],
@@ -518,7 +526,6 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     level: 'info',
     title: 'Composing final response package',
     detail: 'ARCOS is assembling the final response package from PAI core context, OpenClaw context, memory citations, Fabric output, and the user request.',
-    conversationId: opts.conversationId,
     stage: 'Response Composer',
     executionState: 'model_dispatch',
     relatedPanels: ['prompt_inspector', 'transparency'],
@@ -585,7 +592,6 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     level: 'success',
     title: 'Response package composed',
     detail: `PAI system prompt attached. Final system prompt size: ${rebuiltSystemPrompt.length} chars. Final user payload size: ${rebuiltUserPrompt.length} chars. OpenClaw runtime files remain internal to the OpenClaw stage. Required PAI sections enforced.${fabricDiagnostics.executed ? ' Fabric output preservation mode active.' : ''}`,
-    conversationId: opts.conversationId,
     stage: 'Response Composer',
     executionState: 'model_dispatch',
     relatedPanels: ['prompt_inspector', 'transparency'],

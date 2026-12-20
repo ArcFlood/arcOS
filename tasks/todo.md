@@ -85,9 +85,9 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 9: Request steps tell the truth (M)
 
-- [ ] Plan, Fabric, Model and Reply each show that request's own result
-- [ ] Mode comes from the latest request only
-- [ ] Each request has its own id, including the direct-to-model path
+- [x] Plan, Fabric, Model and Reply each show that request's own result
+- [x] Mode comes from the latest request only
+- [x] Each request has its own id, including the direct-to-model path
 - Verify: Tests for complete, skipped, degraded and failed requests
 - Files: `src/renderer/services/canonicalChainService.ts`, `src/renderer/stores/traceStore.ts`, `src/renderer/services/flowSteps.ts`, `src/renderer/services/flowSteps.test.ts`, `src/renderer/components/MessageInput.tsx`
 - Depends on: Task 8
