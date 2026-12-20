@@ -187,10 +187,10 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 18: Drag to move, swap and resize (M)
 
-- [ ] Whole title bar moves; all edges and corners resize; right corner crosses to the left
-- [ ] The module follows the pointer and an outline shows the landing spot
-- [ ] A Terminal keeps its draft, scroll and running reply
-- [ ] Dragging near the top or bottom edge scrolls the page
+- [x] Whole title bar moves; all edges and corners resize; right corner crosses to the left
+- [x] The module follows the pointer and an outline shows the landing spot
+- [x] A Terminal keeps its draft, scroll and running reply
+- [x] Dragging near the top or bottom edge scrolls the page
 - Verify: Component tests; drag every handle in a full window
 - Files: `src/renderer/hooks/useGridGesture.ts`, `src/renderer/hooks/useGridGesture.test.tsx`, `src/renderer/components/workspace/GridModule.tsx`, `src/renderer/components/workspace/WorkspaceShell.tsx`
 - Depends on: Task 1, Task 16
