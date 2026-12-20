@@ -174,7 +174,7 @@ export default function ServicePanel() {
                       {run.status} · {new Date(run.startedAt).toLocaleTimeString()}
                     </p>
                     <p className="mt-1 text-[11px] uppercase tracking-wider text-text-muted">
-                      {run.stageLabel ?? 'Fabric'} · {run.executionMode === 'cli' ? 'CLI fallback' : run.executionMode === 'server' ? 'Server' : 'Resolving'}
+                      {run.stageLabel ?? 'Fabric'} · {run.executionMode === 'cli' ? 'CLI' : 'Resolving'}
                     </p>
                   </div>
                   {run.status === 'running' ? (

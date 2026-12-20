@@ -4,52 +4,11 @@ import { listFabricPatternsCli } from '../integrations/fabric/patterns'
 import { log } from '../logger'
 import { optionalString, requireObject, requireString } from './validation'
 
-function buildFabricPatternUrlCandidates(pattern: string): Array<{ url: string; contentType: string; body: string }> {
-  const encoded = encodeURIComponent(pattern)
-  return [
-    {
-      url: `http://localhost:8080/api/pattern/${encoded}`,
-      contentType: 'text/plain',
-      body: '',
-    },
-    {
-      url: `http://localhost:8080/pattern/${encoded}`,
-      contentType: 'text/plain',
-      body: '',
-    },
-    {
-      url: 'http://localhost:8080/api/run',
-      contentType: 'application/json',
-      body: JSON.stringify({ pattern, input: '' }),
-    },
-  ]
-}
-
 export function registerFabricIpc(
   ipcMain: IpcMain,
   activeStreams: Map<string, AbortController>,
 ): void {
   ipcMain.handle('fabric-list-patterns', async () => {
-    try {
-      const res = await fetch('http://localhost:8080/api/patterns', {
-        signal: AbortSignal.timeout(4000),
-      })
-      if (res.ok) {
-        const data = await res.json() as unknown
-        let patterns: string[] = []
-        if (Array.isArray(data)) {
-          patterns = data as string[]
-        } else if (data && typeof data === 'object') {
-          const obj = data as Record<string, unknown>
-          if (Array.isArray(obj.patterns)) patterns = obj.patterns as string[]
-          else if (Array.isArray(obj.data)) patterns = obj.data as string[]
-        }
-        return { success: true, patterns: patterns.sort() }
-      }
-    } catch {
-      // Fall through to CLI fallback.
-    }
-
     try {
       return { success: true, patterns: await listFabricPatternsCli() }
     } catch (error) {
@@ -96,6 +55,8 @@ export function registerFabricIpc(
         }
       })
 
+      // Fabric can exit before it reads the input; the exit code reports why.
+      child.stdin.on('error', () => {})
       child.stdin.write(input)
       child.stdin.end()
 
@@ -127,109 +88,10 @@ export function registerFabricIpc(
       })
     }
 
-    const runViaServer = async () => {
-      const candidates = buildFabricPatternUrlCandidates(pattern).map((candidate) => ({
-        ...candidate,
-        body: candidate.contentType === 'application/json' ? JSON.stringify({ pattern, input }) : input,
-      }))
-
-      for (const candidate of candidates) {
-        try {
-          const res = await fetch(candidate.url, {
-            method: 'POST',
-            headers: { 'Content-Type': candidate.contentType },
-            body: candidate.body,
-            signal: controller.signal,
-          })
-
-          if (!res.ok) {
-            if (res.status === 404) continue
-
-            let errText = `Fabric error ${res.status}`
-            try {
-              errText = await res.text()
-            } catch {
-              // Keep status-derived error text.
-            }
-            throw new Error(errText)
-          }
-
-          emit({ type: 'meta', mode: 'server', stage: 'Fabric' })
-          const contentType = res.headers.get('content-type') ?? ''
-
-          if (contentType.includes('text/event-stream') || contentType.includes('stream')) {
-            if (!res.body) throw new Error('Fabric returned empty response body')
-            const reader = res.body.getReader()
-            const decoder = new TextDecoder()
-            let buffer = ''
-            let fullText = ''
-
-            let doneReading = false
-            while (!doneReading) {
-              const { done, value } = await reader.read()
-              if (done) {
-                doneReading = true
-                break
-              }
-              buffer += decoder.decode(value, { stream: true })
-              const lines = buffer.split('\n')
-              buffer = lines.pop() ?? ''
-
-              for (const line of lines) {
-                if (line.startsWith('data: ')) {
-                  const raw = line.slice(6).trim()
-                  if (raw === '[DONE]') {
-                    emit({ type: 'done', fullText })
-                    return
-                  }
-                  try {
-                    const parsed = JSON.parse(raw) as Record<string, unknown>
-                    const choices = parsed.choices as Array<{ delta?: { content?: string } }> | undefined
-                    const token = choices?.[0]?.delta?.content
-                      ?? (parsed.text as string | undefined)
-                      ?? ''
-                    if (token) {
-                      fullText += token
-                      emit({ type: 'token', token })
-                    }
-                  } catch {
-                    if (raw) {
-                      fullText += raw + '\n'
-                      emit({ type: 'token', token: raw + '\n' })
-                    }
-                  }
-                } else if (line.trim()) {
-                  fullText += line + '\n'
-                  emit({ type: 'token', token: line + '\n' })
-                }
-              }
-            }
-            emit({ type: 'done', fullText })
-            return
-          }
-
-          const text = await res.text()
-          emit({ type: 'token', token: text })
-          emit({ type: 'done', fullText: text })
-          return
-        } catch (error) {
-          if ((error as Error).name === 'AbortError') throw error
-          log.warn('Fabric server execution attempt failed', `${candidate.url} :: ${String(error)}`)
-        }
-      }
-
-      throw new Error('Fabric server routes unavailable')
-    }
-
     try {
-      await runViaServer()
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return
-      try {
-        await runViaCli()
-      } catch (cliError) {
-        emit({ type: 'error', error: String(cliError) })
-      }
+      await runViaCli()
+    } catch (error) {
+      emit({ type: 'error', error: String(error) })
     } finally {
       activeStreams.delete(streamId)
     }

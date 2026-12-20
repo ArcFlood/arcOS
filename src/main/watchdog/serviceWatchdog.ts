@@ -52,7 +52,6 @@ export interface WatchdogStatus {
 const serviceEntries: WatchdogServiceEntry[] = [
   { name: 'ollama',      displayName: 'Ollama',      probeUrl: 'http://localhost:11434/api/tags', state: 'unknown', consecutiveFailures: 0, recoveryAttempts: 0, lastChecked: null, lastHealthy: null, hint: '' },
   { name: 'arc-memory',  displayName: 'ARC-Memory',  probeUrl: 'http://localhost:8082/health',    state: 'unknown', consecutiveFailures: 0, recoveryAttempts: 0, lastChecked: null, lastHealthy: null, hint: '' },
-  { name: 'fabric',      displayName: 'Fabric',      probeUrl: 'http://localhost:8080/health',    state: 'unknown', consecutiveFailures: 0, recoveryAttempts: 0, lastChecked: null, lastHealthy: null, hint: '' },
   { name: 'openclaw',    displayName: 'OpenClaw',    probeUrl: 'http://localhost:18789/health',   state: 'unknown', consecutiveFailures: 0, recoveryAttempts: 0, lastChecked: null, lastHealthy: null, hint: '' },
 ]
 

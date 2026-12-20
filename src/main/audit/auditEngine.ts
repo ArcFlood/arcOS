@@ -97,19 +97,18 @@ async function checkServiceHealth(): Promise<AuditCheckResult> {
   const services = [
     { name: 'Ollama',     url: 'http://localhost:11434/api/tags' },
     { name: 'ARC-Memory', url: 'http://localhost:8082/health' },
-    { name: 'Fabric',     url: 'http://localhost:8080/health' },
     { name: 'OpenClaw',   url: 'http://localhost:18789/health' },
   ]
   const results = await Promise.all(services.map(async (s) => ({ ...s, up: await probeUrl(s.url) })))
   const down = results.filter((r) => !r.up)
 
   if (down.length === 0) {
-    return { name: 'service_health', status: 'pass', summary: 'All 4 services reachable' }
+    return { name: 'service_health', status: 'pass', summary: `All ${services.length} services reachable` }
   }
   if (down.length <= 2) {
     return { name: 'service_health', status: 'warn', summary: `${down.length} services unreachable`, details: down.map((d) => d.name).join(', '), recommendation: 'Start missing services before running chains.' }
   }
-  return { name: 'service_health', status: 'fail', summary: `${down.length} of 4 services unreachable`, details: down.map((d) => d.name).join(', '), recommendation: 'Most services are down. Check system resources.' }
+  return { name: 'service_health', status: 'fail', summary: `${down.length} of ${services.length} services unreachable`, details: down.map((d) => d.name).join(', '), recommendation: 'Most services are down. Check system resources.' }
 }
 
 async function checkChainQuality(): Promise<AuditCheckResult> {

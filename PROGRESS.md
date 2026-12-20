@@ -376,7 +376,7 @@ highest-ranked.
 
 **Prompt Caching** — A.R.C. system prompt sent with `cache_control: { type: 'ephemeral' }`. Anthropic caches for 5 minutes, reducing input token cost by ~90% on subsequent calls.
 
-**Fabric REST vs child_process** — Original WBS suggested spawning `fabric` as a child process. We use the REST API (`fabric --serve`) instead — cleaner, no stdout parsing, easier streaming.
+**Fabric child_process, not REST** — ARCOS runs the `fabric` command directly. The earlier REST calls used addresses that Fabric's server does not have, so they always failed over to the command.
 
 **API Key Isolation (P10)** — Raw Claude API key is written to SQLite by main process only (`claude-api-key` setting key). Renderer never holds the raw key — only a `hasApiKey: boolean`. This prevents the key from appearing in renderer memory dumps or transiting IPC on every message.
 

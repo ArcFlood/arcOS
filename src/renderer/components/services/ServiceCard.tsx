@@ -47,9 +47,8 @@ export default function ServiceCard({ service }: { service: ServiceStatus }) {
   const canManagePower = service.name !== 'ollama' && service.manageable !== false
   const logLines = [
     service.running ? `${service.displayName} is running` : 'Service not running',
-    service.running ? `Listening on port ${service.port}` : null,
+    service.running && service.port ? `Listening on port ${service.port}` : null,
     service.name === 'ollama' ? `API: http://localhost:${service.port}/api` : null,
-    service.name === 'fabric' ? `REST: http://localhost:${service.port}/api/patterns` : null,
     ...(service.detailLines ?? []),
     service.name === 'ollama' && ollamaNoModelsLoaded ? 'API reachable, but no chat-capable models are currently loaded.' : null,
   ].filter((line): line is string => Boolean(line))
@@ -142,11 +141,6 @@ export default function ServiceCard({ service }: { service: ServiceStatus }) {
         <p className="text-xs text-danger bg-danger/10 rounded-lg px-2 py-1.5">{service.error}</p>
       )}
 
-      {service.name === 'fabric' && (
-        <div className="rounded-lg border border-border bg-[#11151a] px-2.5 py-2 text-[11px] text-text-muted">
-          Stopping Fabric disables prompt-pattern execution. Restart it when pattern listing or execution becomes unavailable, or after changing the external Fabric runtime.
-        </div>
-      )}
       {service.name === 'arc-memory' && (
         <div className="rounded-lg border border-border bg-[#11151a] px-2.5 py-2 text-[11px] text-text-muted">
           Stopping ARC-Memory disables retrieval, indexing, and vault synchronization. Restart it after vault-path changes, ingestion issues, or when the memory service becomes unresponsive.
@@ -167,7 +161,7 @@ export default function ServiceCard({ service }: { service: ServiceStatus }) {
           {service.running ? (
             <>
               <p className="text-success">{service.displayName} is running</p>
-              <p className="text-text-muted">Listening on port {service.port}</p>
+              {service.port && <p className="text-text-muted">Listening on port {service.port}</p>}
               {service.name === 'ollama' && (
                 <>
                   <p className="text-text-muted">API: http://localhost:{service.port}/api</p>
@@ -175,9 +169,6 @@ export default function ServiceCard({ service }: { service: ServiceStatus }) {
                     <p className="text-warning">API reachable, but no chat-capable models are currently loaded.</p>
                   )}
                 </>
-              )}
-              {service.name === 'fabric' && (
-                <p className="text-text-muted">REST: http://localhost:{service.port}/api/patterns</p>
               )}
               {service.detailLines?.map((line) => (
                 <p key={line} className="text-text-muted">{line}</p>

@@ -7,7 +7,6 @@ const DEFAULT_SETTINGS: AppSettings = {
   monthlyBudgetLimit: 15.0,          // PRD v2: updated from $5 to $15
   budgetWarnLimit: 10.0,             // PRD v2: warn at $10/month
   autoStartOllama: false,
-  autoStartFabric: false,
   routingMode: 'ollama',
   routingAggressiveness: 'balanced',
   extendedThinking: false,

@@ -2,11 +2,13 @@ import { app } from 'electron'
 import { ChildProcess, spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
+import { listFabricPatternsCli } from '../integrations/fabric/patterns'
 import { getOpenClawServiceInfo } from '../integrations/openclaw/runtime'
 import { log } from '../logger'
 import { enforceExecutePermission } from '../permissions/policy'
 import { runCommandAsync } from './commandRunner'
 
+const FABRIC_NOTE = 'Fabric is a command-line tool. ARCOS runs it on demand, so there is no server to start or stop.'
 const SERVICE_NAMES = new Set(['ollama', 'fabric', 'arc-memory', 'openclaw'])
 const serviceProcesses: Record<string, ChildProcess> = {}
 
@@ -39,10 +41,8 @@ export async function getServiceStatus(requestedName: unknown) {
       return { running: r.length > 0, pid: parseInt(r) || undefined }
     }
     if (name === 'fabric') {
-      try {
-        const r = await fetch('http://localhost:8080/api/patterns', { signal: AbortSignal.timeout(1500) })
-        return { running: r.ok || r.status < 500 }
-      } catch { return { running: false } }
+      const running = await listFabricPatternsCli().then(() => true, () => false)
+      return { running, manageable: false, managementNote: FABRIC_NOTE }
     }
     if (name === 'arc-memory') {
       try {
@@ -93,9 +93,7 @@ export function startService(requestedName: unknown) {
       return { success: true }
     }
     if (name === 'fabric') {
-      const p = spawn('fabric', ['--serve'], { detached: true, stdio: 'ignore' })
-      p.unref(); serviceProcesses[name] = p
-      return { success: true }
+      return { success: false, error: FABRIC_NOTE }
     }
     if (name === 'arc-memory') {
       const memDir = app.isPackaged
@@ -135,9 +133,7 @@ export async function stopService(requestedName: unknown) {
       }
     }
     if (name === 'fabric') {
-      try { await runCommandAsync('pkill', ['-f', 'fabric --serve'], { timeoutMs: 1500 }) } catch {
-        // Best-effort process cleanup only.
-      }
+      return { success: false, error: FABRIC_NOTE }
     }
     if (name === 'arc-memory') {
       try { await runCommandAsync('pkill', ['-f', 'mcp_server.server'], { timeoutMs: 1500 }) } catch {

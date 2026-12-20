@@ -5,7 +5,7 @@ import { filterChatCapableOllamaModels, useSettingsStore } from './settingsStore
 
 const INITIAL_SERVICES: ServiceStatus[] = [
   { name: 'ollama', displayName: 'Ollama', running: false, port: 11434, checking: false },
-  { name: 'fabric', displayName: 'Fabric', running: false, port: 8080, checking: false },
+  { name: 'fabric', displayName: 'Fabric', running: false, checking: false, manageable: false },
   { name: 'arc-memory', displayName: 'ARC-Memory', running: false, port: 8082, checking: false },
   { name: 'openclaw', displayName: 'OpenClaw', running: false, port: 18789, checking: false, manageable: false },
 ]
@@ -96,8 +96,8 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
             level: result.running ? 'success' : 'warn',
             title: `${svc.displayName} ${result.running ? 'reachable' : 'offline'}`,
             detail: result.running
-              ? `Port ${svc.port}${result.pid ? ` · pid ${result.pid}` : ''}`
-              : `No running process detected on expected port ${svc.port}.`,
+              ? (svc.port ? `Port ${svc.port}${result.pid ? ` · pid ${result.pid}` : ''}` : 'Command-line tool available.')
+              : (svc.port ? `No running process detected on expected port ${svc.port}.` : 'Command-line tool not found.'),
             relatedPanels: ['services', 'transparency'],
             entityLabel: svc.name,
           })

@@ -40,13 +40,6 @@ export const RECOVERY_RECIPES: RecoveryRecipe[] = [
     maxAttempts: 1, // don't auto-start — requires uv environment
   },
   {
-    serviceName: 'fabric',
-    action: 'notify_only',
-    command: undefined,
-    hint: 'Fabric REST API is down. Start it via: fabric --serve (or check your Fabric installation).',
-    maxAttempts: 1,
-  },
-  {
     serviceName: 'openclaw',
     action: 'notify_only',
     command: undefined,
