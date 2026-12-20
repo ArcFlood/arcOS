@@ -192,10 +192,14 @@ export function enforceWritePermission(action: string, targetPath?: string): Per
   return allowed ? null : permissionDenied(`${action} outside approved workspace roots`, policy, 'unrestricted', `Path is outside approved workspace roots: ${resolved}`, targetPath)
 }
 
-export function enforceExecutePermission(action: string): PermissionDeniedResult | null {
+/** Pass `unattended` when no person started the action: ask mode then refuses instead of showing a dialog that blocks the app. */
+export function enforceExecutePermission(action: string, { unattended = false } = {}): PermissionDeniedResult | null {
   const policy = getPermissionPolicy()
   if (policy === 'unrestricted' || policy === 'workspace-only') return null
   if (policy === 'ask') {
+    if (unattended) {
+      return permissionDenied(action, policy, 'workspace-only', `Automatically ${action} needs your approval in ${policy} mode.`)
+    }
     return requestPermissionApproval(action, policy, 'workspace-only')
       ? null
       : permissionDenied(action, policy, 'workspace-only', 'User denied this action.')

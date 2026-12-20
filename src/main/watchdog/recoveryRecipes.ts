@@ -7,6 +7,7 @@
 
 import { spawn } from 'child_process'
 import { log } from '../logger'
+import { enforceExecutePermission } from '../permissions/policy'
 
 export type RecoveryAction = 'restart_service' | 'start_service' | 'reload_config' | 'notify_only' | 'noop'
 
@@ -54,13 +55,17 @@ export function getRecipeForService(serviceName: string): RecoveryRecipe | undef
 
 /**
  * Execute a recovery attempt for the given service.
- * Returns true if a command was launched (not necessarily successful).
+ * `launched` means a command was started (not necessarily successful).
+ * `refusal` is set when the permission policy blocked the command, so nothing was attempted.
  */
-export function executeRecovery(recipe: RecoveryRecipe): boolean {
+export function executeRecovery(recipe: RecoveryRecipe): { launched: boolean; refusal?: string } {
   if (!recipe.command || recipe.action === 'notify_only' || recipe.action === 'noop') {
     log.warn(`[watchdog] Recovery for ${recipe.serviceName}: ${recipe.hint}`)
-    return false
+    return { launched: false }
   }
+
+  const denied = enforceExecutePermission(`starting service ${recipe.serviceName}`, { unattended: true })
+  if (denied) return { launched: false, refusal: `${denied.reason} Start it yourself from Services if the policy allows it.` }
 
   try {
     log.info(`[watchdog] Attempting recovery for ${recipe.serviceName}: ${recipe.command}`)
@@ -80,9 +85,9 @@ export function executeRecovery(recipe: RecoveryRecipe): boolean {
       },
     })
     child.unref()
-    return true
+    return { launched: true }
   } catch (e) {
     log.error(`[watchdog] Recovery command failed for ${recipe.serviceName}`, String(e))
-    return false
+    return { launched: false }
   }
 }
