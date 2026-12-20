@@ -15,7 +15,7 @@ export function registerModelStreamingIpc(
   ipcMain: IpcMain,
   activeStreams: Map<string, AbortController>,
   getApiKeyFromDb: () => string,
-  enforceExecutePermission: (action: string) => unknown,
+  enforceExecutePermission: (action: string) => { error: string } | null,
 ): void {
   ipcMain.handle('ollama-stream-start', async (event, params: {
     streamId: string
@@ -250,12 +250,15 @@ export function registerModelStreamingIpc(
     streamId: string
     modelName: string
   }) => {
-    const denied = enforceExecutePermission(`pulling Ollama model ${params.modelName}`)
-    if (denied) return denied
     const { streamId, modelName } = params
+    const emit = makeEmitter(event, streamId)
+    const denied = enforceExecutePermission(`pulling Ollama model ${modelName}`)
+    if (denied) {
+      emit({ type: 'error', error: denied.error })
+      return denied
+    }
     const controller = new AbortController()
     activeStreams.set(streamId, controller)
-    const emit = makeEmitter(event, streamId)
 
     try {
       const res = await fetch('http://localhost:11434/api/pull', {
