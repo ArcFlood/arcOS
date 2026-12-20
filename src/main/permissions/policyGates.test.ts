@@ -1,0 +1,92 @@
+import { EventEmitter } from 'events'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import type { IpcMain } from 'electron'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// Reports are saved under the home folder, so use a temporary one. Set before the modules load.
+const home = vi.hoisted(() => {
+  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcos-gates-`)
+  process.env.HOME = dir
+  return dir
+})
+const state = vi.hoisted(() => ({ policy: '' }))
+const showMessageBoxSync = vi.hoisted(() => vi.fn())
+const spawn = vi.hoisted(() => vi.fn())
+vi.mock('electron', () => ({
+  app: { getVersion: () => '0.0.0', isPackaged: false, getPath: () => home, getAppPath: () => home },
+  dialog: { showMessageBoxSync },
+  shell: {},
+}))
+vi.mock('../database/operations', () => ({ getSetting: () => JSON.stringify({ permissionPolicy: state.policy }) }))
+vi.mock('../integrations/fabric/patterns', () => ({ listFabricPatternsCli: async () => [] }))
+vi.mock('child_process', async (original) => ({ ...await original<object>(), spawn }))
+
+import { registerBugReportIpc } from '../ipc/bugReportIpc'
+import { registerModelStreamingIpc } from '../ipc/modelStreamingIpc'
+import { enforceExecutePermission } from './policy'
+
+const ALLOW = 0
+const DENY = 1
+const issueUrl = 'https://github.com/example/arcos/issues/1'
+const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+const ipcMain = { handle: (name: string, handler: never) => handlers.set(name, handler) } as unknown as IpcMain
+registerBugReportIpc(ipcMain)
+const activeStreams = new Map<string, AbortController>()
+registerModelStreamingIpc(ipcMain, activeStreams, () => '', enforceExecutePermission)
+
+const fetchMock = vi.fn()
+beforeEach(() => {
+  expect(os.homedir()).toBe(home)
+  fs.mkdirSync(path.join(home, 'arcos', '.git'), { recursive: true })
+  vi.stubGlobal('fetch', fetchMock.mockReset().mockImplementation(async () => new Response('{"status":"success"}\n')))
+  showMessageBoxSync.mockReset()
+  spawn.mockReset().mockImplementation((_command: string, args: string[]) => {
+    const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), kill: vi.fn() })
+    setImmediate(() => {
+      if (args[0] === 'issue') child.stdout.emit('data', Buffer.from(issueUrl))
+      child.emit('close', 0)
+    })
+    return child
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+afterAll(() => fs.rmSync(home, { recursive: true, force: true }))
+
+const allowed = [
+  { policy: 'workspace-only', answer: DENY, prompts: 0 },
+  { policy: 'unrestricted', answer: DENY, prompts: 0 },
+  { policy: 'ask', answer: ALLOW, prompts: 1 },
+]
+const refused = [
+  { policy: 'readonly', answer: ALLOW, prompts: 0, message: 'not allowed in readonly mode' },
+  { policy: 'ask', answer: DENY, prompts: 1, message: 'User denied this action' },
+]
+
+describe('ollama-pull-model', () => {
+  const pull = async (policy: string, answer: number) => {
+    state.policy = policy
+    showMessageBoxSync.mockReturnValue(answer)
+    const send = vi.fn()
+    await handlers.get('ollama-pull-model')!(
+      { sender: { isDestroyed: () => false, send } },
+      { streamId: 's', modelName: 'qwen3:7b' },
+    )
+    return send.mock.calls
+  }
+
+  it.each(allowed)('downloads in $policy mode when allowed', async ({ policy, answer, prompts }) => {
+    expect(await pull(policy, answer)).toEqual([['stream-s', { type: 'done' }]])
+    expect(showMessageBoxSync).toHaveBeenCalledTimes(prompts)
+  })
+
+  it.each(refused)('ends the stream with the reason when $policy mode refuses', async ({ policy, answer, prompts, message }) => {
+    expect(await pull(policy, answer)).toEqual([
+      ['stream-s', { type: 'error', error: expect.stringContaining(message) }],
+    ])
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(activeStreams.size).toBe(0)
+    expect(showMessageBoxSync).toHaveBeenCalledTimes(prompts)
+  })
+})
