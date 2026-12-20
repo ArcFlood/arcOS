@@ -19,7 +19,7 @@ function collect(streamId: string, start: () => Promise<void>): Promise<StreamEv
 }
 
 const chat = (streamId: string, content: string) =>
-  collect(streamId, () => fakeElectron.ollamaStreamStart({ streamId, model: 'qwen3:14b', messages: [{ role: 'user', content }] }))
+  collect(streamId, () => fakeElectron.ollamaStreamStart({ streamId, model: 'qwen3:14b', numCtx: 8192, messages: [{ role: 'user', content }] }))
 
 const analyze = (prompt: string) =>
   fakeElectron.openClawAnalyze({ conversationId: 'c', prompt, conversationSection: '', memorySection: '', pluginSummary: '' })
@@ -125,7 +125,7 @@ test('stopping a stream ends its events', async () => {
     count += 1
     if (count === 3) void fakeElectron.streamAbort('stopped')
   })
-  await fakeElectron.ollamaStreamStart({ streamId: 'stopped', model: 'qwen3:14b', messages: [{ role: 'user', content: 'Hi' }] })
+  await fakeElectron.ollamaStreamStart({ streamId: 'stopped', model: 'qwen3:14b', numCtx: 8192, messages: [{ role: 'user', content: 'Hi' }] })
   assert.equal(count, 3)
 })
 

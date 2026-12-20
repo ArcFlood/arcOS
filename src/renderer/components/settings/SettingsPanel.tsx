@@ -249,11 +249,6 @@ export default function SettingsPanel() {
                         checked={local.autoStartOllama}
                         onChange={(value) => setLocal((s) => ({ ...s, autoStartOllama: value }))}
                       />
-                      <ToggleRow
-                        label="Start Fabric server automatically"
-                        checked={local.autoStartFabric}
-                        onChange={(value) => setLocal((s) => ({ ...s, autoStartFabric: value }))}
-                      />
                     </div>
                   </section>
 

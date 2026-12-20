@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto'
 import { dialog, shell, type IpcMain } from 'electron'
 import { ingestHookEvent } from '../hooks/hookRegistry'
 import { getPluginsDir, installPlugin, listPlugins } from '../plugins/loader'
@@ -47,6 +48,8 @@ export function registerPluginIpc(
       return { success: false, error: `Unsupported plugin hook type: ${hookType}` }
     }
     ingestHookEvent({
+      id: randomUUID(),
+      timestamp: new Date().toISOString(),
       eventType: hookType === 'onActivate' ? 'request.accepted'
                 : hookType === 'onDeactivate' ? 'request.accepted'
                 : 'prompt.rebuilt',

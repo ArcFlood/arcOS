@@ -29,7 +29,7 @@ const status = 'demo'
 **COMPLETED:** Demo reply finished.`
 
 type StreamEvent =
-  | { type: 'meta'; mode: 'server'; stage: string }
+  | { type: 'meta'; mode: 'cli'; stage: string }
   | { type: 'thinking' | 'token'; token: string }
   | { type: 'done'; fullText: string }
   | { type: 'error'; error: string }
@@ -168,7 +168,7 @@ export const fakeElectron: Window['electron'] = {
   fabricListPatterns: async () => ({ success: true, patterns: ['summarize', 'extract_wisdom', 'explain_code'] }),
   fabricRunPattern: async ({ streamId, pattern }) => {
     const output = `Sample output from the ${pattern} pattern: three points, one decision, one next step.`
-    await play(streamId, [{ type: 'meta', mode: 'server', stage: 'Fabric' }, ...tokens(output), { type: 'done', fullText: output }])
+    await play(streamId, [{ type: 'meta', mode: 'cli', stage: 'Fabric' }, ...tokens(output), { type: 'done', fullText: output }])
   },
 
   saveConversationMd: unavailable,

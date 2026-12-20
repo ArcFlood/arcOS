@@ -9,6 +9,7 @@
  * Fallback: saves a .json file to ~/.noah-ai-hub/bug-reports/ and opens it.
  */
 
+import { listFabricPatternsCli } from './integrations/fabric/patterns'
 import os from 'os'
 import fs from 'fs'
 import path from 'path'
@@ -84,7 +85,7 @@ async function collectServiceHealth(): Promise<BugReportServiceHealth> {
   const [ollama, arcMemory, fabric, openClaw] = await Promise.all([
     probeService('http://localhost:11434/api/tags'),
     probeService('http://localhost:8082/health'),
-    probeService('http://localhost:8080/health'),
+    listFabricPatternsCli().then(() => true, () => false),
     probeService('http://localhost:18789/health'),
   ])
   return { ollama, arcMemory, fabric, openClaw }
@@ -142,7 +143,7 @@ function reportToMarkdown(report: BugReport): string {
   const serviceLines = [
     `- Ollama (11434): ${health.ollama ? '✅ up' : '❌ down'}`,
     `- ARC-Memory (8082): ${health.arcMemory ? '✅ up' : '❌ down'}`,
-    `- Fabric (8080): ${health.fabric ? '✅ up' : '❌ down'}`,
+    `- Fabric (CLI): ${health.fabric ? '✅ available' : '❌ unavailable'}`,
     `- OpenClaw (18789): ${health.openClaw ? '✅ up' : '❌ down'}`,
   ].join('\n')
 

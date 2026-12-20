@@ -2,7 +2,7 @@ import os from 'os'
 import { shell, type IpcMain } from 'electron'
 import { writeChainArtifact, type ChainArtifact } from '../chainHistory'
 import { analyzeWithOpenClaw, type OpenClawAnalysisRequest } from '../integrations/openclaw/analysis'
-import { loadOpenClawContext } from '../integrations/openclaw/runtime'
+import { loadOpenClawContext, type OpenClawRuntime } from '../integrations/openclaw/runtime'
 import { requireHttpUrl, requireObject, requireString, optionalString } from './validation'
 import { getCodingRuntimeStatus, resolveActiveRepositoryPath } from '../services/codingRuntimeStatus'
 import { getHestiaSystemMetrics, type HestiaSystemMetrics } from '../services/hestiaMetrics'
@@ -20,7 +20,7 @@ type RuntimeStatusIpcDeps = {
     cwd: string
     environment: 'development' | 'packaged'
   }
-  findOpenClawRuntime: () => unknown
+  findOpenClawRuntime: () => OpenClawRuntime
   enforceExecutePermission: (action: string) => unknown
 }
 
@@ -174,8 +174,6 @@ export function registerRuntimeStatusIpc(ipcMain: IpcMain, deps: RuntimeStatusIp
   })
 
   ipcMain.handle('tools:list', () => {
-    // The actual tool definitions live in renderer/utils/tools.ts.
-    // Main process returns a success acknowledgement; renderer assembles final list.
     return { success: true, builtinCount: 20 }
   })
 }

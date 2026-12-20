@@ -92,7 +92,7 @@ export default function PatternSelector() {
       return
     }
     if (!fabricRunning) {
-      setError('Fabric is not running. Start it from the sidebar.')
+      setError('The fabric command was not found. Install Fabric, then try again.')
       return
     }
 
@@ -240,7 +240,7 @@ export default function PatternSelector() {
                   {patterns.length > 0 ? `${filtered.length} of ${patterns.length} patterns` : 'Loading...'}
                 </span>
                 {!fabricRunning && (
-                  <span className="text-xs text-text-muted italic">Start Fabric to run</span>
+                  <span className="text-xs text-text-muted italic">Install Fabric to run</span>
                 )}
               </div>
             </>

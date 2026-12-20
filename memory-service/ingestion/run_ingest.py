@@ -16,7 +16,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,11 +28,12 @@ load_dotenv()
 from ingestion.chunker import chunk_document
 from ingestion.embedder import embed_batch, verify_ollama
 from ingestion.lancedb_writer import (
+    INDEX_WRITE_LOCK,
     create_fts_index,
     get_stored_hash,
     upsert_chunks,
 )
-from ingestion.obsidian_reader import walk_vault
+from ingestion.obsidian_reader import parse_file, walk_vault
 
 logger = logging.getLogger(__name__)
 
@@ -68,8 +68,7 @@ def run_ingest(vault_path: str | None = None, force: bool = False) -> dict:
     # ── Verify Ollama ─────────────────────────────────────────────────────────
     logger.info("Checking Ollama availability...")
     if not verify_ollama():
-        logger.error("Ollama not reachable. Ensure it is running and nomic-embed-text is pulled.")
-        sys.exit(1)
+        raise RuntimeError("Ollama not reachable. Ensure it is running and nomic-embed-text is pulled.")
 
     # ── Read vault ────────────────────────────────────────────────────────────
     logger.info("Walking vault: %s", target_vault)
@@ -86,27 +85,35 @@ def run_ingest(vault_path: str | None = None, force: bool = False) -> dict:
             pbar.set_postfix_str(doc.title[:30])
 
             try:
-                # Skip if unchanged
-                if not force:
-                    stored_hash = get_stored_hash(doc.conversation_id)
-                    if stored_hash == doc.file_hash:
+                with INDEX_WRITE_LOCK:
+                    # Read again: the note may have changed since the walk.
+                    path = Path(doc.source_path)
+                    current = parse_file(path) if path.exists() else None
+                    if current is None:
                         skipped += 1
                         continue
 
-                # Chunk
-                chunks = chunk_document(doc)
-                if not chunks:
-                    logger.debug("No chunks produced for %s — skipping", doc.title)
-                    skipped += 1
-                    continue
+                    # Skip if unchanged
+                    if not force:
+                        stored_hash = get_stored_hash(current.conversation_id)
+                        if stored_hash == current.file_hash:
+                            skipped += 1
+                            continue
 
-                # Embed
-                texts = [c.text for c in chunks]
-                vectors = embed_batch(texts)
+                    # Chunk
+                    chunks = chunk_document(current)
+                    if not chunks:
+                        logger.debug("No chunks produced for %s — skipping", doc.title)
+                        skipped += 1
+                        continue
 
-                # Store
-                upsert_chunks(chunks, vectors)
-                processed += 1
+                    # Embed
+                    texts = [c.text for c in chunks]
+                    vectors = embed_batch(texts)
+
+                    # Store
+                    upsert_chunks(chunks, vectors)
+                    processed += 1
 
             except Exception as e:
                 logger.error("Failed to process '%s': %s", doc.title, e)
@@ -115,7 +122,8 @@ def run_ingest(vault_path: str | None = None, force: bool = False) -> dict:
     # ── Rebuild FTS index ─────────────────────────────────────────────────────
     if processed > 0:
         logger.info("Rebuilding FTS index...")
-        create_fts_index()
+        with INDEX_WRITE_LOCK:
+            create_fts_index()
 
     duration_ms = int((time.perf_counter() - start) * 1000)
     total = processed + skipped + failed

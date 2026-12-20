@@ -51,10 +51,8 @@ export interface ChainArtifact {
     }
     rebuiltSystemPrompt: string
     rebuiltUserPrompt: string
-    routingPrompt: string
     composedSystemPrompt?: string
     composedUserPrompt?: string
-    routingContextPrompt?: string
   }
   dispatch: {
     modelTier: string

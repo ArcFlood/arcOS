@@ -10,8 +10,7 @@ Events handled:
   FileDeleted               → remove all chunks for that path from LanceDB
   FileMovedEvent            → delete old path chunks, ingest new path
 
-Lock file at ~/.noah-ai-hub/memory/ingest.lock prevents concurrent runs
-with the bulk ingest triggered via POST /ingest.
+Writes wait on INDEX_WRITE_LOCK, shared with the bulk ingest (POST /ingest).
 """
 
 from __future__ import annotations
@@ -19,7 +18,6 @@ from __future__ import annotations
 import logging
 import os
 import threading
-import time
 from pathlib import Path
 
 from watchdog.events import (
@@ -35,73 +33,50 @@ logger = logging.getLogger(__name__)
 
 VAULT_PATH = os.getenv("VAULT_PATH", "~/ArcVault/AIChats")
 DEBOUNCE_SECONDS = 0.3
-LOCK_PATH = Path("~/.noah-ai-hub/memory/ingest.lock").expanduser()
-
-
-# ── Lock helpers ──────────────────────────────────────────────────────────────
-
-def _acquire_lock() -> bool:
-    """Return True if lock was acquired, False if already held."""
-    try:
-        LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
-        if LOCK_PATH.exists():
-            return False
-        LOCK_PATH.touch()
-        return True
-    except Exception:
-        return False
-
-
-def _release_lock() -> None:
-    try:
-        LOCK_PATH.unlink(missing_ok=True)
-    except Exception:
-        pass
 
 
 # ── Ingest single file ────────────────────────────────────────────────────────
 
 def _ingest_file(path: str) -> None:
     """Run the full pipeline for a single .md file."""
-    if not _acquire_lock():
-        logger.debug("Watcher: bulk ingest running — skipping %s", path)
-        return
-    try:
-        from ingestion.obsidian_reader import parse_file
-        from ingestion.chunker import chunk_document
-        from ingestion.embedder import embed_batch
-        from ingestion.lancedb_writer import get_stored_hash, upsert_chunks
+    from ingestion.lancedb_writer import INDEX_WRITE_LOCK
 
-        p = Path(path)
-        doc = parse_file(p)
-        if doc is None:
-            logger.debug("Watcher: skipping %s — invalid frontmatter", p.name)
-            return
+    with INDEX_WRITE_LOCK:
+        try:
+            from ingestion.obsidian_reader import parse_file
+            from ingestion.chunker import chunk_document
+            from ingestion.embedder import embed_batch
+            from ingestion.lancedb_writer import get_stored_hash, upsert_chunks
 
-        stored_hash = get_stored_hash(doc.conversation_id)
-        if stored_hash == doc.file_hash:
-            logger.debug("Watcher: %s unchanged — skipping", p.name)
-            return
+            p = Path(path)
+            doc = parse_file(p)
+            if doc is None:
+                logger.debug("Watcher: skipping %s — invalid frontmatter", p.name)
+                return
 
-        chunks = chunk_document(doc)
-        if not chunks:
-            return
+            stored_hash = get_stored_hash(doc.conversation_id)
+            if stored_hash == doc.file_hash:
+                logger.debug("Watcher: %s unchanged — skipping", p.name)
+                return
 
-        vectors = embed_batch([c.text for c in chunks])
-        upsert_chunks(chunks, vectors)
-        logger.info("Watcher: indexed %s (%d chunks)", p.name, len(chunks))
+            chunks = chunk_document(doc)
+            if not chunks:
+                return
 
-    except Exception as e:
-        logger.error("Watcher: failed to index %s: %s", path, e)
-    finally:
-        _release_lock()
+            vectors = embed_batch([c.text for c in chunks])
+            upsert_chunks(chunks, vectors)
+            logger.info("Watcher: indexed %s (%d chunks)", p.name, len(chunks))
+
+        except Exception as e:
+            logger.error("Watcher: failed to index %s: %s", path, e)
 
 
 def _delete_file(path: str) -> None:
     """Remove all LanceDB chunks for a deleted file."""
     try:
-        from ingestion.lancedb_writer import delete_conversation
-        count = delete_conversation(path)
+        from ingestion.lancedb_writer import INDEX_WRITE_LOCK, delete_conversation
+        with INDEX_WRITE_LOCK:
+            count = delete_conversation(path)
         if count > 0:
             logger.info("Watcher: removed %d chunks for deleted file %s", count, path)
     except Exception as e:

@@ -303,27 +303,6 @@ function extractJsonObject(text) {
   return text.slice(firstBrace, lastBrace + 1).trim()
 }
 
-function buildFabricPatternUrlCandidates(pattern, input) {
-  const encoded = encodeURIComponent(pattern)
-  return [
-    {
-      url: `http://localhost:8080/api/pattern/${encoded}`,
-      contentType: 'text/plain',
-      body: input,
-    },
-    {
-      url: `http://localhost:8080/pattern/${encoded}`,
-      contentType: 'text/plain',
-      body: input,
-    },
-    {
-      url: 'http://localhost:8080/api/run',
-      contentType: 'application/json',
-      body: JSON.stringify({ pattern, input }),
-    },
-  ]
-}
-
 function isChatCapableOllamaModel(model) {
   return !nonChatModelPatterns.some((pattern) => pattern.test(model))
 }
@@ -393,28 +372,6 @@ async function runOllamaChat(model, systemPrompt, userPrompt) {
 }
 
 async function runFabricPattern(pattern, input) {
-  for (const candidate of buildFabricPatternUrlCandidates(pattern, input)) {
-    try {
-      const response = await fetch(candidate.url, {
-        method: 'POST',
-        headers: { 'Content-Type': candidate.contentType },
-        body: candidate.body,
-        signal: AbortSignal.timeout(45000),
-      })
-      if (!response.ok) {
-        if (response.status === 404) continue
-        const detail = await response.text()
-        throw new Error(`Fabric server error (${response.status}): ${detail}`)
-      }
-      const output = (await response.text()).trim()
-      if (output) {
-        return { mode: 'server', stage: 'Fabric', output }
-      }
-    } catch (error) {
-      if (String(error).includes('404')) continue
-    }
-  }
-
   try {
     const cliResult = runCommand('fabric', ['--pattern', pattern], { input })
     return {

@@ -4,7 +4,11 @@ ARCOS is a local-first desktop control surface for a PAI-based workflow. It is n
 
 Core request path:
 
-`ARCOS -> PAI core context -> OpenClaw -> Fabric -> Response Composer -> model`
+`ARCOS -> PAI core context + memory -> OpenClaw -> model choice -> Fabric -> Response Composer -> model`
+
+The model is chosen once, before Fabric, so Fabric and the final answer use the same model.
+OpenClaw can suggest a model only in `auto` routing mode and within the daily budget.
+When Claude is chosen, Fabric calls it with Fabric's own Anthropic setup (`fabric --setup`).
 
 Test path:
 
@@ -29,8 +33,8 @@ ARCOS currently includes:
 
 > Hardening backlog (8 verified items, none structural) is tracked in
 > [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md), reconciled from
-> [issue #1](https://github.com/ArcFlood/arcOS/issues/1). The top open item is
-> encrypting the stored Claude API key at rest.
+> [issue #1](https://github.com/ArcFlood/arcOS/issues/1). The Claude API key (C1) is now
+> encrypted at rest.
 
 ## Runtime Dependencies
 
@@ -76,9 +80,6 @@ Then run:
 ollama serve
 
 # terminal 2
-fabric --serve
-
-# terminal 3
 npm run dev
 ```
 
@@ -117,6 +118,8 @@ Useful commands:
 npm run dev
 npm run demo
 npm run build:dir
+npm run typecheck
+npm test
 npm run lint
 npm run test:demo
 npm run format:check
@@ -147,7 +150,7 @@ Implemented and usable:
 Still under active refinement:
 - Terminal edge cases and queue behavior under heavy use
 - Hestia widget polish and telemetry coverage
-- the hardening backlog in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md) (C1 encrypt API key at rest is highest priority)
+- the hardening backlog in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md) (C2, the `open-path` permission check, is next)
 - MCP server expansion
 - automation workflow depth
 - Learnings / CAPTURE system

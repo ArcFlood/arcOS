@@ -8,7 +8,7 @@ export interface ToolRun {
   type: 'fabric'
   title: string
   toolId: string
-  executionMode?: 'server' | 'cli'
+  executionMode?: 'cli'
   stageLabel?: string
   status: 'running' | 'completed' | 'error' | 'aborted'
   input: string
@@ -151,7 +151,7 @@ export const useToolExecutionStore = create<ToolExecutionStore>((set, get) => ({
             source: 'fabric',
             level: 'info',
             title: 'Fabric stage engaged',
-            detail: `${patternLabel(pattern)} is running via ${meta.mode === 'server' ? 'Fabric server' : 'Fabric CLI fallback'}.`,
+            detail: `${patternLabel(pattern)} is running through the Fabric CLI.`,
             stage: meta.stage ?? 'Fabric',
             conversationId: convId ?? undefined,
             relatedPanels: ['tools', 'prompt_inspector', 'services', 'transparency'],

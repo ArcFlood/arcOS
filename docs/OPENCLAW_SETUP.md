@@ -61,10 +61,10 @@ You must edit this locally. The example file is intentionally sanitized.
 
 5. Make sure Fabric is installed and reachable from the same machine.
 
-Typical local mode:
+ARCOS runs the `fabric` command directly, so no server is needed. Check it with:
 
 ```bash
-fabric --serve
+fabric --listpatterns
 ```
 
 6. Make sure Ollama is installed, running, and has at least one usable local chat model.

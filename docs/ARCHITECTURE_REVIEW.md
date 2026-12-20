@@ -76,9 +76,9 @@ current source on 2026-06-23.
 
 | ID | Defect | Severity | File | Status |
 |----|--------|----------|------|--------|
-| **C1** | Claude API key stored plaintext in SQLite | Medium-High (secret-at-rest) | `services/apiKeyStore.ts` → `database/operations.ts` | **Open — verified** |
+| **C1** | Claude API key stored plaintext in SQLite | Medium-High (secret-at-rest) | `services/apiKeyStore.ts` → `database/operations.ts` | **Fixed 2026-12-19** (Electron `safeStorage`) |
 | **C2** | `open-path` IPC has no policy gate / containment check | Medium (security) | `ipc/runtimeStatusIpc.ts` | **Open — verified** |
-| **C3** | Model stream fetch has no connect/idle timeout | Medium (reliability) | `ipc/modelStreamingIpc.ts` | **Open — verified** |
+| **C3** | Model stream fetch has no connect/idle timeout | Medium (reliability) | `ipc/modelStreamingIpc.ts` | **Partly fixed 2026-12-19** (Ollama has an idle timeout; Claude does not) |
 | **C4** | Close handler can deadlock on unresponsive renderer | Medium (reliability) | `windows/windowManager.ts` | **Open — verified** |
 | **C5** | OpenClaw gateway default timeout is 5 minutes | Low-Medium (UX) | `integrations/openclaw/runtime.ts` | **Open — verified** |
 | **C6** | Export vault write is synchronous on the main thread | Low (polish) | `ipc/memoryIpc.ts` | **Open — verified** |

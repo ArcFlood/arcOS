@@ -133,7 +133,7 @@ export interface ServiceStatus {
   name: ServiceName
   displayName: string
   running: boolean
-  port: number
+  port?: number
   pid?: number
   checking: boolean
   error?: string
@@ -185,7 +185,6 @@ export interface AppSettings {
   monthlyBudgetLimit: number
   budgetWarnLimit: number        // PRD v2: warn at this monthly spend
   autoStartOllama: boolean
-  autoStartFabric: boolean
   routingMode: RoutingMode
   routingAggressiveness: RoutingAggressiveness
   extendedThinking: boolean

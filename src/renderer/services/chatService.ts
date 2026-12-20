@@ -16,6 +16,7 @@ export interface SendOptions {
   conversationHistory: ChatMessage[]
   settings: {
     ollamaModel: string
+    ollamaContextTokens: number
     extendedThinking: boolean
   }
   onToken: (token: string) => void
@@ -25,18 +26,14 @@ export interface SendOptions {
   // Plugin overrides — when a plugin is active, these replace the defaults
   systemPromptOverride?: string
   prebuiltSystemPrompt?: string
-  tierOverride?: ModelTier
 }
 
 export async function sendMessage(opts: SendOptions): Promise<void> {
   const {
     conversationHistory, settings,
     onToken, onThinking, onComplete, onError,
-    systemPromptOverride, prebuiltSystemPrompt, tierOverride,
+    systemPromptOverride, prebuiltSystemPrompt, tier,
   } = opts
-
-  // Plugin overrides take precedence over router's tier decision
-  const tier = tierOverride ?? opts.tier
 
   // Build chat messages (filter out system routing messages, keep user/assistant only)
   const chatHistory = conversationHistory
@@ -72,6 +69,7 @@ export async function sendMessage(opts: SendOptions): Promise<void> {
     await streamOllamaChat(
       chatModel,
       ollamaMessages,
+      settings.ollamaContextTokens,
       {
         onToken,
         onThinking,

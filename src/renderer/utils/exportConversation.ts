@@ -1,3 +1,5 @@
+import { useCostStore } from '../stores/costStore'
+import { useSettingsStore } from '../stores/settingsStore'
 import { Conversation } from '../stores/types'
 
 const ROLE_LABELS: Record<string, string> = {
@@ -128,8 +130,10 @@ function conversationSessionSummaryData(conversation: Conversation): SessionSumm
 export async function writeConversationSessionSummary(
   conversation: Conversation
 ): Promise<{ success: boolean; filePath?: string; error?: string }> {
+  const { routingMode, dailyBudgetLimit } = useSettingsStore.getState().settings
   return window.electron.sessionWriteSummary({
     data: conversationSessionSummaryData(conversation),
+    allowCloud: routingMode !== 'ollama' && useCostStore.getState().getSummary().today < dailyBudgetLimit,
   })
 }
 

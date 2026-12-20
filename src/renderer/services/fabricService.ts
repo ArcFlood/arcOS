@@ -1,13 +1,12 @@
 /**
  * fabricService.ts
- * Wraps Fabric REST API calls via IPC (main process handles HTTP — no CORS).
- * Fabric server runs at http://localhost:8080 (fabric --serve).
+ * Runs the fabric command-line tool through the main process.
  */
 
 import { useSettingsStore } from '../stores/settingsStore'
 
 export interface FabricStreamCallbacks {
-  onMeta?: (meta: { mode: 'server' | 'cli'; stage?: string }) => void
+  onMeta?: (meta: { mode: 'cli'; stage?: string }) => void
   onToken: (token: string) => void
   onComplete: (fullText: string) => void
   onError: (err: Error) => void
@@ -15,7 +14,7 @@ export interface FabricStreamCallbacks {
 
 export interface FabricChainResult {
   output: string
-  mode?: 'server' | 'cli'
+  mode?: 'cli'
   stage?: string
 }
 
@@ -29,7 +28,7 @@ export interface FabricPatternResolution {
 
 // ── Pattern list ──────────────────────────────────────────────────
 
-/** Fetch installed Fabric patterns from the REST server. Falls back to [] on failure. */
+/** Fetch installed Fabric patterns Falls back to [] on failure. */
 export async function listFabricPatterns(): Promise<string[]> {
   try {
     const result = await window.electron.fabricListPatterns()
@@ -175,7 +174,7 @@ export function runFabricPattern(
   const streamId = crypto.randomUUID()
 
   const cleanup = window.electron.onStreamEvent(streamId, (raw: unknown) => {
-    const data = raw as { type: string; token?: string; fullText?: string; error?: string; mode?: 'server' | 'cli'; stage?: string }
+    const data = raw as { type: string; token?: string; fullText?: string; error?: string; mode?: 'cli'; stage?: string }
 
     if (data.type === 'meta' && data.mode) {
       callbacks.onMeta?.({ mode: data.mode, stage: data.stage })
@@ -213,7 +212,7 @@ export function runFabricPatternForChain(
   model?: string
 ): Promise<FabricChainResult> {
   return new Promise((resolve, reject) => {
-    let mode: 'server' | 'cli' | undefined
+    let mode: 'cli' | undefined
     let stage: string | undefined
     let accumulated = ''
 
