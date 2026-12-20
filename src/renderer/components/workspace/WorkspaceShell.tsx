@@ -317,7 +317,7 @@ function GridModule({
         isTerminal
           ? isActiveTerminal
             ? 'ring-accent/80 shadow-[inset_0_0_0_1px_rgba(143,161,179,0.32)]'
-            : 'opacity-50 ring-border/80'
+            : 'ring-border/80'
           : ''
       }`}
       style={{
@@ -335,7 +335,7 @@ function GridModule({
         onMouseDown={(event) => startMove(event, module, frameRef.current, moveModule)}
       >
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold text-text">{terminalTitle}</h2>
+          <h2 className={`truncate text-sm font-semibold ${isTerminal && !isActiveTerminal ? 'text-text-muted' : 'text-text'}`}>{terminalTitle}</h2>
         </div>
         <div className="ml-3 flex items-center gap-1">
           <button

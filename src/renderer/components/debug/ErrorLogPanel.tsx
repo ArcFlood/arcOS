@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useState, useCallback, useRef } from 'react'
+import { scrollBehavior } from '../../utils/motion'
 
 type LogCategory =
   | 'prompt_delivery' | 'trust_gate' | 'compile' | 'plugin_startup'
@@ -100,7 +101,7 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
 
   // Scroll to bottom on new entries
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    bottomRef.current?.scrollIntoView({ behavior: scrollBehavior() })
   }, [entries.length])
 
   const handleClear = async () => {

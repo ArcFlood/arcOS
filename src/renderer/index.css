@@ -15,9 +15,11 @@
     --arcos-text-muted: #93a0ad;
     --arcos-accent: #8fa1b3;
     --arcos-accent-strong: #b7c4d0;
+    --arcos-accent-secondary: #d4a25a;
     --arcos-success: #61c08c;
     --arcos-warning: #d4a25a;
     --arcos-danger: #d77a7d;
+    --arcos-busy: #7fb4e6;
     --arcos-font-sans: 'IBM Plex Sans', 'Avenir Next', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
@@ -41,6 +43,7 @@
     --arcos-line: #425141;
     --arcos-line-strong: #566856;
     --arcos-text-muted: #aeb59a;
+    --arcos-danger: #de8487;
   }
 
   :root[data-theme='matrix'] {
@@ -64,7 +67,7 @@
     --arcos-line-strong: #3a7d91;
     --arcos-text-muted: #9fc5cd;
     --arcos-success: #59c7a5;
-    --arcos-danger: #e1786b;
+    --arcos-danger: #e37d71;
   }
 
   :root[data-theme='solar-forge'] {
@@ -77,7 +80,7 @@
     --arcos-line-strong: #8b6336;
     --arcos-text-muted: #d1b487;
     --arcos-success: #8fc36a;
-    --arcos-danger: #e27556;
+    --arcos-danger: #e37a5c;
   }
 
   :root[data-theme='paper-trail'] {
@@ -90,7 +93,7 @@
     --arcos-line-strong: #817158;
     --arcos-text-muted: #cabb9b;
     --arcos-success: #86b870;
-    --arcos-danger: #d47e6f;
+    --arcos-danger: #dc8c7e;
   }
 
   :root[data-theme='arctic-glass'] {
@@ -124,6 +127,12 @@
   :focus-visible {
     outline: 2px solid var(--arcos-accent-strong);
     outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
   }
   /* Custom scrollbar */
   ::-webkit-scrollbar { width: 6px; }

@@ -22,7 +22,7 @@ interface Props {
 }
 
 const TIER_COLORS: Record<ModelTier, string> = {
-  ollama: 'text-success',
+  ollama: 'text-text-muted',
   haiku: 'text-haiku-accent',
   'arc-sonnet': 'text-arc-accent',
   'arc-opus': 'text-pink-400',

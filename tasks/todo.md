@@ -27,10 +27,10 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 3: Give status colours their own tokens (M)
 
-- [ ] Personal colours never change a status colour
-- [ ] A test proves 3:1 for marks and 4.5:1 for text on every panel background in all eight themes
-- [ ] Inactive Terminals are no longer faded
-- [ ] With reduced motion on, nothing animates
+- [x] Personal colours never change a status colour
+- [x] A test proves 3:1 for marks and 4.5:1 for text on every panel background in all eight themes
+- [x] Inactive Terminals are no longer faded
+- [x] With reduced motion on, nothing animates
 - Verify: New contrast test fails first; look at all themes
 - Files: `src/renderer/index.css`, `tailwind.config.js`, `src/renderer/App.tsx`, `src/renderer/components/workspace/WorkspaceShell.tsx`, `src/renderer/themeColors.test.ts`
 - Depends on: none
