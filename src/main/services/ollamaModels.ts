@@ -1,14 +1,14 @@
-export async function listOllamaModels(): Promise<{ success: boolean; models: string[] }> {
+export async function listOllamaModels(): Promise<{ success: boolean; models: string[]; error?: string }> {
   try {
     const res = await fetch('http://localhost:11434/api/tags', {
       signal: AbortSignal.timeout(3000),
     })
-    if (!res.ok) return { success: false, models: [] }
+    if (!res.ok) return { success: false, models: [], error: `Ollama answered with error ${res.status}` }
     const data = await res.json() as { models?: Array<{ name: string }> }
     const models = (data.models ?? []).map((m) => m.name)
     return { success: true, models }
-  } catch {
-    return { success: false, models: [] }
+  } catch (error) {
+    return { success: false, models: [], error: error instanceof Error ? error.message : String(error) }
   }
 }
 

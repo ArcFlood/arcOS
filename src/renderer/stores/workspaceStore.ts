@@ -22,6 +22,11 @@ interface PersistedWorkspaceState {
   savedLayouts: WorkspaceSavedLayout[]
 }
 
+interface WorkspaceNotice {
+  level: 'info' | 'warning' | 'error'
+  text: string
+}
+
 interface WorkspaceStore {
   activeLayoutId: string | null
   layout: WorkspaceLayout
@@ -29,8 +34,7 @@ interface WorkspaceStore {
   activePageId: string | null
   savedLayouts: WorkspaceSavedLayout[]
   pendingPlacement: WorkspacePlacementTarget | null
-  diagnostics: string[]
-  panelFailureCounts: Partial<Record<WorkspacePanelId, number>>
+  notices: WorkspaceNotice[]
   hydrate: () => void
   beginPlacement: (column: number, row: number) => void
   cancelPlacement: () => void
@@ -62,7 +66,7 @@ interface WorkspaceStore {
   duplicateSavedLayout: (layoutId: string) => string | null
   deleteSavedLayout: (layoutId: string) => void
   resetWorkspace: () => void
-  clearDiagnostics: () => void
+  clearNotices: () => void
   recordPanelFailure: (panelId: WorkspacePanelId) => void
 }
 
@@ -121,6 +125,12 @@ function persist(
 
 function uniqueStrings(values: string[]): string[] {
   return [...new Set(values)]
+}
+
+/** Adds notices. A repeated one moves to the end instead of showing twice. */
+function withNotices(existing: WorkspaceNotice[], level: WorkspaceNotice['level'], ...texts: string[]): WorkspaceNotice[] {
+  const added = uniqueStrings(texts)
+  return [...existing.filter((notice) => !added.includes(notice.text)), ...added.map((text) => ({ level, text }))]
 }
 
 interface SanitizedLayoutResult {
@@ -378,8 +388,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   activePageId: DEFAULT_WORKSPACE_PAGE.id,
   savedLayouts: [],
   pendingPlacement: null,
-  diagnostics: [],
-  panelFailureCounts: {},
+  notices: [],
 
   hydrate: () => {
     try {
@@ -430,7 +439,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
         pages,
         activePageId,
         savedLayouts,
-        diagnostics: uniqueStrings(diagnostics),
+        notices: withNotices([], 'warning', ...diagnostics),
       })
       persist(
         savedLayouts.some((savedLayout) => savedLayout.id === parsed.activeLayoutId) ? parsed.activeLayoutId : null,
@@ -449,7 +458,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
         pages: [page],
         activePageId: page.id,
         savedLayouts: [],
-        diagnostics: ['Workspace state was unreadable and has been reset to an empty grid.'],
+        notices: withNotices([], 'error', 'Workspace state was unreadable and has been reset to an empty grid.'),
       })
     }
   },
@@ -523,7 +532,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     const target = firstFitForSize(get().layout, width, height)
     if (!target) {
       set((state) => ({
-        diagnostics: [...state.diagnostics, `No empty pocket available for ${WORKSPACE_PANELS.find((panel) => panel.id === panelId)?.title ?? panelId}.`],
+        notices: withNotices(state.notices, 'warning', `No empty pocket available for ${WORKSPACE_PANELS.find((panel) => panel.id === panelId)?.title ?? panelId}.`),
       }))
       return
     }
@@ -656,10 +665,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       const target = firstFitForSize(layout, module.width, module.height)
       if (!target) {
         set((state) => ({
-          diagnostics: uniqueStrings([
-            ...state.diagnostics,
-            `Re-dock stopped because no ${module.width}x${module.height} space is available for ${module.title ?? module.panelId}.`,
-          ]),
+          notices: withNotices(state.notices, 'warning', `Re-dock stopped because no ${module.width}x${module.height} space is available for ${module.title ?? module.panelId}.`),
         }))
         return
       }
@@ -684,10 +690,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       const target = firstFitForSize(layout, module.width, module.height)
       if (!target) {
         set((state) => ({
-          diagnostics: uniqueStrings([
-            ...state.diagnostics,
-            `Window closed, but no ${module.width}x${module.height} space is available to re-dock ${module.title ?? module.panelId}.`,
-          ]),
+          notices: withNotices(state.notices, 'warning', `Window closed, but no ${module.width}x${module.height} space is available to re-dock ${module.title ?? module.panelId}.`),
         }))
         return
       }
@@ -700,10 +703,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     set({
       layout,
       pages,
-      diagnostics: [
-        ...get().diagnostics,
-        `${module.title ?? WORKSPACE_PANELS.find((panel) => panel.id === module.panelId)?.title ?? module.panelId} window closed and returned to the grid.`,
-      ],
+      notices: withNotices(get().notices, 'info', `${module.title ?? WORKSPACE_PANELS.find((panel) => panel.id === module.panelId)?.title ?? module.panelId} window closed and returned to the grid.`),
     })
     void window.electron.workspaceSyncDetachedPanels?.(buildDetachedModulePayloads(layout))
   },
@@ -729,12 +729,10 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     set((state) => ({
       layout,
       pages,
-      diagnostics: stranded.length === 0
-        ? state.diagnostics
-        : uniqueStrings([
-            ...state.diagnostics,
-            `Re-dock stopped because the grid is full. ${stranded.length} detached module${stranded.length === 1 ? '' : 's'} remain outside the grid.`,
-          ]),
+      notices: stranded.length === 0
+        ? state.notices
+        : withNotices(state.notices, 'warning',
+            `Re-dock stopped because the grid is full. ${stranded.length} detached module${stranded.length === 1 ? '' : 's'} remain outside the grid.`),
     }))
     void window.electron.workspaceSyncDetachedPanels?.(buildDetachedModulePayloads(layout))
   },
@@ -750,10 +748,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
 
     if (invalidModules.length > 0) {
       set((state) => ({
-        diagnostics: [
-          ...state.diagnostics,
-          `Grid resize blocked because ${invalidModules.length} module${invalidModules.length === 1 ? '' : 's'} would no longer fit.`,
-        ],
+        notices: withNotices(state.notices, 'warning', `Grid resize blocked because ${invalidModules.length} module${invalidModules.length === 1 ? '' : 's'} would no longer fit.`),
       }))
       return
     }
@@ -779,7 +774,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       pages,
       activePageId: page.id,
       pendingPlacement: null,
-      diagnostics: uniqueStrings([...get().diagnostics, `Created workspace page "${page.label}".`]),
+      notices: withNotices(get().notices, 'info', `Created workspace page "${page.label}".`),
     })
     void window.electron.workspaceSyncDetachedPanels?.([])
     return page.id
@@ -800,7 +795,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       layout,
       pages,
       pendingPlacement: null,
-      diagnostics: uniqueStrings([...state.diagnostics, ...result.diagnostics]),
+      notices: withNotices(state.notices, 'warning', ...result.diagnostics),
     }))
     void window.electron.workspaceSyncDetachedPanels?.(buildDetachedModulePayloads(layout))
   },
@@ -819,7 +814,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     const currentPages = get().pages
     if (currentPages.length <= 1) {
       set((state) => ({
-        diagnostics: uniqueStrings([...state.diagnostics, 'Cannot delete the only workspace page.']),
+        notices: withNotices(state.notices, 'warning', 'Cannot delete the only workspace page.'),
       }))
       return
     }
@@ -874,10 +869,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     })
     if (!result.success) {
       set((state) => ({
-        diagnostics: uniqueStrings([
-          ...state.diagnostics,
-          result.error ?? 'Layout export failed.',
-        ]),
+        notices: withNotices(state.notices, 'error', result.error ?? 'Layout export failed.'),
       }))
       return false
     }
@@ -890,7 +882,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       const error = result.error
       if (error) {
         set((state) => ({
-          diagnostics: uniqueStrings([...state.diagnostics, error]),
+          notices: withNotices(state.notices, 'error', error),
         }))
       }
       return false
@@ -918,7 +910,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       layout: sanitized.layout,
       pages,
       savedLayouts,
-      diagnostics: uniqueStrings([...state.diagnostics, ...sanitized.diagnostics]),
+      notices: withNotices(state.notices, 'warning', ...sanitized.diagnostics),
     }))
     void window.electron.workspaceSyncDetachedPanels?.(buildDetachedModulePayloads(sanitized.layout))
     return true
@@ -935,7 +927,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       activeLayoutId: savedLayout.id,
       layout,
       pages,
-      diagnostics: uniqueStrings([...state.diagnostics, ...result.diagnostics]),
+      notices: withNotices(state.notices, 'warning', ...result.diagnostics),
     }))
     void window.electron.workspaceSyncDetachedPanels?.(buildDetachedModulePayloads(layout))
   },
@@ -982,24 +974,16 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       layout,
       pages,
       pendingPlacement: null,
-      diagnostics: ['Workspace reset to an empty ARCOS grid.'],
-      panelFailureCounts: {},
+      notices: withNotices([], 'info', 'Workspace reset to an empty ARCOS grid.'),
     })
     void window.electron.workspaceSyncDetachedPanels?.([])
   },
 
-  clearDiagnostics: () => set({ diagnostics: [] }),
+  clearNotices: () => set({ notices: [] }),
 
   recordPanelFailure: (panelId) => {
     set((state) => ({
-      panelFailureCounts: {
-        ...state.panelFailureCounts,
-        [panelId]: (state.panelFailureCounts[panelId] ?? 0) + 1,
-      },
-      diagnostics: [
-        ...state.diagnostics,
-        `${WORKSPACE_PANELS.find((panel) => panel.id === panelId)?.title ?? panelId} failed to initialize and was isolated.`,
-      ],
+      notices: withNotices(state.notices, 'error', `${WORKSPACE_PANELS.find((panel) => panel.id === panelId)?.title ?? panelId} failed to initialize and was isolated.`),
     }))
   },
 }))

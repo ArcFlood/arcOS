@@ -4,6 +4,7 @@ set -e
 # Git exports GIT_DIR and similar to hooks; clear them so git commands in the checks see the right repository.
 unset $(git rev-parse --local-env-vars)
 npm run precommit
+npm run --if-present test:demo
 # All worktrees share this hook, and older branches do not have these scripts.
 npm run --if-present check:bundle
 npm run --if-present test:memory

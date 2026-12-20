@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { beforeEach, test } from 'node:test'
+import { afterEach, beforeEach, test } from 'node:test'
+import { serviceViews } from '../services/serviceState.ts'
+import type { ServiceStatus } from '../stores/types.ts'
 import { fakeElectron, seedWorkspace } from './fakeElectron.ts'
 
 type StreamEvent = { type: string; token?: string; fullText?: string; mode?: string; error?: string }
@@ -37,6 +39,47 @@ Object.defineProperty(globalThis, 'localStorage', {
 })
 
 beforeEach(() => storage.clear())
+
+function openDemo(query: string) {
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: { search: query } })
+}
+afterEach(() => openDemo(''))
+
+async function demoStates() {
+  const services: ServiceStatus[] = []
+  for (const name of ['openclaw', 'fabric', 'ollama', 'arc-memory'] as const) {
+    services.push({ name, displayName: name, checkedAt: Date.now() - 1000, ...(await fakeElectron.serviceStatus(name)) })
+  }
+  const { status } = await fakeElectron.watchdogStatus!()
+  const { hasKey } = await fakeElectron.apiKeyHas()
+  const { models } = await fakeElectron.ollamaListModels()
+  const views = serviceViews({ services, chatModels: models.length, monitor: status!, claudeKey: hasKey, voice: { key: false, voiceId: false } })
+  return Object.fromEntries(views.map((view) => [view.id, view.state]))
+}
+
+test('each demo preset shows the service states it is named for', async () => {
+  assert.deepEqual(await demoStates(), { openclaw: 'working', fabric: 'working', ollama: 'working', 'arc-memory': 'working', claude: 'setup', voice: 'setup' })
+  openDemo('?demo=unknown')
+  assert.deepEqual(await demoStates(), { openclaw: 'unknown', fabric: 'unknown', ollama: 'unknown', 'arc-memory': 'unknown', claude: 'setup', voice: 'setup' })
+  openDemo('?demo=degraded')
+  assert.deepEqual(await demoStates(), { openclaw: 'busy', fabric: 'setup', ollama: 'working', 'arc-memory': 'warning', claude: 'key-saved', voice: 'setup' })
+  openDemo('?demo=failed')
+  assert.deepEqual(await demoStates(), { openclaw: 'off', fabric: 'failed', ollama: 'failed', 'arc-memory': 'off', claude: 'setup', voice: 'setup' })
+})
+
+test('a manual monitor check reports to the app', async () => {
+  let reported = 0
+  const stop = fakeElectron.watchdogOnStatus!(() => void (reported += 1))
+  await fakeElectron.watchdogSweep!()
+  stop()
+  await fakeElectron.watchdogSweep!()
+  assert.equal(reported, 1)
+})
+
+test('starting a service fails in the failed preset', async () => {
+  openDemo('?demo=failed')
+  assert.equal((await fakeElectron.serviceStart('arc-memory')).success, false)
+})
 
 test('a first visit opens Terminal, Routing and Transparency', () => {
   seedWorkspace()

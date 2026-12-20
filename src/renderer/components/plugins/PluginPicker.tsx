@@ -10,7 +10,7 @@ const TIER_LABEL: Record<Plugin['tier'], string> = {
 }
 
 const TIER_COLOR: Record<Plugin['tier'], string> = {
-  ollama: 'text-success',
+  ollama: 'text-text-muted',
   haiku: 'text-haiku-accent',
   'arc-sonnet': 'text-arc-accent',
   'arc-opus': 'text-pink-400',

@@ -25,6 +25,7 @@ function stubElectron(fabricOutput = 'fabric result') {
 
 function options(tier: ModelTier, overrides: Partial<CanonicalChainOptions> = {}): CanonicalChainOptions {
   return {
+    requestId: 'r1',
     prompt: 'Review this code',
     conversationId: 'c1',
     conversationHistory: [],

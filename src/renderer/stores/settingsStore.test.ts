@@ -2,7 +2,8 @@ import { expect, it, vi } from 'vitest'
 
 const set = vi.fn()
 const get = vi.fn()
-vi.stubGlobal('window', { electron: { db: { settings: { get, set } } } })
+const apiKeyHas = vi.fn()
+vi.stubGlobal('window', { electron: { db: { settings: { get, set } }, apiKeyHas } })
 
 import { useSettingsStore } from './settingsStore'
 
@@ -45,4 +46,21 @@ it('keeps the chosen policy when the reply does not name one, as in demo mode', 
   useSettingsStore.getState().updateSettings({ permissionPolicy: 'ask' })
   await new Promise((resolve) => setTimeout(resolve))
   expect(useSettingsStore.getState().settings.permissionPolicy).toBe('ask')
+})
+
+it('still looks for the Claude key when saved settings cannot be read', async () => {
+  get.mockRejectedValue(new Error('database locked'))
+  apiKeyHas.mockResolvedValue({ hasKey: true })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await useSettingsStore.getState().loadFromDb()
+  expect(useSettingsStore.getState().hasApiKey).toBe(true)
+})
+
+it('leaves the Claude key not checked yet when the check fails', async () => {
+  get.mockResolvedValue(null)
+  apiKeyHas.mockRejectedValue(new Error('no answer'))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  useSettingsStore.setState({ hasApiKey: null })
+  await useSettingsStore.getState().loadFromDb()
+  expect(useSettingsStore.getState().hasApiKey).toBeNull()
 })

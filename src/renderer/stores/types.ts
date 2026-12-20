@@ -132,11 +132,17 @@ export interface ServiceLink {
 export interface ServiceStatus {
   name: ServiceName
   displayName: string
-  running: boolean
+  /** null until a check finds out. Use serviceViews() to show a service's state. */
+  running: boolean | null
   port?: number
   pid?: number
-  checking: boolean
-  error?: string
+  checkedAt?: number
+  /** Why the last check failed, or what is wrong with a service that responded */
+  problem?: string
+  needsSetup?: boolean
+  action?: 'starting' | 'stopping'
+  /** Kept until a check sees what the action was meant to achieve, or it is tried again */
+  failed?: { action: 'start' | 'stop'; error: string }
   manageable?: boolean
   managementNote?: string
   detailLines?: string[]

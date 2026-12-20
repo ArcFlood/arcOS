@@ -37,7 +37,54 @@ type StreamEvent =
 const listeners = new Map<string, (data: unknown) => void>()
 const routingEntries: Awaited<ReturnType<Window['electron']['routingGetEntries']>>['entries'] = []
 const settings = new Map<string, string>()
+const monitorListeners = new Set<(status: MonitorStatus) => void>()
 const runningServices = new Set(['ollama', 'fabric', 'arc-memory', 'openclaw'])
+
+type ServiceAnswer = Awaited<ReturnType<Window['electron']['serviceStatus']>>
+type MonitorStatus = NonNullable<Awaited<ReturnType<NonNullable<Window['electron']['watchdogStatus']>>>['status']>
+type MonitorEntry = MonitorStatus['services'][number]
+
+/** Opening the demo with `?demo=unknown`, `degraded` or `failed` shows services in those states. */
+const PRESETS: Record<string, { services: Record<string, ServiceAnswer>; monitor: Record<string, Partial<MonitorEntry>> }> = {
+  unknown: {
+    services: Object.fromEntries(
+      ['ollama', 'fabric', 'arc-memory', 'openclaw'].map((name) => [name, { running: null, problem: 'Demo: it did not answer in time' }])
+    ),
+    monitor: { ollama: { state: 'unknown' }, 'arc-memory': { state: 'unknown' }, openclaw: { state: 'unknown' } },
+  },
+  degraded: {
+    services: {
+      fabric: { running: false, needsSetup: true, problem: 'Demo: the fabric command is not installed.' },
+      'arc-memory': { running: true, problem: 'Answered with error 503' },
+      openclaw: { running: false },
+    },
+    monitor: { openclaw: { state: 'recovering', recoveryAttempts: 1, hint: 'Demo: restarting OpenClaw.' } },
+  },
+  failed: {
+    services: {
+      ollama: { running: false },
+      fabric: { running: false, problem: 'Demo: fabric stopped with an error.' },
+      'arc-memory': { running: false },
+      openclaw: { running: false },
+    },
+    monitor: {
+      ollama: { state: 'failed', consecutiveFailures: 4, recoveryAttempts: 1, hint: 'Check that the ollama binary is in PATH.' },
+      'arc-memory': { state: 'failed', consecutiveFailures: 4 },
+      openclaw: { state: 'failed', consecutiveFailures: 4 },
+    },
+  },
+}
+const presetName = () => new URLSearchParams(globalThis.location?.search).get('demo') ?? ''
+
+function monitorStatus(): MonitorStatus {
+  const now = new Date().toISOString()
+  const changes = PRESETS[presetName()]?.monitor ?? {}
+  const services = [['ollama', 'Ollama'], ['arc-memory', 'ARC-Memory'], ['openclaw', 'OpenClaw']].map(([name, displayName]): MonitorEntry => ({
+    name, displayName, probeUrl: '', state: 'healthy', consecutiveFailures: 0, recoveryAttempts: 0, hint: '',
+    lastHealthy: null, ...changes[name], lastChecked: changes[name]?.state === 'unknown' ? null : now,
+  }))
+  return { running: true, lastSweep: now, services }
+}
 
 const ok = async () => ({ success: true })
 const unavailable = async () => ({ success: false, error: 'Not available in demo mode.' })
@@ -138,10 +185,21 @@ export const fakeElectron: Window['electron'] = {
   },
 
   apiKeySet: unavailable,
-  apiKeyHas: async () => ({ hasKey: false }),
+  apiKeyHas: async () => ({ hasKey: presetName() === 'degraded' }),
 
-  serviceStatus: async (name) => ({ running: runningServices.has(name) }),
+  serviceStatus: async (name) => PRESETS[presetName()]?.services[name] ?? { running: runningServices.has(name) },
+  watchdogStatus: async () => ({ success: true, status: monitorStatus() }),
+  watchdogSweep: async () => {
+    monitorListeners.forEach((listener) => listener(monitorStatus()))
+    return { success: true }
+  },
+  watchdogSubscribe: ok,
+  watchdogOnStatus: (callback) => {
+    monitorListeners.add(callback)
+    return () => void monitorListeners.delete(callback)
+  },
   serviceStart: async (name) => {
+    if (presetName() === 'failed') return { success: false, error: 'Demo: the start command failed.' }
     runningServices.add(name)
     return { success: true }
   },

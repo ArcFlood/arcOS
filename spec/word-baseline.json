@@ -1,0 +1,19 @@
+{
+  "measuredAt": "7c63d8c",
+  "how": "scripts/count-words.js in the demo, all twelve panels open, Transparency feed cleared",
+  "words": {
+    "services": 93,
+    "routing": 136,
+    "runtime": 230,
+    "tools": 141,
+    "prompt_inspector": 93,
+    "memory": 38,
+    "history": 17,
+    "cost": 34,
+    "transparency": 110,
+    "hestia": 150,
+    "hooks": 9,
+    "discord": 14,
+    "total": 1065
+  }
+}

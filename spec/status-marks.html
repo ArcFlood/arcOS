@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ARCOS status marks: approval sheet</title>
+<!-- Draws the real StatusMark component. Open it through `npm run demo`: http://localhost:5173/spec/status-marks.html (use the port the demo prints). -->
+<style>
+body{padding:1.5rem!important;overflow:auto;user-select:text}
+table{border-collapse:collapse}th,td{padding:.6rem 1rem;text-align:left;border-bottom:1px solid var(--arcos-line);font-weight:400}th{color:var(--arcos-text-muted)}
+.grey{filter:grayscale(1)}p{max-width:60ch}td svg,td canvas{display:block}
+</style></head><body>
+<h1 style="font-size:1.4rem">Status marks</h1>
+<p>Grey columns show whether the shapes work without colour.</p>
+<div id="sheet"></div>
+<script type="module">
+import '/src/renderer/index.css'
+import { createElement as h } from 'react'
+import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
+import StatusMark, { STATUS_STATES } from '/src/renderer/components/visual/StatusMark.tsx'
+const MEANING={working:'Checked, and it responded',warning:'Responded, with a problem',failed:'An action or check failed',busy:'In progress',off:'Checked, and not running',setup:'Needs a key or a setting',unknown:'Not checked yet, or the check could not run',skipped:'Deliberately not run'}
+const mark=(state,size)=>h(StatusMark,{state,size})
+flushSync(()=>createRoot(document.getElementById('sheet')).render(h('table',null,
+ h('thead',null,h('tr',null,['Grey, 14 px','Grey, 14 px, normal screen','Grey, large','Colour, 14 px','Colour, large','Meaning'].map(t=>h('th',{key:t},t)))),
+ h('tbody',null,STATUS_STATES.map(s=>h('tr',{key:s},h('td',{className:'grey'},mark(s,14)),h('td',null,h('canvas',{width:14,height:14,'data-state':s,style:{width:14,height:14}})),h('td',{className:'grey'},mark(s,40)),h('td',null,mark(s,14)),h('td',null,mark(s,40)),h('td',null,MEANING[s])))))))
+// A normal screen has one dot per pixel, so draw each mark on exactly 14 by 14 dots.
+for(const canvas of document.querySelectorAll('canvas')){
+ const svg=canvas.closest('tr').querySelector('svg'),copy=svg.cloneNode(true),css=getComputedStyle(svg)
+ copy.setAttribute('xmlns','http://www.w3.org/2000/svg');copy.setAttribute('color',css.color)
+ const source=copy.outerHTML.replaceAll('var(--arcos-bg-0)',getComputedStyle(document.documentElement).getPropertyValue('--arcos-bg-0').trim()).replaceAll('currentColor',css.color)
+ const image=new Image();image.src='data:image/svg+xml,'+encodeURIComponent(source);await image.decode()
+ const c=canvas.getContext('2d');c.filter='grayscale(1)';c.drawImage(image,0,0,14,14)
+}
+document.body.dataset.ready='yes'
+</script></body></html>

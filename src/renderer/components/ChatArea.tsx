@@ -6,6 +6,7 @@ import UserMessage from './messages/UserMessage'
 import AssistantMessage from './messages/AssistantMessage'
 import SystemMessage from './messages/SystemMessage'
 import MessageInput from './MessageInput'
+import { scrollBehavior } from '../utils/motion'
 
 interface ChatAreaProps {
   moduleId: string | null
@@ -42,7 +43,7 @@ export default function ChatArea({ moduleId }: ChatAreaProps) {
     : 'text-success border-success/30 bg-success/10'
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() })
   }, [selectedConversation?.messages.length, selectedConversationId])
 
   useEffect(() => {

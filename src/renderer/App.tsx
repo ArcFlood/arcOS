@@ -21,7 +21,7 @@ export default function App() {
     document.documentElement.style.setProperty('--arcos-text', appearanceTextColor)
     document.documentElement.style.setProperty('--arcos-accent', appearanceAccentColor)
     document.documentElement.style.setProperty('--arcos-accent-strong', appearanceAccentColor)
-    document.documentElement.style.setProperty('--arcos-warning', appearanceAccentSecondaryColor)
+    document.documentElement.style.setProperty('--arcos-accent-secondary', appearanceAccentSecondaryColor)
   }, [appearanceTheme, appearanceFont, appearanceTextColor, appearanceAccentColor, appearanceAccentSecondaryColor])
 
   if (detachedPanel && detachedModule) {

@@ -19,10 +19,11 @@ export default {
         'accent-hover': themeColor('--arcos-accent-strong'),
         'arc-accent': themeColor('--arcos-accent-strong'),
         'arc-hover': themeColor('--arcos-accent-strong'),
-        'haiku-accent': themeColor('--arcos-warning'),
+        'haiku-accent': themeColor('--arcos-accent-secondary'),
         success: themeColor('--arcos-success'),
         warning: themeColor('--arcos-warning'),
         danger: themeColor('--arcos-danger'),
+        busy: themeColor('--arcos-busy'),
       },
       fontFamily: {
         sans: ['var(--arcos-font-sans)'],

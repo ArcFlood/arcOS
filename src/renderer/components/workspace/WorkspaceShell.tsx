@@ -1,3 +1,4 @@
+import StatusMark from '../visual/StatusMark'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { placementBlocker, useWorkspaceStore } from '../../stores/workspaceStore'
 import { useConversationStore } from '../../stores/conversationStore'
@@ -18,17 +19,46 @@ interface WorkspaceShellProps {
   onOpenSettings: () => void
 }
 
+const NOTICE_ORDER = { error: 0, warning: 1, info: 2 }
+const SHOWN_NOTICES = 3
+
+export function WorkspaceNotices() {
+  const notices = useWorkspaceStore((s) => s.notices)
+  const clearNotices = useWorkspaceStore((s) => s.clearNotices)
+  // Newest first, then worst first, so an error is never pushed out by "Created page".
+  const ordered = [...notices].reverse().sort((a, b) => NOTICE_ORDER[a.level] - NOTICE_ORDER[b.level])
+  const hidden = ordered.length - SHOWN_NOTICES
+  return (
+    <div className={notices.length === 0 ? '' : 'flex flex-wrap items-start justify-between gap-3 border-b border-border bg-[#12171d] px-4 py-2'}>
+      {/* Always in the page and holding only the notices: a screen reader announces what is added to it. */}
+      <div role="status" className="min-w-0 space-y-1 text-xs text-text-muted">
+        {ordered.slice(0, SHOWN_NOTICES).map(({ level, text }) => (
+          <p key={text} className="flex items-center gap-2">
+            {level !== 'info' && <StatusMark state={level === 'error' ? 'failed' : 'warning'} label={level === 'error' ? 'Error' : 'Warning'} />}
+            {text}
+          </p>
+        ))}
+        {hidden > 0 && <p>{hidden} more</p>}
+      </div>
+      {notices.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <button onClick={clearNotices} className="arcos-action rounded px-2.5 py-1.5 text-xs">Clear</button>
+          {ordered[0].level === 'error' && (
+            <button onClick={confirmResetWorkspace} className="arcos-action rounded px-2.5 py-1.5 text-xs">Reset workspace</button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function WorkspaceShell(props: WorkspaceShellProps) {
   const layout = useWorkspaceStore((s) => s.layout)
-  const diagnostics = useWorkspaceStore((s) => s.diagnostics)
-  const panelFailureCounts = useWorkspaceStore((s) => s.panelFailureCounts)
-  const clearDiagnostics = useWorkspaceStore((s) => s.clearDiagnostics)
   const beginPlacement = useWorkspaceStore((s) => s.beginPlacement)
   const pendingPlacement = useWorkspaceStore((s) => s.pendingPlacement)
   const cancelPlacement = useWorkspaceStore((s) => s.cancelPlacement)
   const addPanelAtPending = useWorkspaceStore((s) => s.addPanelAtPending)
 
-  const failureCount = Object.values(panelFailureCounts).reduce((sum, count) => sum + (count ?? 0), 0)
   const occupiedCells = useMemo(() => {
     const cells = new Set<string>()
     for (const module of layout.modules.filter((entry) => !entry.detached)) {
@@ -49,30 +79,7 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
 
   return (
     <div className="arcos-shell flex-1 overflow-hidden">
-      {(diagnostics.length > 0 || failureCount > 0) && (
-        <div className="border-b border-border bg-[#12171d] px-4 py-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="arcos-kicker mb-1">Workspace Recovery</p>
-              <p className="text-sm font-semibold text-text">ARCOS detected recoverable workspace issues.</p>
-              <div className="mt-2 space-y-1 text-xs text-text-muted">
-                {diagnostics.slice(-3).map((entry, index) => (
-                  <p key={`${entry}-${index}`}>{entry}</p>
-                ))}
-                {failureCount > 0 && <p>{failureCount} isolated panel failure event{failureCount === 1 ? '' : 's'}.</p>}
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button onClick={clearDiagnostics} className="arcos-action rounded px-3 py-2 text-xs">
-                Clear Notices
-              </button>
-              <button onClick={confirmResetWorkspace} className="arcos-action-primary rounded px-3 py-2 text-xs">
-                Reset Empty Workspace
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <WorkspaceNotices />
 
       <div className="h-full overflow-auto p-0">
         <div
@@ -320,7 +327,7 @@ function GridModule({
         isTerminal
           ? isActiveTerminal
             ? 'ring-accent/80 shadow-[inset_0_0_0_1px_rgba(143,161,179,0.32)]'
-            : 'opacity-50 ring-border/80'
+            : 'ring-border/80'
           : ''
       }`}
       style={{
@@ -338,7 +345,7 @@ function GridModule({
         onMouseDown={(event) => startMove(event, module, frameRef.current, moveModule)}
       >
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold text-text">{terminalTitle}</h2>
+          <h2 className={`truncate text-sm font-semibold ${isTerminal && !isActiveTerminal ? 'text-text-muted' : 'text-text'}`}>{terminalTitle}</h2>
         </div>
         <div className="ml-3 flex items-center gap-1">
           <button

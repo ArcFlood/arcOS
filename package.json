@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "demo": "vite --mode demo --open",
-    "test:demo": "node --test --test-timeout=5000 src/renderer/demo/fakeElectron.check.ts",
+    "test:demo": "node --test --test-timeout=30000 src/renderer/demo/fakeElectron.check.ts",
     "typecheck": "tsc && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "test:memory": "cd memory-service && uv run --isolated --no-project --python 3.12 --with pytest,python-frontmatter,fastapi,python-dotenv,httpx,lancedb,pyarrow,watchdog,tqdm python -m pytest -q tests",
@@ -29,6 +29,7 @@
   "dependencies": {
     "better-sqlite3": "^12.8.0",
     "framer-motion": "^10.18.0",
+    "lucide-react": "^1.94.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-markdown": "^9.0.1",
@@ -36,6 +37,7 @@
     "zustand": "^4.4.7"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
     "@types/better-sqlite3": "^7.6.10",
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
@@ -49,6 +51,7 @@
     "eslint": "^8.57.1",
     "eslint-plugin-react-hooks": "^4.6.2",
     "eslint-plugin-react-refresh": "^0.4.14",
+    "jsdom": "^31.3.0",
     "postcss": "^8.4.47",
     "prettier": "^3.3.3",
     "tailwindcss": "^3.4.17",

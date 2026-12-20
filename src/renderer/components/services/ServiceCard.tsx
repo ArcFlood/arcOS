@@ -1,200 +1,146 @@
-import { useState } from 'react'
-import { ServiceStatus } from '../../stores/types'
+import { useEffect, useRef, useState } from 'react'
+import type { ServiceView } from '../../services/serviceState'
 import { useServiceStore } from '../../stores/serviceStore'
-import StatusIndicator from './StatusIndicator'
-import ServiceButton from './ServiceButton'
+import type { ServiceStatus } from '../../stores/types'
+import IconButton from '../visual/IconButton'
+import { ChevronDown, ChevronUp, Copy, KeyRound, Play, RotateCw, Settings, Square } from '../visual/icons'
+import StatusMark, { STATE_NAMES } from '../visual/StatusMark'
+import Tooltip from '../visual/Tooltip'
 
-export default function ServiceCard({ service }: { service: ServiceStatus }) {
-  const [logsOpen, setLogsOpen] = useState(false)
+const STOP_EFFECT: Partial<Record<string, string>> = {
+  'arc-memory': 'Search, indexing and vault sync stop too.',
+}
+
+interface Props {
+  view: ServiceView
+  /** Missing for Claude and Voice, which ARCOS does not run. */
+  service?: ServiceStatus
+  onOpenSettings: () => void
+}
+
+export default function ServiceCard({ view, service, onOpenSettings }: Props) {
+  const [open, setOpen] = useState(false)
   const [restarting, setRestarting] = useState(false)
   const [copied, setCopied] = useState(false)
   const startService = useServiceStore((s) => s.startService)
   const stopService = useServiceStore((s) => s.stopService)
-  const availableOllamaModels = useServiceStore((s) => s.availableOllamaModels)
-  const ollamaNoModelsLoaded =
-    service.name === 'ollama' &&
-    service.running &&
-    !service.checking &&
-    !restarting &&
-    availableOllamaModels.length === 0
 
-  const handleRestart = async () => {
+  const { name } = view
+  const state = restarting ? 'busy' : view.state
+  const detail = restarting ? 'Restarting' : view.detail
+  const healthy = state === 'working' || state === 'key-saved'
+  const checkedAt = service?.checkedAt ? `Checked at ${new Date(service.checkedAt).toLocaleTimeString()}` : null
+  const isOllama = view.id === 'ollama'
+  const canManagePower = service && !isOllama && service.manageable !== false
+  const disabledReason = state === 'busy' ? detail : undefined
+
+  // Announce only actions the person started, so the routine checks stay quiet.
+  const acting = restarting || Boolean(service?.action)
+  const wasActing = useRef(acting)
+  const [announcement, setAnnouncement] = useState('')
+  useEffect(() => {
+    if (acting === wasActing.current) return
+    wasActing.current = acting
+    setAnnouncement(acting ? `${detail} ${name}` : [`${name}: ${state === 'key-saved' ? detail : STATE_NAMES[state]}`, healthy ? null : detail].filter(Boolean).join('. '))
+  }, [acting, detail, healthy, name, state])
+
+  // When the service is already off, a restart simply starts it.
+  const restart = async () => {
+    if (!service) return
     setRestarting(true)
-    await stopService(service.name)
-    await new Promise((r) => setTimeout(r, 800))
-    await startService(service.name)
+    if (service.running) await stopService(service.name)
+    // Starting while the old one still runs would report a restart that never happened.
+    if (!useServiceStore.getState().getService(service.name)?.failed) await startService(service.name)
     setRestarting(false)
   }
 
-  const statusLabel = service.checking
-    ? 'Checking...'
-    : restarting
-    ? 'Restarting...'
-    : ollamaNoModelsLoaded
-    ? 'No Models Loaded'
-    : service.running
-    ? 'Running'
-    : 'Stopped'
+  const ollamaHint = isOllama && state === 'off' && !/start it.*outside ARCOS/i.test(detail) ? 'Start it outside ARCOS.' : null
+  const managementHint = service?.manageable === false && state === 'off' ? service.managementNote : null
+  const hints = [ollamaHint, managementHint].filter(Boolean)
+  const summary = hints.length ? [detail.replace(/\.$/, ''), ...hints].join('. ') : detail
 
-  const openLink = async (target: string, kind: 'url' | 'path') => {
-    if (kind === 'url') {
-      await window.electron.openExternal(target)
-      return
-    }
-    await window.electron.openPath(target)
-  }
-
-  const canManagePower = service.name !== 'ollama' && service.manageable !== false
-  const logLines = [
-    service.running ? `${service.displayName} is running` : 'Service not running',
-    service.running && service.port ? `Listening on port ${service.port}` : null,
-    service.name === 'ollama' ? `API: http://localhost:${service.port}/api` : null,
-    ...(service.detailLines ?? []),
-    service.name === 'ollama' && ollamaNoModelsLoaded ? 'API reachable, but no chat-capable models are currently loaded.' : null,
+  const lines = [
+    detail,
+    checkedAt,
+    service?.port ? `Port ${service.port}` : null,
+    isOllama && service?.port ? `API: http://localhost:${service.port}/api` : null,
+    isOllama ? 'Managed outside ARCOS, because a restart here can disconnect loaded models.' : null,
+    service?.managementNote,
+    ...(service?.detailLines ?? []),
   ].filter((line): line is string => Boolean(line))
 
-  const handleCopyLogs = async () => {
-    await navigator.clipboard.writeText(logLines.join('\n'))
+  const copyDetails = async () => {
+    await navigator.clipboard.writeText([name, ...lines].join('\n'))
     setCopied(true)
     window.setTimeout(() => setCopied(false), 1200)
   }
 
   return (
-    <div
-      className={`rounded-xl border p-3 space-y-3 transition-colors duration-300 ${
-        service.running
-          ? 'arcos-subpanel border-success/35'
-          : 'arcos-subpanel'
-      }`}
-    >
-      {/* Header row */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <StatusIndicator
-            running={service.running}
-            checking={service.checking || restarting}
-            warning={ollamaNoModelsLoaded}
-          />
-          <span className="text-sm font-medium text-text">{service.displayName}</span>
-          <span className="text-[11px] text-text-muted">:{service.port}</span>
-        </div>
-        <span
-          className={`text-[11px] font-semibold uppercase tracking-wider transition-colors ${
-            ollamaNoModelsLoaded
-              ? 'text-warning'
-              : service.running
-              ? 'text-success'
-              : service.checking || restarting
-              ? 'text-warning'
-              : 'text-text-muted'
-          }`}
-        >
-          {statusLabel}
-        </span>
-      </div>
-
-      {/* Controls */}
-      <div className="flex items-center gap-1.5">
-        {service.manageable === false ? (
-          <p className="text-[11px] text-text-muted">{service.managementNote ?? 'Managed outside ARCOS'}</p>
-        ) : (
-          <>
-            {!canManagePower ? (
-              <p className="text-[11px] text-text-muted">
-                Ollama is managed outside ARCOS. Restarting it here can disconnect loaded models from the runtime.
-              </p>
-            ) : !service.running ? (
-              <ServiceButton
-                label="Start"
-                variant="start"
-                disabled={service.checking || restarting}
-                onClick={() => startService(service.name)}
-              />
-            ) : (
-              <ServiceButton
-                label="Stop"
-                variant="stop"
-                disabled={service.checking || restarting}
-                onClick={() => stopService(service.name)}
-              />
-            )}
-            {canManagePower && (
-              <ServiceButton
-                label={restarting ? 'Restarting...' : 'Restart'}
-                variant="restart"
-                disabled={service.checking || restarting}
-                onClick={handleRestart}
-              />
-            )}
-          </>
-        )}
-        <button
-          onClick={() => setLogsOpen((v) => !v)}
-          className="ml-auto text-[11px] text-text-muted hover:text-text transition-colors"
-        >
-          Logs {logsOpen ? '▾' : '▸'}
-        </button>
-      </div>
-
-      {/* Error */}
-      {service.error && (
-        <p className="text-xs text-danger bg-danger/10 rounded-lg px-2 py-1.5">{service.error}</p>
-      )}
-
-      {service.name === 'arc-memory' && (
-        <div className="rounded-lg border border-border bg-[#11151a] px-2.5 py-2 text-[11px] text-text-muted">
-          Stopping ARC-Memory disables retrieval, indexing, and vault synchronization. Restart it after vault-path changes, ingestion issues, or when the memory service becomes unresponsive.
-        </div>
-      )}
-
-      {/* Logs panel */}
-      {logsOpen && (
-        <div className="rounded-lg border border-border bg-[#11151a] p-2 text-xs font-mono min-h-[40px] space-y-1">
-          <div className="mb-2 flex items-center justify-end">
-            <button
-              onClick={() => void handleCopyLogs()}
-              className="rounded border border-border px-2 py-1 text-[10px] uppercase tracking-wider text-text-muted transition-colors hover:border-[#93a5b8]/35 hover:text-text"
-            >
-              {copied ? 'Copied' : 'Copy'}
-            </button>
-          </div>
-          {service.running ? (
-            <>
-              <p className="text-success">{service.displayName} is running</p>
-              {service.port && <p className="text-text-muted">Listening on port {service.port}</p>}
-              {service.name === 'ollama' && (
-                <>
-                  <p className="text-text-muted">API: http://localhost:{service.port}/api</p>
-                  {ollamaNoModelsLoaded && (
-                    <p className="text-warning">API reachable, but no chat-capable models are currently loaded.</p>
-                  )}
-                </>
-              )}
-              {service.detailLines?.map((line) => (
-                <p key={line} className="text-text-muted">{line}</p>
-              ))}
-            </>
+    <div className="arcos-subpanel min-w-0 space-y-2 rounded-xl p-2.5">
+      <span role="status" className="sr-only">{announcement}</span>
+      {/* Its own region, so the action above is not read again when Copied clears. */}
+      <span role="status" className="sr-only">{copied ? 'Copied' : ''}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Tooltip text={[detail.replace(/\.$/, ''), checkedAt].filter(Boolean).join('. ')}>
+          <span
+            role="img"
+            tabIndex={0}
+            aria-label={`${name}: ${state === 'key-saved' ? detail : STATE_NAMES[state]}`}
+            className="inline-flex min-w-0 items-center gap-2 rounded text-sm font-medium text-text"
+          >
+            {state === 'key-saved' ? <KeyRound size={14} aria-hidden className="shrink-0 text-text-muted" /> : <StatusMark state={state} label="" />}
+            <span className="truncate">{name}</span>
+          </span>
+        </Tooltip>
+        <div className="flex gap-1">
+          {canManagePower && service.running !== null && (
+            // One slot, so the focused button stays in place when Start becomes Stop.
+            <IconButton
+              icon={service.running ? Square : Play}
+              label={`${service.running ? 'Stop' : 'Start'} ${name}`}
+              tooltip={service.running ? [`Stop ${name}.`, STOP_EFFECT[service.name]].filter(Boolean).join(' ') : undefined}
+              disabledReason={disabledReason}
+              onClick={() => void (service.running ? stopService(service.name) : startService(service.name))}
+            />
+          )}
+          {/* Stays when a restart leaves the service off, so focus is not lost. */}
+          {canManagePower && service.running !== null && (
+            <IconButton icon={RotateCw} label={`Restart ${name}`} disabledReason={disabledReason} onClick={() => void restart()} />
+          )}
+          {service ? (
+            <IconButton
+              icon={open ? ChevronUp : ChevronDown}
+              label={`${open ? 'Hide' : 'Show'} ${name} details`}
+              aria-expanded={open}
+              onClick={() => setOpen((value) => !value)}
+            />
           ) : (
-            <>
-              <p className="text-text-muted italic">Service not running</p>
-              {service.detailLines?.map((line) => (
-                <p key={line} className="text-text-muted">{line}</p>
-              ))}
-            </>
+            <IconButton icon={Settings} label={`Open ${name} settings`} onClick={onOpenSettings} />
           )}
-          {service.links && service.links.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {service.links.map((link) => (
-                <button
-                  key={`${service.name}-${link.label}`}
-                  onClick={() => openLink(link.target, link.kind)}
-                  className="rounded border border-border px-2 py-1 text-[10px] uppercase tracking-wider text-text-muted transition-colors hover:border-[#93a5b8]/35 hover:text-text"
-                >
-                  {link.label}
-                </button>
-              ))}
-            </div>
-          )}
+        </div>
+      </div>
+
+      {!healthy && !open && (
+        <p className={`break-words text-xs ${state === 'failed' ? 'text-danger' : 'text-text-muted'}`}>
+          {summary}
+        </p>
+      )}
+
+      {open && (
+        <div className="space-y-1 break-words font-mono text-xs text-text-muted">
+          {lines.map((line) => <p key={line}>{line}</p>)}
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {service?.links?.map((link) => (
+              <button
+                key={link.label}
+                onClick={() => void (link.kind === 'url' ? window.electron.openExternal(link.target) : window.electron.openPath(link.target))}
+                className="arcos-action rounded px-2 py-1 text-xs"
+              >
+                {link.label}
+              </button>
+            ))}
+            <IconButton icon={Copy} label={`Copy ${name} details`} tooltip={copied ? 'Copied' : undefined} onClick={() => void copyDetails()} />
+          </div>
         </div>
       )}
     </div>

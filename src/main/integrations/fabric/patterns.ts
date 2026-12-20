@@ -3,6 +3,11 @@ import { runCommandAsync } from '../../services/commandRunner'
 const FABRIC_PATTERN_CACHE_TTL_MS = 60_000
 let cachedFabricPatterns: { patterns: string[]; sampledAt: number } | null = null
 
+/** Child process output can be a whole traceback. Keep the first line, at most 300 characters. */
+export function shortProblem(text: string): string {
+  return text.trim().split('\n')[0].slice(0, 300)
+}
+
 export function parseFabricPatternList(output: string): string[] {
   return output
     .split('\n')
@@ -21,7 +26,7 @@ export async function listFabricPatternsCli(): Promise<string[]> {
     maxOutputBytes: 512_000,
   })
   if (!result.success) {
-    throw new Error(result.error || result.stderr || 'Fabric pattern listing failed')
+    throw Object.assign(new Error(shortProblem(result.error || result.stderr || 'Fabric pattern listing failed')), { code: result.code })
   }
 
   const patterns = parseFabricPatternList(result.stdout)

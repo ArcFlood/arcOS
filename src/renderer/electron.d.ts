@@ -135,7 +135,7 @@ declare global {
         }
       }) => Promise<{ success: boolean; filePath?: string; error?: string }>
 
-      ollamaListModels: () => Promise<{ success: boolean; models: string[] }>
+      ollamaListModels: () => Promise<{ success: boolean; models: string[]; error?: string }>
       ollamaListModelDetails: () => Promise<{ success: boolean; models: LocalModelInfo[] }>
       ollamaStreamStart: (params: {
         streamId: string; model: string
@@ -161,7 +161,10 @@ declare global {
       onAppCloseRequest?: (callback: () => void) => () => void
 
       serviceStatus: (name: string) => Promise<{
-        running: boolean
+        /** null when the check itself could not run */
+        running: boolean | null
+        problem?: string
+        needsSetup?: boolean
         pid?: number
         port?: number
         displayName?: string
@@ -259,7 +262,6 @@ declare global {
       watchdogStatus?: () => Promise<{ success: boolean; status?: WatchdogStatus; error?: string }>
       watchdogSweep?: () => Promise<{ success: boolean; error?: string }>
       watchdogSubscribe?: () => Promise<{ success: boolean }>
-      watchdogUnsubscribe?: () => Promise<{ success: boolean }>
       watchdogOnStatus?: (callback: (status: WatchdogStatus) => void) => () => void
 
       // Hook events (Item 5)
@@ -679,7 +681,7 @@ type AuditReportMeta = {
 
 // Watchdog types (Item 7)
 type WatchdogServiceState = 'unknown' | 'healthy' | 'degraded' | 'failed' | 'recovering'
-type WatchdogServiceEntry = {
+export type WatchdogServiceEntry = {
   name: string
   displayName: string
   probeUrl: string
@@ -689,8 +691,10 @@ type WatchdogServiceEntry = {
   lastChecked: string | null
   lastHealthy: string | null
   hint: string
+  /** Set when the policy refused an automatic restart: what the person should do instead. */
+  refusal?: string
 }
-type WatchdogStatus = {
+export type WatchdogStatus = {
   running: boolean
   lastSweep: string | null
   services: WatchdogServiceEntry[]

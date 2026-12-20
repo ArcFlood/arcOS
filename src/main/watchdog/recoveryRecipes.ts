@@ -35,9 +35,9 @@ export const RECOVERY_RECIPES: RecoveryRecipe[] = [
   {
     serviceName: 'arc-memory',
     action: 'start_service',
-    // arc-memory is started from its project directory via uv
+    // ARCOS starts it with `uv run arc-serve` in its bundled memory-service folder (see serviceControl.ts).
     command: undefined,
-    hint: 'ARC-Memory service is down. Start it via: cd ~/arc-memory && uv run uvicorn app.main:app --port 8082',
+    hint: 'ARC-Memory is down. Start it from the Services panel. ARCOS runs uv run arc-serve in its memory-service folder.',
     maxAttempts: 1, // don't auto-start — requires uv environment
   },
   {
@@ -65,7 +65,7 @@ export function executeRecovery(recipe: RecoveryRecipe): { launched: boolean; re
   }
 
   const denied = enforceExecutePermission(`starting service ${recipe.serviceName}`, { unattended: true })
-  if (denied) return { launched: false, refusal: `${denied.reason} Start it yourself from Services if the policy allows it.` }
+  if (denied) return { launched: false, refusal: `${denied.reason} Start it yourself outside ARCOS.` }
 
   try {
     log.info(`[watchdog] Attempting recovery for ${recipe.serviceName}: ${recipe.command}`)

@@ -1,23 +1,30 @@
+import { useMemo } from 'react'
+import type { WatchdogStatus } from '../electron'
 import { create } from 'zustand'
 import { ServiceStatus, ServiceName, LocalModelInfo } from './types'
 import { useTraceStore } from './traceStore'
+import { serviceViews, ServiceView } from '../services/serviceState'
 import { filterChatCapableOllamaModels, useSettingsStore } from './settingsStore'
 
 const INITIAL_SERVICES: ServiceStatus[] = [
-  { name: 'ollama', displayName: 'Ollama', running: false, port: 11434, checking: false },
-  { name: 'fabric', displayName: 'Fabric', running: false, checking: false, manageable: false },
-  { name: 'arc-memory', displayName: 'ARC-Memory', running: false, port: 8082, checking: false },
-  { name: 'openclaw', displayName: 'OpenClaw', running: false, port: 18789, checking: false, manageable: false },
+  { name: 'ollama', displayName: 'Ollama', running: null, port: 11434 },
+  { name: 'fabric', displayName: 'Fabric', running: null, manageable: false },
+  { name: 'arc-memory', displayName: 'ARC-Memory', running: null, port: 8082 },
+  { name: 'openclaw', displayName: 'OpenClaw', running: null, port: 18789, manageable: false },
 ]
 
 interface ServiceStore {
   services: ServiceStatus[]
   availableOllamaModels: string[]
   availableOllamaModelDetails: LocalModelInfo[]
+  /** Set when the last attempt to list models failed, which is not the same as having none */
+  modelListError?: string
+  monitor: WatchdogStatus | null
+  voice: { key: boolean; voiceId: boolean } | null
   getService: (name: ServiceName) => ServiceStatus | undefined
   setServiceStatus: (name: ServiceName, updates: Partial<ServiceStatus>) => void
-  setAvailableModels: (models: string[]) => void
-  setAvailableModelDetails: (models: LocalModelInfo[]) => void
+  setMonitor: (monitor: WatchdogStatus) => void
+  dismissStopErrors: () => void
   checkAllServices: () => Promise<void>
   startService: (name: ServiceName) => Promise<void>
   stopService: (name: ServiceName) => Promise<void>
@@ -29,6 +36,8 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
   services: INITIAL_SERVICES,
   availableOllamaModels: [],
   availableOllamaModelDetails: [],
+  monitor: null,
+  voice: null,
 
   getService: (name) => get().services.find((s) => s.name === name),
 
@@ -37,22 +46,26 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
       services: s.services.map((svc) => (svc.name === name ? { ...svc, ...updates } : svc)),
     })),
 
-  setAvailableModels: (models) => set({ availableOllamaModels: models }),
-  setAvailableModelDetails: (models) => set({ availableOllamaModelDetails: models }),
+  setMonitor: (monitor) => set({ monitor }),
+
+  dismissStopErrors: () =>
+    set((s) => ({ services: s.services.map((each) => (each.failed?.action === 'stop' ? { ...each, failed: undefined } : each)) })),
 
   fetchOllamaModels: async () => {
+    let problem = 'no answer'
     try {
       const result = await window.electron.ollamaListModels()
       if (result.success) {
         const chatModels = filterChatCapableOllamaModels(result.models)
-        set({ availableOllamaModels: chatModels })
+        set({ availableOllamaModels: chatModels, modelListError: undefined })
         useSettingsStore.getState().autoFixOllamaModel(chatModels)
         return chatModels
       }
-    } catch {
-      // Fall back to an empty model list if Ollama is unavailable.
+      problem = result.error ?? problem
+    } catch (error) {
+      problem = String(error)
     }
-    set({ availableOllamaModels: [] })
+    set({ availableOllamaModels: [], modelListError: problem })
     return []
   },
 
@@ -73,126 +86,135 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
   },
 
   checkAllServices: async () => {
-    const { services, setServiceStatus, fetchOllamaModels, fetchOllamaModelDetails } = get()
-    await Promise.all(
-      services.map(async (svc) => {
-        setServiceStatus(svc.name, { checking: true })
-        try {
-          const result = await window.electron.serviceStatus(svc.name)
-          setServiceStatus(svc.name, {
-            running: result.running,
-            pid: result.pid,
-            port: result.port ?? svc.port,
-            displayName: result.displayName ?? svc.displayName,
-            manageable: result.manageable ?? svc.manageable,
-            managementNote: result.managementNote,
-            detailLines: result.detailLines,
-            links: result.links,
-            checking: false,
-            error: undefined,
-          })
-          useTraceStore.getState().appendEntry({
-            source: 'service',
-            level: result.running ? 'success' : 'warn',
-            title: `${svc.displayName} ${result.running ? 'reachable' : 'offline'}`,
-            detail: result.running
-              ? (svc.port ? `Port ${svc.port}${result.pid ? ` · pid ${result.pid}` : ''}` : 'Command-line tool available.')
-              : (svc.port ? `No running process detected on expected port ${svc.port}.` : 'Command-line tool not found.'),
-            relatedPanels: ['services', 'transparency'],
-            entityLabel: svc.name,
-          })
-          // If Ollama just came up, fetch its models
-          if (svc.name === 'ollama' && result.running) {
-            await fetchOllamaModels()
-            await fetchOllamaModelDetails()
-          }
-        } catch {
-          setServiceStatus(svc.name, { running: false, checking: false })
-        }
-      })
-    )
+    const voice = window.electron.voiceStatus?.()
+      .then(({ apiKeyConfigured, defaultVoiceId }) => set({ voice: { key: Boolean(apiKeyConfigured), voiceId: Boolean(defaultVoiceId) } }))
+      .catch(() => {})
+    // A service with a start or stop under way is checked by that action alone, so a routine check cannot overtake it.
+    await Promise.all([voice, ...get().services.filter((service) => !service.action).map((service) => checkService(service.name))])
   },
 
   startService: async (name) => {
-    const { setServiceStatus, fetchOllamaModels, fetchOllamaModelDetails } = get()
-    setServiceStatus(name, { checking: true, error: undefined })
+    if (get().getService(name)?.action) return
+    const action = beginAction(name, 'starting')
+    let error: string | undefined
     try {
       const result = await window.electron.serviceStart(name)
-      if (result.success) {
-        await new Promise((r) => setTimeout(r, 1800))
-        const status = await window.electron.serviceStatus(name)
-        setServiceStatus(name, {
-          running: status.running,
-          pid: status.pid,
-          port: status.port ?? get().getService(name)?.port,
-          displayName: status.displayName ?? get().getService(name)?.displayName,
-          manageable: status.manageable ?? get().getService(name)?.manageable,
-          managementNote: status.managementNote,
-          detailLines: status.detailLines,
-          links: status.links,
-          checking: false,
-          error: undefined,
-        })
-        useTraceStore.getState().appendEntry({
-          source: 'service',
-          level: status.running ? 'success' : 'warn',
-          title: `${name} start requested`,
-          detail: status.running ? 'Service reported healthy after startup.' : 'Startup returned, but service still appears offline.',
-          relatedPanels: ['services', name === 'fabric' ? 'tools' : 'transparency'],
-          entityLabel: name,
-        })
-        if (name === 'ollama' && status.running) {
-          await fetchOllamaModels()
-          await fetchOllamaModelDetails()
-        }
-      } else {
-        setServiceStatus(name, { checking: false, error: result.error })
-        useTraceStore.getState().appendEntry({
-          source: 'service',
-          level: 'error',
-          title: `${name} failed to start`,
-          detail: result.error,
-          relatedPanels: ['services', 'transparency'],
-          entityLabel: name,
-        })
-      }
-    } catch (e) {
-      setServiceStatus(name, { checking: false, error: String(e) })
-      useTraceStore.getState().appendEntry({
-        source: 'service',
-        level: 'error',
-        title: `${name} start threw an error`,
-        detail: String(e),
-        relatedPanels: ['services', 'transparency'],
-        entityLabel: name,
-      })
+      error = result.success ? await waitUntilRunning(name, action) : result.error ?? 'ARCOS could not start it.'
+    } catch (reason) {
+      error = String(reason)
     }
+    finishAction(name, action, 'start', error)
   },
 
   stopService: async (name) => {
-    const { setServiceStatus } = get()
-    setServiceStatus(name, { checking: true })
+    if (get().getService(name)?.action) return
+    const action = beginAction(name, 'stopping')
+    let error: string | undefined
     try {
-      await window.electron.serviceStop(name)
-      setServiceStatus(name, { running: false, pid: undefined, checking: false })
-      useTraceStore.getState().appendEntry({
-        source: 'service',
-        level: 'info',
-        title: `${name} stopped`,
-        detail: 'Service stop command completed.',
-        relatedPanels: ['services', name === 'fabric' ? 'tools' : 'transparency'],
-        entityLabel: name,
-      })
-    } catch (e) {
-      setServiceStatus(name, { checking: false, error: String(e) })
-      useTraceStore.getState().appendEntry({
-        source: 'service',
-        level: 'error',
-        title: `${name} stop failed`,
-        detail: String(e),
-        relatedPanels: ['services', 'transparency'],
-        entityLabel: name,
-      })
+      const result = await window.electron.serviceStop(name)
+      if (!result.success) error = result.error ?? 'It did not stop.'
+    } catch (reason) {
+      error = String(reason)
     }
+    await checkService(name)
+    finishAction(name, action, 'stop', error)
   },
 }))
+
+const START_CHECKS = 15
+
+async function waitUntilRunning(name: ServiceName, action: number): Promise<string | undefined> {
+  for (let check = 0; check < START_CHECKS; check++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    // A newer action owns the service now, and finishAction will ignore this start.
+    if (latestAction.get(name) !== action) return undefined
+    await checkService(name)
+    if (useServiceStore.getState().getService(name)?.running) return undefined
+  }
+  return `It was started, but did not respond within ${START_CHECKS} seconds.`
+}
+
+/** Each start or stop gets a number, so one that a newer action replaced does not report. */
+const latestAction = new Map<ServiceName, number>()
+
+function beginAction(name: ServiceName, action: 'starting' | 'stopping'): number {
+  const number = supersedeChecks(name)
+  latestAction.set(name, number)
+  useServiceStore.getState().setServiceStatus(name, { action, failed: undefined })
+  return number
+}
+
+function finishAction(name: ServiceName, number: number, action: 'start' | 'stop', error?: string) {
+  if (latestAction.get(name) !== number) return
+  const { setServiceStatus, getService } = useServiceStore.getState()
+  setServiceStatus(name, { action: undefined, failed: error ? { action, error } : undefined })
+  useTraceStore.getState().appendEntry({
+    source: 'service',
+    level: error ? 'error' : 'success',
+    title: `${getService(name)?.displayName} ${error ? `did not ${action}` : action === 'start' ? 'started' : 'stopped'}`,
+    detail: error,
+    relatedPanels: ['services'],
+    entityLabel: name,
+  })
+}
+
+const stateOf = (name: ServiceName) => {
+  const { services, availableOllamaModels, modelListError, monitor, voice } = useServiceStore.getState()
+  return serviceViews({ services, chatModels: availableOllamaModels.length, modelListError, monitor, claudeKey: null, voice }).find((view) => view.id === name)!
+}
+
+/** Each check or action gets a number. A check answers only if nothing started after it, so a slow answer never undoes a newer one. */
+const latestCheck = new Map<ServiceName, number>()
+let checkCount = 0
+const supersedeChecks = (name: ServiceName) => latestCheck.set(name, ++checkCount).get(name)!
+
+async function checkService(name: ServiceName): Promise<void> {
+  const store = useServiceStore.getState()
+  const check = supersedeChecks(name)
+  const startedAt = Date.now()
+  // Taken before the models are listed, so a change in models alone still counts as a change.
+  const before = stateOf(name).state
+  const result = await window.electron.serviceStatus(name).catch((error) => ({ running: null, problem: String(error) }) as Awaited<ReturnType<Window['electron']['serviceStatus']>>)
+  // Models first, so a running Ollama is never briefly shown without any.
+  if (name === 'ollama' && result.running) {
+    await store.fetchOllamaModels()
+    await store.fetchOllamaModelDetails()
+  }
+  if (latestCheck.get(name) !== check) return
+  const current = useServiceStore.getState().getService(name)
+  const achieved = current?.failed && result.running === (current.failed.action === 'start')
+  store.setServiceStatus(name, {
+    running: result.running,
+    problem: result.problem,
+    needsSetup: result.needsSetup,
+    checkedAt: startedAt,
+    pid: result.pid,
+    port: result.port ?? current?.port,
+    displayName: result.displayName ?? current?.displayName,
+    manageable: result.manageable ?? current?.manageable,
+    managementNote: result.managementNote,
+    detailLines: result.detailLines,
+    links: result.links,
+    ...(achieved ? { failed: undefined } : {}),
+  })
+
+  const after = stateOf(name)
+  if (after.state === before || after.state === 'busy' || before === 'busy' || (before === 'unknown' && after.state === 'working')) return
+  useTraceStore.getState().appendEntry({
+    source: 'service',
+    level: after.state === 'working' ? 'success' : after.state === 'failed' ? 'error' : 'warn',
+    title: `${after.name}: ${after.detail}`,
+    relatedPanels: ['services'],
+    entityLabel: name,
+  })
+}
+
+/** Every service with the state ARCOS may claim for it. */
+export function useServiceViews(): ServiceView[] {
+  const { services, availableOllamaModels, modelListError, monitor, voice } = useServiceStore()
+  const claudeKey = useSettingsStore((s) => s.hasApiKey)
+  return useMemo(
+    () => serviceViews({ services, chatModels: availableOllamaModels.length, modelListError, monitor, claudeKey, voice }),
+    [services, availableOllamaModels, modelListError, monitor, claudeKey, voice]
+  )
+}

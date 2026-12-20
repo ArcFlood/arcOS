@@ -39,6 +39,8 @@ export interface WatchdogServiceEntry {
   lastChecked: string | null
   lastHealthy: string | null
   hint: string
+  /** Set only when the permission policy refused an automatic start. */
+  refusal?: string
 }
 
 export interface WatchdogStatus {
@@ -79,6 +81,7 @@ function transition(entry: WatchdogServiceEntry, isUp: boolean): WatchdogService
     entry.consecutiveFailures = 0
     entry.lastHealthy = new Date().toISOString()
     entry.hint = ''
+    entry.refusal = undefined
     if (prev === 'recovering' || prev === 'failed' || prev === 'degraded') {
       return 'healthy'
     }
@@ -104,26 +107,29 @@ async function attemptRecovery(entry: WatchdogServiceEntry): Promise<void> {
   }
 
   const { launched, refusal } = executeRecovery(recipe)
+  entry.refusal = refusal
   if (refusal) {
     entry.hint = refusal
     return
   }
 
+  entry.hint = recipe.hint
+  if (!launched) return
+
   entry.state = 'recovering'
   entry.recoveryAttempts++
-  entry.hint = recipe.hint
+  broadcast()
 
-  if (launched) {
-    // Wait a moment then re-probe
-    await new Promise((r) => setTimeout(r, RECOVERY_WAIT_MS))
-    const isUp = await probeService(entry.probeUrl)
-    if (isUp) {
-      entry.state = 'healthy'
-      entry.consecutiveFailures = 0
-      entry.lastHealthy = new Date().toISOString()
-      entry.hint = ''
-      log.info(`[watchdog] ${entry.name} recovered successfully`)
-    }
+  // Wait a moment then re-probe
+  await new Promise((r) => setTimeout(r, RECOVERY_WAIT_MS))
+  const isUp = await probeService(entry.probeUrl)
+  if (isUp) {
+    entry.state = 'healthy'
+    entry.consecutiveFailures = 0
+    entry.lastHealthy = new Date().toISOString()
+    entry.hint = ''
+    entry.refusal = undefined
+    log.info(`[watchdog] ${entry.name} recovered successfully`)
   }
 }
 
@@ -224,10 +230,6 @@ export function getWatchdogStatus(): WatchdogStatus {
 
 export function subscribeWatchdogWindow(win: BrowserWindow): void {
   subscribers.add(win)
-}
-
-export function unsubscribeWatchdogWindow(win: BrowserWindow): void {
-  subscribers.delete(win)
 }
 
 export function triggerSweep(): void {

@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useState, useRef, useCallback } from 'react'
+import { scrollBehavior } from '../../utils/motion'
 
 type DiscordConnectionState = 'disconnected' | 'connecting' | 'connected' | 'error'
 interface DiscordMessage {
@@ -91,7 +92,7 @@ export default function DiscordPanel() {
 
   // Auto-scroll messages
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() })
   }, [messages.length])
 
   const handleConnect = async () => {

@@ -35,8 +35,16 @@ export default function useAppBootstrap() {
       window.electron.logAppend?.('error', 'Bootstrap failed', String(err))?.catch?.(() => {})
     })
 
+    const { setMonitor } = useServiceStore.getState()
+    const stopMonitor = window.electron.watchdogOnStatus?.(setMonitor)
+    void window.electron.watchdogSubscribe?.()
+    void window.electron.watchdogStatus?.().then((result) => { if (result.status) setMonitor(result.status) }).catch(() => {})
+
     const interval = setInterval(checkAllServices, 30_000)
-    return () => clearInterval(interval)
+    return () => {
+      clearInterval(interval)
+      stopMonitor?.()
+    }
   // Stable store-action refs — safe to omit from deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

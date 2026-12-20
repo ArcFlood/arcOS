@@ -8,6 +8,7 @@ import { ModelTier, PaiVoiceSection } from '../stores/types'
 import { useMessageQueueStore } from '../stores/messageQueueStore'
 import { useTraceStore } from '../stores/traceStore'
 import { sendMessage } from '../services/chatService'
+import { failedRequestSteps, stoppedRequestSteps } from '../services/flowSteps'
 import { executeCanonicalChain } from '../services/canonicalChainService'
 import { chooseModel, classifyTaskArea, modelForTaskArea, routeQuery, TIER_DISPLAY_LABELS } from '../utils/routing'
 import { searchMemory, MemoryCitation, sourceLabel } from '../services/memoryService'
@@ -22,7 +23,7 @@ interface Props {
 }
 
 const TIER_COLORS: Record<ModelTier, string> = {
-  ollama: 'text-success',
+  ollama: 'text-text-muted',
   haiku: 'text-haiku-accent',
   'arc-sonnet': 'text-arc-accent',
   'arc-opus': 'text-pink-400',
@@ -113,6 +114,8 @@ function contextBudgetForTier(tier: ModelTier): number {
 }
 let terminalSendQueue: Promise<void> = Promise.resolve()
 
+const SKIPPED_FOR_TEST = { state: 'skipped' as const, detail: 'Sent straight to the model' }
+
 export default function MessageInput({ conversationId, moduleId = null, disabled = false, onConversationCreated }: Props) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
@@ -141,7 +144,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
   ))
 
   const settings = useSettingsStore((s) => s.settings)
-  const hasApiKey = useSettingsStore((s) => s.hasApiKey)
+  const hasApiKey = useSettingsStore((s) => s.hasApiKey ?? false)
   const ollamaRunning = useServiceStore((s) => s.getService('ollama')?.running ?? false)
   const memoryRunning = useServiceStore((s) => s.getService('arc-memory')?.running ?? false)
   const openClawRunning = useServiceStore((s) => s.getService('openclaw')?.running ?? false)
@@ -309,6 +312,9 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
     setConversationStatus(convId, queueState.active || queueState.queued.length > 0 ? 'queued' : 'spawning')
     setText('')
 
+    const appendRequestEntry = (entry: Parameters<typeof appendTraceEntry>[0]) =>
+      appendTraceEntry({ ...entry, requestId: queueId, conversationId: convId })
+
     const runQueuedSend = async () => {
       if (!startQueuedMessage(queueId)) return
       const draftToRestore = rawText
@@ -316,6 +322,10 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       setRequestTokenBudget(null)
       setSending(true)
       setConversationStatus(convId, 'spawning')
+      // Read by the catch below, so a failure before any token blames the model step.
+      let modelAnswered = false
+      // Set once the request is routed to a model, so a failure before that does not blame the model.
+      let modelDispatched = false
 
     try {
       // Build history from current conversation (before adding new message)
@@ -330,12 +340,11 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       const assignedLocalModel = modelForTaskArea(settings.modelAssignments, taskArea, settings.ollamaModel)
 
       if (stagedMemory && stagedMemory.citations.length > 0) {
-        appendTraceEntry({
+        appendRequestEntry({
           source: 'memory',
           level: 'info',
           title: 'Prepared staged memory for canonical chain',
           detail: `${stagedMemory.citations.length} citations from "${stagedMemory.query}" were queued for the PAI core context stage.`,
-          conversationId: convId,
           relatedPanels: ['memory', 'chat', 'prompt_inspector'],
           entityLabel: stagedMemory.query,
         })
@@ -390,6 +399,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
             },
           }
         : await executeCanonicalChain({
+            requestId: queueId,
             prompt: resolvedContent,
             conversationId: convId,
             conversationHistory: history,
@@ -440,15 +450,19 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       const estimatedOutputTokens = Math.max(estimateTokens(canonicalChain.rebuiltUserPrompt), 384)
       const estimatedCost = estimateCost(effectiveTier, estimatedInputTokens, estimatedOutputTokens)
 
-      appendTraceEntry({
+      modelDispatched = true
+      appendRequestEntry({
         source: 'routing',
         level: 'info',
         title: `Routed to ${TIER_DISPLAY_LABELS[effectiveTier]}`,
         detail: `${effectiveReason}${estimatedCost > 0 ? ` Estimated cost: $${estimatedCost.toFixed(4)}.` : ' Local path selected.'} Request tokens: ${estimatedInputTokens.toLocaleString()}/${contextBudget.toLocaleString()} with ${Math.max(0, contextBudget - estimatedInputTokens).toLocaleString()} remaining.`,
-        conversationId: convId,
         relatedPanels: ['routing', resolvedPlugin ? 'tools' : 'prompt_inspector', 'transparency'],
         entityLabel: resolvedPlugin?.id ?? effectiveTier,
         chainPath: canonicalChain.diagnostics.chainPath,
+        steps: {
+          ...(fastTestMode ? { plan: SKIPPED_FOR_TEST, fabric: SKIPPED_FOR_TEST } : {}),
+          model: { state: 'busy', detail: finalModelId },
+        },
         requestTokens: {
           used: estimatedInputTokens,
           max: contextBudget,
@@ -491,6 +505,20 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       let accumulatedContent = ''
       let accumulatedThinking = ''
       let thinkingTraceStarted = false
+      const markModelAnswered = () => {
+        if (modelAnswered) return
+        modelAnswered = true
+        appendRequestEntry({
+          source: 'chat',
+          level: 'info',
+          title: `${finalModelId} is answering`,
+          stage: 'local model',
+          executionState: 'model_dispatch',
+          relatedPanels: ['chat', 'transparency'],
+          entityLabel: finalModelId,
+          steps: { model: { state: 'working', detail: finalModelId }, reply: { state: 'busy', detail: 'Writing' } },
+        })
+      }
       const saveChainArtifact = (params: {
         status: 'completed' | 'failed'
         response?: string
@@ -542,14 +570,13 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
         }).catch?.(() => {})
       }
 
-      appendTraceEntry({
+      appendRequestEntry({
         source: 'chat',
         level: 'info',
         title: fastTestMode ? 'Started fast Terminal test response' : 'Started assistant response',
         detail: fastTestMode
           ? `Terminal ${convId} is bypassing PAI context, OpenClaw, Fabric, and required response format for debugging.`
           : `Conversation ${convId} is now streaming from ${TIER_DISPLAY_LABELS[effectiveTier]}.`,
-        conversationId: convId,
         stage: 'local model',
         executionState: 'model_dispatch',
         relatedPanels: ['chat', 'prompt_inspector', 'transparency'],
@@ -579,6 +606,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
         prebuiltSystemPrompt: canonicalChain.usesPaiSystemPrompt ? canonicalChain.rebuiltSystemPrompt : undefined,
         systemPromptOverride: resolvedPlugin?.systemPrompt,
         onToken: (token) => {
+          markModelAnswered()
           accumulatedContent += token
           updateMessage(convId, assistantMsg.id, {
             content: accumulatedContent,
@@ -591,6 +619,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
           }
         },
         onThinking: (token) => {
+          markModelAnswered()
           accumulatedThinking += token
           if (!thinkingTraceStarted) {
             thinkingTraceStarted = true
@@ -598,12 +627,11 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
               content: 'Thinking',
               isStreaming: true,
             })
-            appendTraceEntry({
+            appendRequestEntry({
               source: 'chat',
               level: 'info',
               title: 'Model thinking started',
               detail: 'Ollama is emitting thinking chunks. ARCOS is capturing them in Transparency instead of the Terminal message.',
-              conversationId: convId,
               stage: 'local model',
               executionState: 'model_dispatch',
               relatedPanels: ['transparency', 'services'],
@@ -630,24 +658,26 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
             `visibleChars=${finalText.length} thinkingChars=${accumulatedThinking.length}`,
             'prompt_delivery'
           )
-          appendTraceEntry({
+          appendRequestEntry({
             source: 'chat',
             level: 'success',
             title: 'Completed assistant response',
             detail: `Received ${finalText.length} characters${cost > 0 ? ` at cost $${cost.toFixed(4)}` : ' with no cloud cost'}.`,
-            conversationId: convId,
             stage: 'local model',
             executionState: 'completed',
             relatedPanels: ['chat', 'cost', 'transparency'],
             entityLabel: effectiveTier,
+            steps: {
+              model: { state: 'working', detail: finalModelId },
+              reply: { state: 'working', detail: `${finalText.length.toLocaleString()} characters` },
+            },
           })
           if (accumulatedThinking.trim()) {
-            appendTraceEntry({
+            appendRequestEntry({
               source: 'chat',
               level: 'info',
               title: 'Model thinking captured',
               detail: compactThinkingPreview(accumulatedThinking),
-              conversationId: convId,
               stage: 'local model',
               executionState: 'completed',
               relatedPanels: ['transparency', 'services'],
@@ -687,24 +717,24 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
             saveConversationToVault(conversationForVault)
               .then((result) => {
                 appendTraceEntry({
+                  conversationId: convId,
                   source: 'memory',
                   level: result.success ? 'success' : 'warn',
                   title: result.success ? 'Conversation written to ArcVault' : 'Conversation write-back failed',
                   detail: result.success
                     ? result.filePath ?? 'ARCOS conversation exported to vault.'
                     : result.error ?? 'Vault write failed.',
-                  conversationId: convId,
                   relatedPanels: ['memory', 'chat', 'history'],
                   entityLabel: conversationForVault.id,
                 })
               })
               .catch((vaultError) => {
                 appendTraceEntry({
+                  conversationId: convId,
                   source: 'memory',
                   level: 'error',
                   title: 'Conversation write-back threw an error',
                   detail: String(vaultError),
-                  conversationId: convId,
                   relatedPanels: ['memory', 'chat', 'history'],
                   entityLabel: conversationForVault.id,
                 })
@@ -724,16 +754,16 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
             content: `⚠️ Error: ${err.message}`,
             isStreaming: false,
           })
-          appendTraceEntry({
+          appendRequestEntry({
             source: 'chat',
             level: 'error',
             title: 'Assistant response failed',
             detail: err.message,
-            conversationId: convId,
             stage: 'local model',
             executionState: 'failed',
             relatedPanels: ['chat', 'services', 'transparency'],
             entityLabel: effectiveTier,
+            steps: failedRequestSteps(modelAnswered, err.message),
           })
           saveChainArtifact({
             status: 'failed',
@@ -748,6 +778,14 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
+      appendRequestEntry({
+        source: 'system',
+        level: 'error',
+        title: 'Request stopped',
+        detail: message,
+        relatedPanels: ['chat', 'transparency'],
+        steps: stoppedRequestSteps(modelDispatched, modelAnswered, message),
+      })
       setError(message)
       setText(draftToRestore)
       setConversationStatus(convId, /without returning any tokens|zero output|empty response/i.test(message) ? 'zero_output_failure' : 'provider_failure')

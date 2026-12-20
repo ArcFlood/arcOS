@@ -6,6 +6,8 @@ export type AsyncCommandResult = {
   stdout: string
   stderr: string
   error?: string
+  /** The exit status, or the system code such as ENOENT when the command could not start. Missing after a timeout. */
+  code?: number | string | null
 }
 
 export function runCommandAsync(
@@ -68,11 +70,11 @@ export function runCommandAsync(
       stderr = appendCapped(stderr, chunk)
     })
     child.on('error', (error) => {
-      finish({ success: false, stdout, stderr, error: error.message })
+      finish({ success: false, stdout, stderr, error: error.message, code: (error as NodeJS.ErrnoException).code })
     })
     child.on('close', (code) => {
       if (code === 0) {
-        finish({ success: true, stdout, stderr })
+        finish({ success: true, stdout, stderr, code })
         return
       }
       finish({
@@ -80,6 +82,7 @@ export function runCommandAsync(
         stdout,
         stderr,
         error: stderr.trim() || `Exited with status ${code ?? 'unknown'}`,
+        code,
       })
     })
   })

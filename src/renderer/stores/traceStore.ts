@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import type { StatusState } from '../components/visual/StatusMark'
+import { latestRequestEntries } from '../services/flowSteps'
 import { WorkspacePanelId } from '../workspace/types'
 
 export type TraceLevel = 'info' | 'success' | 'warn' | 'error'
@@ -52,6 +54,12 @@ export interface RequestTokenBudget {
   modelId?: string
 }
 
+export type FlowStepId = 'plan' | 'fabric' | 'model' | 'reply'
+export interface StepResult {
+  state: StatusState
+  detail: string
+}
+
 export interface TraceEntry {
   id: string
   timestamp: number
@@ -68,6 +76,10 @@ export interface TraceEntry {
   recoveryAction?: string
   degraded?: boolean
   conversationId?: string
+  /** Ties together everything one sent message caused */
+  requestId?: string
+  /** Results of the request's steps that this entry reports */
+  steps?: Partial<Record<FlowStepId, StepResult>>
   relatedPanels?: WorkspacePanelId[]
   entityLabel?: string
   chainPath?: ChainPath
@@ -201,7 +213,7 @@ function summarize(entries: TraceEntry[], conversationId?: string | null): Execu
     lastSuccessfulCheckpoint: lastSuccess?.title ?? 'None yet',
     activeBlocker: blocker && blocker.id === latest.id ? blocker.title : (latest.level === 'error' ? latest.title : null),
     recommendedRecoveryAction: blocker?.recoveryAction ?? null,
-    degradedMode: scoped.some((entry) => entry.degraded || entry.level === 'warn'),
+    degradedMode: latestRequestEntries(scoped).some((entry) => entry.degraded || entry.level === 'warn' || entry.level === 'error'),
     latestConversationId: latest.conversationId ?? null,
     chainPath: scoped.find((entry) => entry.chainPath)?.chainPath ?? 'unknown',
     requestTokens: scoped.find((entry) => entry.requestTokens)?.requestTokens,
