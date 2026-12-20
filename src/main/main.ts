@@ -48,6 +48,7 @@ import { registerWatchdogIpc } from './ipc/watchdogIpc'
 import { registerWindowIpc } from './ipc/windowIpc'
 import { getApiKeyFromDb } from './services/apiKeyStore'
 import { buildAppMenu, buildTray } from './windows/appMenu'
+import { guardNavigation } from './windows/navigationGuard'
 import { WindowManager } from './windows/windowManager'
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
@@ -88,6 +89,8 @@ configurePermissionPolicy({
 })
 
 configureBundledAppPath()
+
+app.on('web-contents-created', (_event, contents) => guardNavigation(contents))
 
 app.whenReady().then(() => {
   log.info(`ARCOS starting — version ${app.getVersion()}, packaged=${app.isPackaged}`)
