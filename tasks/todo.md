@@ -35,14 +35,14 @@ Spec: [docs/SPEC-demo-mode.md](../docs/SPEC-demo-mode.md). Plan: [plan.html](pla
 
 ## Task 4: Prove it is isolated, and document it (S)
 
-- [ ] The browser makes no requests except to the Vite dev server
-- [ ] `npm run build:dir` succeeds and its output contains no demo code
-- [ ] README lists `npm run demo`
+- [x] The browser makes no requests except to the Vite dev server
+- [x] `npm run build:dir` succeeds and its output contains no demo code
+- [x] README lists `npm run demo`
 - Verify: network log; search `dist` and `dist-electron` for a demo-only string; lint shows no new problems
 - Files: `README.md`
 - Depends on: Task 3
 
 ## Checkpoint: complete
 
-- [ ] All seven success criteria in the spec are met
-- [ ] Ready for `/review`
+- [x] All seven success criteria in the spec are met
+- [x] Ready for `/review`
