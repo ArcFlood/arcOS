@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,11 @@ LANCEDB_PATH = os.getenv("LANCEDB_PATH", "~/.noah-ai-hub/memory/lancedb")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
 TABLE_NAME = "chunks"
 VECTOR_DIM = 768
+
+# Held while one document is checked and written, so the file watcher and the
+# bulk ingest take turns. Covers one process: do not run arc-ingest while the
+# server is indexing.
+INDEX_WRITE_LOCK = threading.Lock()
 
 
 # ── Schema ────────────────────────────────────────────────────────────────────
