@@ -144,8 +144,8 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 14: Grid maths (M)
 
-- [ ] Crossing, pushing, swapping, Tidy and first gap match the spec
-- [ ] 1,000s of random drags: no overlap, nothing lost, nothing off the sides
+- [x] Crossing, pushing, swapping, Tidy and first gap match the spec
+- [x] 1,000s of random drags: no overlap, nothing lost, nothing off the sides
 - Verify: Property tests, seen failing first
 - Files: `src/renderer/workspace/gridGeometry.ts`, `src/renderer/workspace/gridGeometry.test.ts`
 - Depends on: none
