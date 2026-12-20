@@ -1,28 +1,22 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-
-const STORAGE_KEY = 'arcos-hestia-widget-settings-v5'
+import type { Box } from '../../workspace/gridGeometry'
+import { drag, swap } from '../../workspace/gridGeometry'
+import { DRAG_AFTER_PX } from '../../hooks/useGridGesture'
+import Tooltip from '../visual/Tooltip'
+import {
+  HESTIA_COLUMNS,
+  HESTIA_GRID,
+  HESTIA_ROW_PX,
+  loadHestiaSettings,
+  saveHestiaSettings,
+  visibleBoxes,
+  withBoxes,
+  type HestiaSettings,
+  type HestiaWidgetId,
+} from '../../workspace/hestiaLayout'
 
 type LocalHestiaSystemMetrics = Awaited<ReturnType<NonNullable<typeof window.electron.hestiaSystemMetrics>>>
-type HestiaWidgetId =
-  | 'cpu'
-  | 'memory'
-  | 'disk'
-  | 'uptime'
-  | 'cpu-cores'
-  | 'network'
-  | 'disk-usage'
-  | 'top-processes'
-  | 'sensors'
-
 type HestiaSensorReading = { id: string; label: string; value: string; type: 'temperature' | 'fan' | 'power' | 'current' | 'voltage' | 'battery'; numericValue?: number; max?: number; suffix?: string }
-type HestiaWidgetRect = { x: number; y: number; w: number; h: number }
-
-type HestiaWidgetSettings = {
-  order: HestiaWidgetId[]
-  hidden: HestiaWidgetId[]
-  visibleSensorIds: string[]
-  layout: Record<HestiaWidgetId, HestiaWidgetRect>
-}
 
 type HestiaHistoryPoint = {
   sampledAt: number
@@ -41,40 +35,17 @@ type HestiaWidgetDefinition = {
   render: () => ReactNode
 }
 
-const GRID_COLUMNS = 4
-const GRID_ROW_HEIGHT = 92
-const GRID_GAP = 0
-
-const DEFAULT_WIDGET_ORDER: HestiaWidgetId[] = [
-  'cpu',
-  'memory',
-  'disk',
-  'disk-usage',
-  'cpu-cores',
-  'top-processes',
-  'network',
-  'sensors',
-  'uptime',
-]
-
-const DEFAULT_WIDGET_LAYOUT: Record<HestiaWidgetId, HestiaWidgetRect> = {
-  cpu: { x: 0, y: 0, w: 1, h: 2 },
-  memory: { x: 1, y: 0, w: 1, h: 2 },
-  disk: { x: 2, y: 0, w: 1, h: 2 },
-  'disk-usage': { x: 3, y: 0, w: 1, h: 2 },
-  'cpu-cores': { x: 0, y: 2, w: 2, h: 3 },
-  'top-processes': { x: 2, y: 2, w: 2, h: 3 },
-  network: { x: 0, y: 5, w: 2, h: 3 },
-  sensors: { x: 2, y: 5, w: 2, h: 4 },
-  uptime: { x: 0, y: 8, w: 2, h: 2 },
-}
+type Side = -1 | 0 | 1
 
 export default function HestiaPanel() {
   const [systemMetrics, setSystemMetrics] = useState<LocalHestiaSystemMetrics | null>(null)
   const [metricsError, setMetricsError] = useState<string | null>(null)
-  const [settings, setSettings] = useState<HestiaWidgetSettings>(() => loadWidgetSettings())
+  const [settings, setSettings] = useState<HestiaSettings>(() => loadHestiaSettings(localStorage))
   const [history, setHistory] = useState<HestiaHistoryPoint[]>([])
-  const [draggedWidgetId, setDraggedWidgetId] = useState<HestiaWidgetId | null>(null)
+  const [preview, setPreview] = useState<Box[] | null>(null)
+  const stopGesture = useRef<() => void>()
+  const keyMove = useRef<{ id: HestiaWidgetId; start: Box[] } | null>(null)
+  const [announcement, setAnnouncement] = useState('')
   const [sensorConfigOpen, setSensorConfigOpen] = useState(false)
   const previousNetworkTotalRef = useRef<number | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
@@ -123,8 +94,10 @@ export default function HestiaPanel() {
   }, [])
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+    saveHestiaSettings(localStorage, settings)
   }, [settings])
+
+  useEffect(() => () => stopGesture.current?.(), [])
 
   const rootDisk = systemMetrics?.disks.find((disk) => disk.mount === '/') ?? systemMetrics?.disks[0]
   const sampledAt = systemMetrics ? new Date(systemMetrics.sampledAt).toLocaleTimeString() : 'waiting'
@@ -145,16 +118,6 @@ export default function HestiaPanel() {
       return { ...current, visibleSensorIds }
     })
   }, [sensorReadings])
-
-  const updateWidgetRect = useCallback((id: HestiaWidgetId, rect: HestiaWidgetRect) => {
-    setSettings((current) => ({
-      ...current,
-      layout: {
-        ...current.layout,
-        [id]: clampWidgetRect(rect),
-      },
-    }))
-  }, [])
 
   const definitions = useMemo<HestiaWidgetDefinition[]>(() => [
     {
@@ -338,48 +301,111 @@ export default function HestiaPanel() {
   ], [history, rootDisk, sensorConfigOpen, sensorReadings, systemMetrics, toggleSensorReading, visibleSensorIdSet, visibleSensorIds.length])
 
   const definitionsById = useMemo(() => new Map(definitions.map((definition) => [definition.id, definition])), [definitions])
-  const visibleDefinitions = settings.order
-    .map((id) => definitionsById.get(id))
-    .filter((definition): definition is HestiaWidgetDefinition => Boolean(definition))
-    .filter((definition) => !settings.hidden.includes(definition.id))
-  const gridRows = Math.max(
-    1,
-    ...visibleDefinitions.map((definition) => {
-      const rect = settings.layout[definition.id] ?? DEFAULT_WIDGET_LAYOUT[definition.id]
-      return rect.y + rect.h
-    })
-  )
+  const boxes = preview ?? visibleBoxes(settings)
+  const gridRows = Math.max(1, ...boxes.map((box) => box.y + box.h))
 
-  const swapWidgets = (targetId: HestiaWidgetId) => {
-    if (!draggedWidgetId || draggedWidgetId === targetId) return
-    setSettings((current) => {
-      const draggedRect = current.layout[draggedWidgetId] ?? DEFAULT_WIDGET_LAYOUT[draggedWidgetId]
-      const targetRect = current.layout[targetId] ?? DEFAULT_WIDGET_LAYOUT[targetId]
-      return {
-        ...current,
-        layout: {
-          ...current.layout,
-          [draggedWidgetId]: { ...targetRect },
-          [targetId]: { ...draggedRect },
-        },
-      }
-    })
-    setDraggedWidgetId(null)
+  // Moves (sides 0, 0) or resizes a widget by whole cells; the store changes once, on drop. A move onto another
+  // widget's title, as it was at the start, swaps the two. Escape or losing the window cancels it.
+  const startGesture = (event: React.MouseEvent<HTMLElement>, id: HestiaWidgetId, sideX: Side, sideY: Side) => {
+    const grid = gridRef.current
+    if (event.button !== 0 || !grid || (event.target as HTMLElement).closest('button:not([data-move]), input')) return
+    event.preventDefault()
+    stopGesture.current?.()
+    keyMove.current = null
+    const start = visibleBoxes(settings)
+    const head = event.currentTarget.closest('section')?.querySelector('header')?.getBoundingClientRect().height ?? 0
+    const gridTop = () => grid.getBoundingClientRect().top
+    const [startX, startY] = [event.clientX, event.clientY - gridTop()]
+    const result = (pointer: MouseEvent) => {
+      const cellX = grid.getBoundingClientRect().width / HESTIA_COLUMNS
+      const [x, y] = [pointer.clientX - grid.getBoundingClientRect().left, pointer.clientY - gridTop()]
+      const target = sideX === 0 && sideY === 0
+        ? start.find((b) => b.id !== id && x >= b.x * cellX && x < (b.x + b.w) * cellX && y >= b.y * HESTIA_ROW_PX && y < b.y * HESTIA_ROW_PX + head)
+        : undefined
+      return target ? swap(start, id, target.id) : drag(start, id, sideX, sideY, (pointer.clientX - startX) / cellX, (y - startY) / HESTIA_ROW_PX, HESTIA_GRID)
+    }
+    let dragging = false
+    const moved = (pointer: MouseEvent) => (dragging ||= Math.hypot(pointer.clientX - startX, pointer.clientY - gridTop() - startY) >= DRAG_AFTER_PX)
+    const onMove = (pointer: MouseEvent) => (!(pointer.buttons & 1) ? end() : moved(pointer) && setPreview(result(pointer)))
+    const onUp = (pointer: MouseEvent) => {
+      const next = moved(pointer) ? result(pointer) : start
+      end()
+      keep(start, next)
+    }
+    const onKey = (key: KeyboardEvent) => {
+      if (key.key !== 'Escape') return
+      key.stopImmediatePropagation()
+      key.preventDefault()
+      end()
+    }
+    const end = () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('blur', end)
+      setPreview(null)
+      stopGesture.current = undefined
+    }
+    stopGesture.current = end
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('blur', end)
   }
 
-  const moveWidgetToPointer = (id: HestiaWidgetId, clientX: number, clientY: number) => {
-    const grid = gridRef.current
-    if (!grid) return
-    const bounds = grid.getBoundingClientRect()
-    const rect = settings.layout[id] ?? DEFAULT_WIDGET_LAYOUT[id]
-    const columnWidth = bounds.width / GRID_COLUMNS
-    const nextX = Math.floor((clientX - bounds.left) / columnWidth)
-    const nextY = Math.floor((clientY - bounds.top) / (GRID_ROW_HEIGHT + GRID_GAP))
-    updateWidgetRect(id, { ...rect, x: nextX, y: nextY })
+  // Saves only a real change, so a click or an empty move writes nothing.
+  const keep = (start: Box[], next: Box[]) => {
+    if (JSON.stringify(next) !== JSON.stringify(start)) setSettings((current) => withBoxes(current, next))
+  }
+
+  // The title's move button: Enter starts and keeps, arrows move, Shift+arrows resize, Escape or leaving it cancels.
+  const arrangeByKey = (event: React.KeyboardEvent, id: HestiaWidgetId, title: string) => {
+    const arranging = keyMove.current?.id === id ? keyMove.current : null
+    const current = preview ?? visibleBoxes(settings)
+    const stop = (message: string) => {
+      keyMove.current = null
+      setPreview(null)
+      setAnnouncement(message)
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (arranging) {
+        keep(arranging.start, current)
+        return stop(`${title} placed`)
+      }
+      stopGesture.current?.()
+      keyMove.current = { id, start: current }
+      return setAnnouncement(`Arranging ${title}. Arrows move, Shift+arrows resize, Enter keeps, Escape cancels.`)
+    }
+    if (!arranging) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      return stop(`${title} move cancelled`)
+    }
+    const step = ARROW_STEPS[event.key]
+    if (!step) return
+    // Arrows also move focus app-wide; not while arranging.
+    event.preventDefault()
+    event.stopPropagation()
+    const side = event.shiftKey ? 1 : 0
+    const box = current.find((b) => b.id === id)!
+    // From the start layout with only this widget changed, so widgets it no longer covers go back.
+    const next = drag(arranging.start.map((b) => (b.id === id ? box : b)), id, side, side, step[0], step[1], HESTIA_GRID)
+    const placed = next.find((b) => b.id === id)!
+    setPreview(next)
+    setAnnouncement(`${title}: column ${placed.x + 1}, row ${placed.y + 1}, ${placed.w} by ${placed.h}`)
+  }
+  const cancelByKey = (id: HestiaWidgetId, title: string) => {
+    if (keyMove.current?.id !== id) return
+    keyMove.current = null
+    setPreview(null)
+    setAnnouncement(`${title} move cancelled`)
   }
 
   return (
     <div className="hestia-surface h-full overflow-auto p-3">
+      <p role="status" className="sr-only">{announcement}</p>
       <header className="hestia-header">
         <div>
           <p className="arcos-kicker mb-1">Hestia</p>
@@ -403,25 +429,23 @@ export default function HestiaPanel() {
       <div
         ref={gridRef}
         className="hestia-grid mt-3"
-        style={{ minHeight: `${gridRows * (GRID_ROW_HEIGHT + GRID_GAP)}px` }}
+        style={{ minHeight: `${gridRows * HESTIA_ROW_PX}px` }}
       >
-        {visibleDefinitions.map((definition) => (
-          <WidgetShell
-            key={definition.id}
-            definition={definition}
-            rect={settings.layout[definition.id] ?? DEFAULT_WIDGET_LAYOUT[definition.id]}
-            isDragging={draggedWidgetId === definition.id}
-            onDragStart={() => setDraggedWidgetId(definition.id)}
-            onDragEnd={(event) => {
-              moveWidgetToPointer(definition.id, event.clientX, event.clientY)
-              setDraggedWidgetId(null)
-            }}
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={() => swapWidgets(definition.id)}
-          >
-            {definition.render()}
-          </WidgetShell>
-        ))}
+        {boxes.map((box) => {
+          const definition = definitionsById.get(box.id as HestiaWidgetId)
+          return definition && (
+            <WidgetShell
+              key={box.id}
+              definition={definition}
+              rect={box}
+              onGestureStart={(event, sideX, sideY) => startGesture(event, definition.id, sideX, sideY)}
+              onMoveKey={(event) => arrangeByKey(event, definition.id, definition.title)}
+              onMoveBlur={() => cancelByKey(definition.id, definition.title)}
+            >
+              {definition.render()}
+            </WidgetShell>
+          )
+        })}
       </div>
 
       <p className="mt-4 text-[10px] uppercase tracking-wider text-text-muted">
@@ -434,52 +458,73 @@ export default function HestiaPanel() {
 function WidgetShell({
   definition,
   rect,
-  isDragging,
-  onDragStart,
-  onDragEnd,
-  onDragOver,
-  onDrop,
+  onGestureStart,
+  onMoveKey,
+  onMoveBlur,
   children,
 }: {
   definition: HestiaWidgetDefinition
-  rect: HestiaWidgetRect
-  isDragging: boolean
-  onDragStart: () => void
-  onDragEnd: (event: React.DragEvent<HTMLElement>) => void
-  onDragOver: (event: React.DragEvent<HTMLElement>) => void
-  onDrop: () => void
+  rect: Box
+  onGestureStart: (event: React.MouseEvent<HTMLElement>, sideX: Side, sideY: Side) => void
+  onMoveKey: (event: React.KeyboardEvent) => void
+  onMoveBlur: () => void
   children: ReactNode
 }) {
   return (
     <section
-      className={`hestia-card hestia-widget group ${isDragging ? 'opacity-70' : ''}`}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
+      className="hestia-card hestia-widget group"
+      data-hestia-widget={definition.id}
       style={{
-        left: `${(rect.x / GRID_COLUMNS) * 100}%`,
-        top: `${rect.y * (GRID_ROW_HEIGHT + GRID_GAP)}px`,
-        width: `${(rect.w / GRID_COLUMNS) * 100}%`,
-        height: `${rect.h * (GRID_ROW_HEIGHT + GRID_GAP)}px`,
+        left: `${(rect.x / HESTIA_COLUMNS) * 100}%`,
+        top: `${rect.y * HESTIA_ROW_PX}px`,
+        width: `${(rect.w / HESTIA_COLUMNS) * 100}%`,
+        height: `${rect.h * HESTIA_ROW_PX}px`,
       }}
     >
-      <div
-        className="hestia-widget-header cursor-grab active:cursor-grabbing"
-        draggable
-        onDragStart={(event) => {
-          event.dataTransfer.effectAllowed = 'move'
-          event.dataTransfer.setData('text/plain', definition.id)
-          onDragStart()
-        }}
-        onDragEnd={onDragEnd}
-      >
+      {/* Before the content, so a positioned control in it is drawn over them. */}
+      {RESIZE_HANDLES.map(([handle, sideX, sideY]) => (
+        <div
+          key={handle}
+          aria-hidden
+          data-resize={handle}
+          onMouseDown={(event) => onGestureStart(event, sideX, sideY)}
+          className={`absolute transition-opacity hover:bg-[#93a5b8]/25 group-hover:opacity-100 ${HANDLE_CLASS[handle]}`}
+        />
+      ))}
+      <header className="hestia-widget-header cursor-move" onMouseDown={(event) => onGestureStart(event, 0, 0)}>
         <div className="min-w-0">
-          <p className="arcos-kicker">{definition.title}</p>
+          <Tooltip text="Press Enter, then arrows to move and Shift+arrows to resize">
+            <button type="button" data-move aria-label={`Move ${definition.title}`} onKeyDown={onMoveKey} onBlur={onMoveBlur} className="arcos-kicker cursor-move rounded-sm">
+              {definition.title}
+            </button>
+          </Tooltip>
           <p className="mt-0.5 text-[10px] leading-4 text-text-muted">{definition.description}</p>
         </div>
-      </div>
+      </header>
       <div className="hestia-widget-body mt-2">{children}</div>
     </section>
   )
+}
+
+const ARROW_STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+
+type Handle = 'left' | 'right' | 'top' | 'bottom' | 'top_left' | 'top_right' | 'bottom_left' | 'bottom_right'
+
+const RESIZE_HANDLES: Array<[Handle, Side, Side]> = [
+  ['left', -1, 0], ['right', 1, 0], ['top', 0, -1], ['bottom', 0, 1],
+  ['top_left', -1, -1], ['top_right', 1, -1], ['bottom_left', -1, 1], ['bottom_right', 1, 1],
+]
+
+/** As on modules: edges are 8 px and corners 24 px, and the bottom-right corner always shows its grip. */
+const HANDLE_CLASS: Record<Handle, string> = {
+  left: 'inset-y-6 left-0 w-2 cursor-ew-resize opacity-0',
+  right: 'inset-y-6 right-0 w-2 cursor-ew-resize opacity-0',
+  top: 'inset-x-6 top-0 h-2 cursor-ns-resize opacity-0',
+  bottom: 'inset-x-6 bottom-0 h-2 cursor-ns-resize opacity-0',
+  top_left: 'left-0 top-0 h-6 w-6 cursor-nwse-resize opacity-0',
+  top_right: 'right-0 top-0 h-6 w-6 cursor-nesw-resize opacity-0',
+  bottom_left: 'bottom-0 left-0 h-6 w-6 cursor-nesw-resize opacity-0',
+  bottom_right: 'bottom-0 right-0 h-6 w-6 cursor-nwse-resize border-b-2 border-r-2 border-[#93a5b8]/45',
 }
 
 function MetricContent({
@@ -659,51 +704,6 @@ function BarRow({ label, value, max = 100, suffix = '%' }: { label: string; valu
       </div>
     </div>
   )
-}
-
-function loadWidgetSettings(): HestiaWidgetSettings {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const parsed = raw ? JSON.parse(raw) as Partial<HestiaWidgetSettings> : null
-    const order = [
-      ...(parsed?.order ?? []).filter((id): id is HestiaWidgetId => DEFAULT_WIDGET_ORDER.includes(id as HestiaWidgetId)),
-      ...DEFAULT_WIDGET_ORDER,
-    ].filter((id, index, values) => values.indexOf(id) === index)
-    const hidden = (parsed?.hidden ?? []).filter((id): id is HestiaWidgetId => DEFAULT_WIDGET_ORDER.includes(id as HestiaWidgetId))
-    const visibleSensorIds = Array.isArray(parsed?.visibleSensorIds)
-      ? parsed.visibleSensorIds.filter((id): id is string => typeof id === 'string')
-      : []
-    const layout = normalizeWidgetLayout(parsed?.layout)
-    return { order, hidden, visibleSensorIds, layout }
-  } catch {
-    return { order: DEFAULT_WIDGET_ORDER, hidden: [], visibleSensorIds: [], layout: DEFAULT_WIDGET_LAYOUT }
-  }
-}
-
-function normalizeWidgetLayout(value: unknown): Record<HestiaWidgetId, HestiaWidgetRect> {
-  const raw = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Partial<Record<HestiaWidgetId, Partial<HestiaWidgetRect>>>
-    : {}
-  return Object.fromEntries(DEFAULT_WIDGET_ORDER.map((id) => {
-    const fallback = DEFAULT_WIDGET_LAYOUT[id]
-    const rect = raw[id]
-    return [id, clampWidgetRect({
-      x: typeof rect?.x === 'number' ? rect.x : fallback.x,
-      y: typeof rect?.y === 'number' ? rect.y : fallback.y,
-      w: typeof rect?.w === 'number' ? rect.w : fallback.w,
-      h: typeof rect?.h === 'number' ? rect.h : fallback.h,
-    })]
-  })) as Record<HestiaWidgetId, HestiaWidgetRect>
-}
-
-function clampWidgetRect(rect: HestiaWidgetRect): HestiaWidgetRect {
-  const initialX = Math.round(rect.x)
-  const initialY = Math.round(rect.y)
-  const x = Math.max(0, Math.min(GRID_COLUMNS - 1, initialX))
-  const y = Math.max(0, initialY)
-  const w = Math.max(1, Math.min(GRID_COLUMNS - x, Math.round(rect.w)))
-  const h = Math.max(1, Math.min(6, Math.round(rect.h)))
-  return { x, y, w, h }
 }
 
 function buildSensorReadings(metrics: LocalHestiaSystemMetrics | null): HestiaSensorReading[] {

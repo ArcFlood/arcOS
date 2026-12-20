@@ -257,8 +257,8 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 25: Hestia uses the same grid (M)
 
-- [ ] Widgets resize and never overlap
-- [ ] Saved widget choices are kept
+- [x] Widgets resize and never overlap
+- [x] Saved widget choices are kept
 - Verify: Conversion test with nine overlapping widgets
 - Files: `src/renderer/components/workspace/HestiaPanel.tsx`, `src/renderer/workspace/hestiaLayout.ts`, `src/renderer/workspace/hestiaLayout.test.ts`
 - Depends on: Task 18

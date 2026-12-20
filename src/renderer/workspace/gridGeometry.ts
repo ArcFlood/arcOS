@@ -58,13 +58,17 @@ export function push<T extends Box>(start: T[], active: T): T[] {
 /**
  * Moves or resizes one module by whole cells, then pushes what it lands on. Sides 0, 0 is a move.
  * Distances are rounded to cells and a non-finite one counts as 0. Boxes in `start` must already be clamped.
+ * `grid` defaults to the workspace's; Hestia passes its own.
  */
-export function drag<T extends Box>(start: T[], id: string, sideX: Side, sideY: Side, distanceX: number, distanceY: number): T[] {
+export function drag<T extends Box>(
+  start: T[], id: string, sideX: Side, sideY: Side, distanceX: number, distanceY: number,
+  grid = { columns: COLUMNS, minW: MIN_W, minH: MIN_H },
+): T[] {
   const box = start.find((b) => b.id === id)
   if (!box) return start
   const [dx, dy] = [distanceX, distanceY].map((d) => (Number.isFinite(d) ? Math.round(d) : 0))
-  const [x, right] = span(sideX, box.x, box.x + box.w, dx, MIN_W, COLUMNS)
-  const [y, bottom] = span(sideY, box.y, box.y + box.h, dy, MIN_H, Infinity)
+  const [x, right] = span(sideX, box.x, box.x + box.w, dx, grid.minW, grid.columns)
+  const [y, bottom] = span(sideY, box.y, box.y + box.h, dy, grid.minH, Infinity)
   return push(start, { ...box, x, y, w: right - x, h: bottom - y })
 }
 

@@ -8,7 +8,7 @@ export type Side = -1 | 0 | 1
 export type StartGesture = (event: React.MouseEvent<HTMLElement>, moduleId: string, sideX: Side, sideY: Side) => void
 
 /** A press becomes a drag only after this many pixels, so a click on a title bar moves nothing. */
-const DRAG_AFTER_PX = 4
+export const DRAG_AFTER_PX = 4
 /** Within this many pixels of the page's top or bottom, a drag scrolls the page by STEP each frame. */
 const SCROLL_EDGE_PX = 40
 const SCROLL_STEP_PX = 12
