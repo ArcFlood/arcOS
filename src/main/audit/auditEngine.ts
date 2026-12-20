@@ -208,7 +208,7 @@ async function checkRecoveryEffectiveness(): Promise<AuditCheckResult> {
   const successfulRecoveries = watchdog.services.filter((s) => s.recoveryAttempts > 0 && s.state === 'healthy')
 
   if (attemptedRecoveries.length === 0) {
-    return { name: 'recovery_effectiveness', status: 'pass', summary: 'No recovery attempts — all services stable' }
+    return { name: 'recovery_effectiveness', status: 'pass', summary: 'No recovery attempts' }
   }
 
   const rate = successfulRecoveries.length / attemptedRecoveries.length

@@ -6,7 +6,7 @@
  *
  * When a service fails:
  *   1. Look up the recovery recipe.
- *   2. Execute recovery (if action != notify_only).
+ *   2. Execute recovery (if action != notify_only and the permission policy allows it).
  *   3. After RECOVERY_WAIT_MS, re-probe.
  *   4. If still down and maxAttempts not exceeded, retry.
  *   5. Broadcast state transitions to subscribed BrowserWindows.
@@ -78,6 +78,7 @@ function transition(entry: WatchdogServiceEntry, isUp: boolean): WatchdogService
   if (isUp) {
     entry.consecutiveFailures = 0
     entry.lastHealthy = new Date().toISOString()
+    entry.hint = ''
     if (prev === 'recovering' || prev === 'failed' || prev === 'degraded') {
       return 'healthy'
     }
@@ -102,11 +103,15 @@ async function attemptRecovery(entry: WatchdogServiceEntry): Promise<void> {
     return
   }
 
+  const { launched, refusal } = executeRecovery(recipe)
+  if (refusal) {
+    entry.hint = refusal
+    return
+  }
+
   entry.state = 'recovering'
   entry.recoveryAttempts++
   entry.hint = recipe.hint
-
-  const launched = executeRecovery(recipe)
 
   if (launched) {
     // Wait a moment then re-probe
