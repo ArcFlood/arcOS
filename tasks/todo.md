@@ -37,15 +37,15 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 4: Draw the eight status marks (S)
 
-- [ ] Each state has its own outline and a name for screen readers
-- [ ] A grey sheet shows all eight at 14 px, normal and Retina
+- [x] Each state has its own outline and a name for screen readers
+- [x] A grey sheet shows all eight at 14 px, normal and Retina
 - Verify: **You approve the grey sheet** before any panel uses the marks
 - Files: `package.json`, `src/renderer/components/visual/StatusMark.tsx`, `src/renderer/components/visual/icons.ts`, `src/renderer/components/visual/StatusMark.test.tsx`, `package-lock.json`
 - Depends on: Task 1, Task 3
 
 ## Checkpoint after Task 4
 
-- [ ] You approve the grey sheet
+- [x] You approve the grey sheet
 
 ## Task 5: Tooltips and icon buttons (M)
 
