@@ -2,7 +2,7 @@ import type { StatusState } from '../components/visual/StatusMark'
 import type { WatchdogStatus } from '../electron'
 import type { ServiceName, ServiceStatus } from '../stores/types'
 
-export type ServiceViewId = ServiceName | 'claude' | 'voice'
+type ServiceViewId = ServiceName | 'claude' | 'voice'
 
 export interface ServiceView {
   id: ServiceViewId
@@ -37,6 +37,7 @@ function serviceFinding(service: ServiceStatus, facts: ServiceFacts): Finding {
   if (service.failed) return { state: 'failed', detail: service.failed.error }
 
   const monitor = facts.monitor?.services.find((entry) => entry.name === service.name)
+  // On equal timestamps the check wins: it is the answer ARCOS asked for itself.
   const monitorIsNewer = Boolean(monitor?.lastChecked && Date.parse(monitor.lastChecked) > (service.checkedAt ?? 0))
   let { running } = service
   // A restart lasts until the monitor reports again, and a stopped service it gave up on stays failed.
@@ -58,7 +59,10 @@ function serviceFinding(service: ServiceStatus, facts: ServiceFacts): Finding {
   if (!running) {
     if (service.needsSetup) return { state: 'setup', detail: service.problem ?? 'Needs setup' }
     if (service.name === 'fabric') return { state: 'failed', detail: service.problem ?? 'The fabric command failed' }
-    return { state: 'off', detail: 'Not running' }
+    // A refusal says what to do when the policy refused an automatic restart. It stays true until main clears it,
+    // so it does not depend on which source looked last. A recipe hint is not shown here.
+    const refusal = monitor?.refusal
+    return { state: 'off', detail: refusal ? `Not running. ${refusal}` : 'Not running' }
   }
   if (service.problem) return { state: 'warning', detail: service.problem }
   if (service.name === 'ollama') return ollamaFinding(facts)

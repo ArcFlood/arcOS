@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ServiceView } from '../../services/serviceState'
 import { useServiceStore } from '../../stores/serviceStore'
 import type { ServiceStatus } from '../../stores/types'
@@ -34,14 +34,30 @@ export default function ServiceCard({ view, service, onOpenSettings }: Props) {
   const canManagePower = service && !isOllama && service.manageable !== false
   const disabledReason = state === 'busy' ? detail : undefined
 
+  // Announce only actions the person started, so the routine checks stay quiet.
+  const acting = restarting || Boolean(service?.action)
+  const wasActing = useRef(acting)
+  const [announcement, setAnnouncement] = useState('')
+  useEffect(() => {
+    if (acting === wasActing.current) return
+    wasActing.current = acting
+    setAnnouncement(acting ? `${detail} ${name}` : [`${name}: ${state === 'key-saved' ? detail : STATE_NAMES[state]}`, healthy ? null : detail].filter(Boolean).join('. '))
+  }, [acting, detail, healthy, name, state])
+
+  // When the service is already off, a restart simply starts it.
   const restart = async () => {
     if (!service) return
     setRestarting(true)
-    await stopService(service.name)
+    if (service.running) await stopService(service.name)
     // Starting while the old one still runs would report a restart that never happened.
     if (!useServiceStore.getState().getService(service.name)?.failed) await startService(service.name)
     setRestarting(false)
   }
+
+  const ollamaHint = isOllama && state === 'off' && !/start it.*outside ARCOS/i.test(detail) ? 'Start it outside ARCOS.' : null
+  const managementHint = service?.manageable === false && state === 'off' ? service.managementNote : null
+  const hints = [ollamaHint, managementHint].filter(Boolean)
+  const summary = hints.length ? [detail.replace(/\.$/, ''), ...hints].join('. ') : detail
 
   const lines = [
     detail,
@@ -61,6 +77,9 @@ export default function ServiceCard({ view, service, onOpenSettings }: Props) {
 
   return (
     <div className="arcos-subpanel min-w-0 space-y-2 rounded-xl p-2.5">
+      <span role="status" className="sr-only">{announcement}</span>
+      {/* Its own region, so the action above is not read again when Copied clears. */}
+      <span role="status" className="sr-only">{copied ? 'Copied' : ''}</span>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Tooltip text={[detail.replace(/\.$/, ''), checkedAt].filter(Boolean).join('. ')}>
           <span
@@ -74,20 +93,19 @@ export default function ServiceCard({ view, service, onOpenSettings }: Props) {
           </span>
         </Tooltip>
         <div className="flex gap-1">
-          {canManagePower && !service.running && (
-            <IconButton icon={Play} label={`Start ${name}`} disabledReason={disabledReason} onClick={() => void startService(service.name)} />
+          {canManagePower && service.running !== null && (
+            // One slot, so the focused button stays in place when Start becomes Stop.
+            <IconButton
+              icon={service.running ? Square : Play}
+              label={`${service.running ? 'Stop' : 'Start'} ${name}`}
+              tooltip={service.running ? [`Stop ${name}.`, STOP_EFFECT[service.name]].filter(Boolean).join(' ') : undefined}
+              disabledReason={disabledReason}
+              onClick={() => void (service.running ? stopService(service.name) : startService(service.name))}
+            />
           )}
-          {canManagePower && service.running && (
-            <>
-              <IconButton
-                icon={Square}
-                label={`Stop ${name}`}
-                tooltip={[`Stop ${name}.`, STOP_EFFECT[service.name]].filter(Boolean).join(' ')}
-                disabledReason={disabledReason}
-                onClick={() => void stopService(service.name)}
-              />
-              <IconButton icon={RotateCw} label={`Restart ${name}`} disabledReason={disabledReason} onClick={() => void restart()} />
-            </>
+          {/* Stays when a restart leaves the service off, so focus is not lost. */}
+          {canManagePower && service.running !== null && (
+            <IconButton icon={RotateCw} label={`Restart ${name}`} disabledReason={disabledReason} onClick={() => void restart()} />
           )}
           {service ? (
             <IconButton
@@ -104,8 +122,7 @@ export default function ServiceCard({ view, service, onOpenSettings }: Props) {
 
       {!healthy && !open && (
         <p className={`break-words text-xs ${state === 'failed' ? 'text-danger' : 'text-text-muted'}`}>
-          {detail}
-          {isOllama && state === 'off' && '. Start it outside ARCOS.'}
+          {summary}
         </p>
       )}
 

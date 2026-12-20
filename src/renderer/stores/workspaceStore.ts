@@ -22,7 +22,7 @@ interface PersistedWorkspaceState {
   savedLayouts: WorkspaceSavedLayout[]
 }
 
-export interface WorkspaceNotice {
+interface WorkspaceNotice {
   level: 'info' | 'warning' | 'error'
   text: string
 }

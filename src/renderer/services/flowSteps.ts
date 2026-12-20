@@ -15,6 +15,18 @@ export interface FlowStep {
   detail: string
 }
 
+/** Which step failed, when a request stops: the model if it never answered, otherwise the reply. */
+export function failedRequestSteps(modelAnswered: boolean, message: string): TraceEntry['steps'] {
+  return modelAnswered
+    ? { reply: { state: 'failed', detail: message } }
+    : { model: { state: 'failed', detail: message }, reply: { state: 'skipped', detail: 'The model did not answer' } }
+}
+
+/** Which step failed when a request stops early. Before it reached the model, only the reply failed, so Model shows Not reached. */
+export function stoppedRequestSteps(modelDispatched: boolean, modelAnswered: boolean, message: string): TraceEntry['steps'] {
+  return modelDispatched ? failedRequestSteps(modelAnswered, message) : { reply: { state: 'failed', detail: message } }
+}
+
 /** Entries of the request that started last, newest first. A late report from an older request does not count. */
 export function latestRequestEntries(entries: TraceEntry[]): TraceEntry[] {
   const seen = new Set<string>()

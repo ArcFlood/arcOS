@@ -2,13 +2,14 @@ import { app } from 'electron'
 import { ChildProcess, spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
-import { listFabricPatternsCli } from '../integrations/fabric/patterns'
+import { listFabricPatternsCli, shortProblem } from '../integrations/fabric/patterns'
 import { getOpenClawServiceInfo } from '../integrations/openclaw/runtime'
 import { log } from '../logger'
 import { enforceExecutePermission } from '../permissions/policy'
 import { runCommandAsync } from './commandRunner'
 
 const FABRIC_NOTE = 'Fabric is a command-line tool. ARCOS runs it on demand, so there is no server to start or stop.'
+const ARC_MEMORY_PORT = 8082
 const SERVICE_NAMES = new Set(['ollama', 'fabric', 'arc-memory', 'openclaw'])
 const serviceProcesses: Record<string, ChildProcess> = {}
 
@@ -46,7 +47,7 @@ async function checkOllamaProcess(): Promise<ServiceCheck & { pid?: number }> {
   const result = await runCommandAsync('pgrep', ['-x', 'ollama'], { timeoutMs: 1500, maxOutputBytes: 16_000 })
   if (result.success) return { running: true, pid: parseInt(result.stdout) || undefined }
   // pgrep exits with 1 when nothing matches. Anything else means it could not look.
-  return result.code === 1 ? { running: false } : { running: null, problem: result.error }
+  return result.code === 1 ? { running: false } : { running: null, problem: result.error && shortProblem(result.error) }
 }
 
 async function checkFabric(): Promise<ServiceCheck> {
@@ -65,7 +66,7 @@ export async function getServiceStatus(requestedName: unknown) {
     const name = requireServiceName(requestedName)
     if (name === 'ollama') return await checkOllamaProcess()
     if (name === 'fabric') return { ...(await checkFabric()), manageable: false, managementNote: FABRIC_NOTE }
-    if (name === 'arc-memory') return await checkHttp('http://localhost:8082/status')
+    if (name === 'arc-memory') return await checkHttp(`http://localhost:${ARC_MEMORY_PORT}/status`)
     if (name === 'openclaw') {
       const info = getOpenClawServiceInfo()
       const checks = await Promise.all([checkHttp(info.gatewayCanvasUrl), checkHttp(info.controlUrl)])
@@ -150,6 +151,12 @@ export function startService(requestedName: unknown) {
   return { success: false, error: 'Unknown service' }
 }
 
+async function killPortListeners(port: number): Promise<void> {
+  const listeners = await runCommandAsync('lsof', ['-ti', `tcp:${port}`, '-sTCP:LISTEN'], { timeoutMs: 1500, maxOutputBytes: 16_000 })
+  const pids = listeners.stdout.split('\n').map((line) => line.trim()).filter((pid) => /^\d+$/.test(pid))
+  if (pids.length) await runCommandAsync('kill', pids, { timeoutMs: 1500 })
+}
+
 export async function stopService(requestedName: unknown) {
   try {
     const name = requireServiceName(requestedName)
@@ -165,6 +172,8 @@ export async function stopService(requestedName: unknown) {
     if (name === 'arc-memory') {
       // startService runs `uv run arc-serve`, and uv runs the arc-serve script in its own environment.
       await runCommandAsync('pkill', ['-f', '(uv run |/bin/)arc-serve$'], { timeoutMs: 1500 })
+      // memory-service/README.md starts it by hand with `python -m mcp_server.server`, so stop whatever holds its port.
+      await killPortListeners(ARC_MEMORY_PORT)
     }
     if (name === 'openclaw') {
       return { success: false, error: 'OpenClaw is managed outside ARCOS right now.' }

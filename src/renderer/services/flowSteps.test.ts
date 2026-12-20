@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { executeCanonicalChain } from './canonicalChainService'
-import { latestFlowSteps } from './flowSteps'
+import { failedRequestSteps, latestFlowSteps, stoppedRequestSteps } from './flowSteps'
 import { useTraceStore } from '../stores/traceStore'
 
 const trace = useTraceStore.getState
@@ -56,6 +56,11 @@ describe('the steps of a request', () => {
   })
 })
 
+it('says Fabric was not asked when there was no plan', async () => {
+  await runChain('r1', { openClaw: false })
+  expect(latestFlowSteps(trace().entries)?.find((step) => step.id === 'fabric')?.detail).toBe('No plan, so nothing asked for Fabric')
+})
+
 describe('the latest request', () => {
   it('decides the mode alone', async () => {
     await runChain('r1', { openClaw: false })
@@ -78,4 +83,29 @@ describe('the latest request', () => {
     trace().appendEntry({ source: 'chat', level: 'success', title: '', requestId: 'r1', steps: { reply: { state: 'working', detail: '' } } })
     expect(states()).toMatchObject({ plan: 'off', reply: 'unknown' })
   })
+})
+
+it('blames the model when it never answered, and the reply when it stopped part way', () => {
+  expect(failedRequestSteps(false, 'no models')).toEqual({ model: { state: 'failed', detail: 'no models' }, reply: { state: 'skipped', detail: 'The model did not answer' } })
+  expect(failedRequestSteps(true, 'cut off')).toEqual({ reply: { state: 'failed', detail: 'cut off' } })
+})
+
+it('blames the model only once the request was sent to it', () => {
+  expect(stoppedRequestSteps(false, false, 'no route')).toEqual({ reply: { state: 'failed', detail: 'no route' } })
+  expect(stoppedRequestSteps(true, false, 'no models')).toEqual(failedRequestSteps(false, 'no models'))
+  expect(stoppedRequestSteps(true, true, 'cut off')).toEqual(failedRequestSteps(true, 'cut off'))
+})
+
+it('shows a stop before the model as Model not reached', () => {
+  trace().appendEntry({ source: 'system', level: 'error', title: '', requestId: 'r1', steps: stoppedRequestSteps(false, false, 'no route') })
+  expect(latestFlowSteps(trace().entries)?.find((step) => step.id === 'model')).toMatchObject({ state: 'unknown', detail: 'Not reached' })
+})
+
+it('keeps a running request busy, with later steps not started', () => {
+  trace().appendEntry({ source: 'service', level: 'info', title: '', requestId: 'r1', steps: { plan: { state: 'busy', detail: 'Planning' } } })
+  expect(latestFlowSteps(trace().entries)?.map((step) => [step.id, step.state, step.detail])).toEqual([
+    ['plan', 'busy', 'Planning'], ['fabric', 'unknown', 'Not started'], ['model', 'unknown', 'Not started'], ['reply', 'unknown', 'Not started'],
+  ])
+  trace().appendEntry({ source: 'chat', level: 'error', title: '', requestId: 'r1', steps: { reply: { state: 'failed', detail: 'crash' } } })
+  expect(latestFlowSteps(trace().entries)?.find((step) => step.id === 'fabric')?.detail).toBe('Not reached')
 })

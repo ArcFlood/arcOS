@@ -83,7 +83,7 @@ function persistSettings(settings: AppSettings): void {
     .catch(console.error)
 }
 
-export const useSettingsStore = create<SettingsStore>((set) => ({
+export const useSettingsStore = create<SettingsStore>((set, get) => ({
   settings: { ...DEFAULT_SETTINGS },
   settingsPanelOpen: false,
   hasApiKey: null,
@@ -111,12 +111,12 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
           },
         })
       }
-      // Check key existence in main process
-      const keyResult = await window.electron.apiKeyHas?.()
-      set({ hasApiKey: keyResult?.hasKey ?? false })
     } catch (e) {
       console.error('[SettingsStore] DB load failed:', e)
     }
+    // Outside the try, so a broken settings blob does not leave the key unchecked.
+    // A failed check leaves the key Not checked yet, because ARCOS does not know.
+    await get().checkApiKey().catch((error) => console.error('[SettingsStore] API key check failed:', error))
   },
 
   checkApiKey: async () => {

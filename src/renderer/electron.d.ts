@@ -681,7 +681,7 @@ type AuditReportMeta = {
 }
 
 // Watchdog types (Item 7)
-export type WatchdogServiceState = 'unknown' | 'healthy' | 'degraded' | 'failed' | 'recovering'
+type WatchdogServiceState = 'unknown' | 'healthy' | 'degraded' | 'failed' | 'recovering'
 export type WatchdogServiceEntry = {
   name: string
   displayName: string
@@ -692,6 +692,8 @@ export type WatchdogServiceEntry = {
   lastChecked: string | null
   lastHealthy: string | null
   hint: string
+  /** Set when the policy refused an automatic restart: what the person should do instead. */
+  refusal?: string
 }
 export type WatchdogStatus = {
   running: boolean

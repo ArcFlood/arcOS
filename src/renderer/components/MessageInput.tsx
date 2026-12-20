@@ -8,6 +8,7 @@ import { ModelTier, PaiVoiceSection } from '../stores/types'
 import { useMessageQueueStore } from '../stores/messageQueueStore'
 import { useTraceStore } from '../stores/traceStore'
 import { sendMessage } from '../services/chatService'
+import { failedRequestSteps, stoppedRequestSteps } from '../services/flowSteps'
 import { executeCanonicalChain } from '../services/canonicalChainService'
 import { chooseModel, classifyTaskArea, modelForTaskArea, routeQuery, TIER_DISPLAY_LABELS } from '../utils/routing'
 import { searchMemory, MemoryCitation, sourceLabel } from '../services/memoryService'
@@ -321,6 +322,10 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       setRequestTokenBudget(null)
       setSending(true)
       setConversationStatus(convId, 'spawning')
+      // Read by the catch below, so a failure before any token blames the model step.
+      let modelAnswered = false
+      // Set once the request is routed to a model, so a failure before that does not blame the model.
+      let modelDispatched = false
 
     try {
       // Build history from current conversation (before adding new message)
@@ -445,6 +450,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       const estimatedOutputTokens = Math.max(estimateTokens(canonicalChain.rebuiltUserPrompt), 384)
       const estimatedCost = estimateCost(effectiveTier, estimatedInputTokens, estimatedOutputTokens)
 
+      modelDispatched = true
       appendRequestEntry({
         source: 'routing',
         level: 'info',
@@ -499,7 +505,6 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       let accumulatedContent = ''
       let accumulatedThinking = ''
       let thinkingTraceStarted = false
-      let modelAnswered = false
       const markModelAnswered = () => {
         if (modelAnswered) return
         modelAnswered = true
@@ -758,9 +763,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
             executionState: 'failed',
             relatedPanels: ['chat', 'services', 'transparency'],
             entityLabel: effectiveTier,
-            steps: modelAnswered
-              ? { reply: { state: 'failed', detail: err.message } }
-              : { model: { state: 'failed', detail: err.message }, reply: { state: 'skipped', detail: 'The model did not answer' } },
+            steps: failedRequestSteps(modelAnswered, err.message),
           })
           saveChainArtifact({
             status: 'failed',
@@ -781,7 +784,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
         title: 'Request stopped',
         detail: message,
         relatedPanels: ['chat', 'transparency'],
-        steps: { reply: { state: 'failed', detail: message } },
+        steps: stoppedRequestSteps(modelDispatched, modelAnswered, message),
       })
       setError(message)
       setText(draftToRestore)

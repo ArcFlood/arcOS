@@ -54,7 +54,7 @@ export default function ServicePanel({ onOpenSettings }: { onOpenSettings: () =>
       <div className="space-y-2 border-t border-border pt-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-medium text-text">Recent tool runs</p>
-          {runs.length > 0 && <IconButton icon={Trash2} label="Clear recent tool runs" onClick={clearRuns} />}
+          <IconButton icon={Trash2} label="Clear recent tool runs" disabledReason={runs.length === 0 ? 'No runs to clear' : undefined} onClick={clearRuns} />
         </div>
         {runs.length === 0 && <p className="text-xs text-text-muted">None yet</p>}
         {runs.map((run) => (

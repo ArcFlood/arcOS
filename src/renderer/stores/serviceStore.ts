@@ -89,25 +89,26 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
     const voice = window.electron.voiceStatus?.()
       .then(({ apiKeyConfigured, defaultVoiceId }) => set({ voice: { key: Boolean(apiKeyConfigured), voiceId: Boolean(defaultVoiceId) } }))
       .catch(() => {})
-    await Promise.all([voice, ...get().services.map((service) => checkService(service.name))])
+    // A service with a start or stop under way is checked by that action alone, so a routine check cannot overtake it.
+    await Promise.all([voice, ...get().services.filter((service) => !service.action).map((service) => checkService(service.name))])
   },
 
   startService: async (name) => {
-    const { setServiceStatus } = get()
-    setServiceStatus(name, { action: 'starting', failed: undefined })
+    if (get().getService(name)?.action) return
+    const action = beginAction(name, 'starting')
     let error: string | undefined
     try {
       const result = await window.electron.serviceStart(name)
-      error = result.success ? await waitUntilRunning(name) : result.error ?? 'ARCOS could not start it.'
+      error = result.success ? await waitUntilRunning(name, action) : result.error ?? 'ARCOS could not start it.'
     } catch (reason) {
       error = String(reason)
     }
-    finishAction(name, 'start', error)
+    finishAction(name, action, 'start', error)
   },
 
   stopService: async (name) => {
-    const { setServiceStatus } = get()
-    setServiceStatus(name, { action: 'stopping', failed: undefined })
+    if (get().getService(name)?.action) return
+    const action = beginAction(name, 'stopping')
     let error: string | undefined
     try {
       const result = await window.electron.serviceStop(name)
@@ -116,22 +117,35 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
       error = String(reason)
     }
     await checkService(name)
-    finishAction(name, 'stop', error)
+    finishAction(name, action, 'stop', error)
   },
 }))
 
 const START_CHECKS = 15
 
-async function waitUntilRunning(name: ServiceName): Promise<string | undefined> {
+async function waitUntilRunning(name: ServiceName, action: number): Promise<string | undefined> {
   for (let check = 0; check < START_CHECKS; check++) {
     await new Promise((resolve) => setTimeout(resolve, 1000))
+    // A newer action owns the service now, and finishAction will ignore this start.
+    if (latestAction.get(name) !== action) return undefined
     await checkService(name)
     if (useServiceStore.getState().getService(name)?.running) return undefined
   }
   return `It was started, but did not respond within ${START_CHECKS} seconds.`
 }
 
-function finishAction(name: ServiceName, action: 'start' | 'stop', error?: string) {
+/** Each start or stop gets a number, so one that a newer action replaced does not report. */
+const latestAction = new Map<ServiceName, number>()
+
+function beginAction(name: ServiceName, action: 'starting' | 'stopping'): number {
+  const number = supersedeChecks(name)
+  latestAction.set(name, number)
+  useServiceStore.getState().setServiceStatus(name, { action, failed: undefined })
+  return number
+}
+
+function finishAction(name: ServiceName, number: number, action: 'start' | 'stop', error?: string) {
+  if (latestAction.get(name) !== number) return
   const { setServiceStatus, getService } = useServiceStore.getState()
   setServiceStatus(name, { action: undefined, failed: error ? { action, error } : undefined })
   useTraceStore.getState().appendEntry({
@@ -149,8 +163,16 @@ const stateOf = (name: ServiceName) => {
   return serviceViews({ services, chatModels: availableOllamaModels.length, modelListError, monitor, claudeKey: null, voice }).find((view) => view.id === name)!
 }
 
+/** Each check or action gets a number. A check answers only if nothing started after it, so a slow answer never undoes a newer one. */
+const latestCheck = new Map<ServiceName, number>()
+let checkCount = 0
+const supersedeChecks = (name: ServiceName) => latestCheck.set(name, ++checkCount).get(name)!
+
 async function checkService(name: ServiceName): Promise<void> {
   const store = useServiceStore.getState()
+  const check = supersedeChecks(name)
+  const startedAt = Date.now()
+  // Taken before the models are listed, so a change in models alone still counts as a change.
   const before = stateOf(name).state
   const result = await window.electron.serviceStatus(name).catch((error) => ({ running: null, problem: String(error) }) as Awaited<ReturnType<Window['electron']['serviceStatus']>>)
   // Models first, so a running Ollama is never briefly shown without any.
@@ -158,13 +180,14 @@ async function checkService(name: ServiceName): Promise<void> {
     await store.fetchOllamaModels()
     await store.fetchOllamaModelDetails()
   }
+  if (latestCheck.get(name) !== check) return
   const current = useServiceStore.getState().getService(name)
   const achieved = current?.failed && result.running === (current.failed.action === 'start')
   store.setServiceStatus(name, {
     running: result.running,
     problem: result.problem,
     needsSetup: result.needsSetup,
-    checkedAt: Date.now(),
+    checkedAt: startedAt,
     pid: result.pid,
     port: result.port ?? current?.port,
     displayName: result.displayName ?? current?.displayName,
@@ -176,7 +199,7 @@ async function checkService(name: ServiceName): Promise<void> {
   })
 
   const after = stateOf(name)
-  if (after.state === before || after.state === 'busy' || (before === 'unknown' && after.state === 'working')) return
+  if (after.state === before || after.state === 'busy' || before === 'busy' || (before === 'unknown' && after.state === 'working')) return
   useTraceStore.getState().appendEntry({
     source: 'service',
     level: after.state === 'working' ? 'success' : after.state === 'failed' ? 'error' : 'warn',

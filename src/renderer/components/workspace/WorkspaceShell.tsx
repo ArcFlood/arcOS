@@ -22,32 +22,30 @@ interface WorkspaceShellProps {
 const NOTICE_ORDER = { error: 0, warning: 1, info: 2 }
 const SHOWN_NOTICES = 3
 
-function WorkspaceNotices() {
+export function WorkspaceNotices() {
   const notices = useWorkspaceStore((s) => s.notices)
   const clearNotices = useWorkspaceStore((s) => s.clearNotices)
   // Newest first, then worst first, so an error is never pushed out by "Created page".
   const ordered = [...notices].reverse().sort((a, b) => NOTICE_ORDER[a.level] - NOTICE_ORDER[b.level])
   const hidden = ordered.length - SHOWN_NOTICES
   return (
-    // Always in the page, because a screen reader announces only what is added to a live region.
-    <div role="status">
+    <div className={notices.length === 0 ? '' : 'flex flex-wrap items-start justify-between gap-3 border-b border-border bg-[#12171d] px-4 py-2'}>
+      {/* Always in the page and holding only the notices: a screen reader announces what is added to it. */}
+      <div role="status" className="min-w-0 space-y-1 text-xs text-text-muted">
+        {ordered.slice(0, SHOWN_NOTICES).map(({ level, text }) => (
+          <p key={text} className="flex items-center gap-2">
+            {level !== 'info' && <StatusMark state={level === 'error' ? 'failed' : 'warning'} label={level === 'error' ? 'Error' : 'Warning'} />}
+            {text}
+          </p>
+        ))}
+        {hidden > 0 && <p>{hidden} more</p>}
+      </div>
       {notices.length > 0 && (
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border bg-[#12171d] px-4 py-2">
-          <div className="min-w-0 space-y-1 text-xs text-text-muted">
-            {ordered.slice(0, SHOWN_NOTICES).map(({ level, text }) => (
-              <p key={text} className="flex items-center gap-2">
-                {level !== 'info' && <StatusMark state={level === 'error' ? 'failed' : 'warning'} label={level === 'error' ? 'Error' : 'Warning'} />}
-                {text}
-              </p>
-            ))}
-            {hidden > 0 && <p>{hidden} more</p>}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={clearNotices} className="arcos-action rounded px-2.5 py-1.5 text-xs">Clear</button>
-            {ordered[0].level === 'error' && (
-              <button onClick={confirmResetWorkspace} className="arcos-action rounded px-2.5 py-1.5 text-xs">Reset workspace</button>
-            )}
-          </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={clearNotices} className="arcos-action rounded px-2.5 py-1.5 text-xs">Clear</button>
+          {ordered[0].level === 'error' && (
+            <button onClick={confirmResetWorkspace} className="arcos-action rounded px-2.5 py-1.5 text-xs">Reset workspace</button>
+          )}
         </div>
       )}
     </div>

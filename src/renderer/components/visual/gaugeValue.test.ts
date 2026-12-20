@@ -8,6 +8,7 @@ it.each([
   ['over the limit', 15, 10, { text: '15 of 10', fraction: 1, over: true }],
   ['below zero', -1, 10, { text: '-1 of 10', fraction: 0, over: false }],
   ['no limit set', 5, 0, { text: '5', fraction: null, over: false }],
+  ['negative limit', 5, -10, { text: '5', fraction: null, over: false }],
   ['limit missing', 5, null, { text: '5', fraction: null, over: false }],
   ['value missing', null, 10, { text: 'Not recorded', fraction: null, over: false }],
   ['broken value', Number.NaN, 10, { text: 'Not recorded', fraction: null, over: false }],

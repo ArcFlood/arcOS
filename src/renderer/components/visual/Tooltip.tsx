@@ -20,6 +20,10 @@ export default function Tooltip({ text, children }: Props) {
   const anchorRef = useRef<HTMLSpanElement>(null)
   const bubbleRef = useRef<HTMLDivElement>(null)
   const timer = useRef<number>()
+  /** A click focuses its control, which would reopen the tooltip it just closed. */
+  const clicked = useRef(false)
+  /** A disabled control's tooltip says why, so clicking it must not hide that. */
+  const disabled = Boolean(children.props['aria-disabled'])
 
   const schedule = (next: boolean) => {
     window.clearTimeout(timer.current)
@@ -36,14 +40,18 @@ export default function Tooltip({ text, children }: Props) {
 
   useEffect(() => {
     if (!open) return
-    // On window and capturing, so the key closes this tooltip and nothing behind it.
+    // On window and capturing, so the key closes this tooltip and nothing behind it, such as Settings with unsaved edits.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
+      setOpen(false)
       event.stopImmediatePropagation()
       event.preventDefault()
-      setOpen(false)
     }
-    const onScroll = () => setOpen(false)
+    // Only a scroll that moves the control closes the tooltip, not a chat streaming elsewhere.
+    const onScroll = (event: Event) => {
+      const target = event.target
+      if (target === document || (target instanceof Node && target.contains(anchorRef.current))) setOpen(false)
+    }
     window.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('scroll', onScroll, true)
     return () => {
@@ -69,10 +77,22 @@ export default function Tooltip({ text, children }: Props) {
       ref={anchorRef}
       className="contents"
       onPointerEnter={() => schedule(true)}
-      onPointerLeave={() => schedule(false)}
-      onPointerDown={closeNow}
-      onFocus={() => schedule(true)}
-      onBlur={() => schedule(false)}
+      onPointerLeave={() => {
+        clicked.current = false
+        schedule(false)
+      }}
+      onPointerDown={() => {
+        if (disabled) return
+        clicked.current = true
+        closeNow()
+      }}
+      onFocus={() => {
+        if (!clicked.current) schedule(true)
+      }}
+      onBlur={() => {
+        clicked.current = false
+        schedule(false)
+      }}
     >
       {/* Always present, because a screen reader reads the control before the tooltip opens. */}
       {cloneElement(children, { 'aria-description': children.props['aria-label'] === text ? undefined : text })}

@@ -51,6 +51,10 @@ describe('a service ARCOS checks', () => {
     expect(view('arc-memory', checked(true, { failed: { action: 'stop', error: 'Not allowed.' } }))).toMatchObject({ state: 'warning', detail: 'Still running. Not allowed.' })
   })
 
+  it('shows a failed stop as failed once the service is stopped', () => {
+    expect(view('arc-memory', checked(false, { failed: { action: 'stop', error: 'Timed out.' } }))).toMatchObject({ state: 'failed', detail: 'Timed out.' })
+  })
+
   it('keeps a failed start visible, and shows the reason', () => {
     expect(view('arc-memory', checked(false, { failed: { action: 'start', error: 'uv is missing' } }))).toMatchObject({ state: 'failed', detail: 'uv is missing' })
   })
@@ -87,6 +91,28 @@ describe('the check and the monitor', () => {
     expect(view('ollama', checked(true), monitor(monitorEntry('ollama', { ...newer, state: 'degraded', consecutiveFailures: 2 }))).state).toBe('warning')
   })
 
+  it('passes on what the monitor says to do', () => {
+    expect(view('ollama', checked(false), monitor(monitorEntry('ollama', { ...newer, state: 'failed', consecutiveFailures: 4, refusal: 'Not allowed in readonly mode. Start it yourself outside ARCOS.' }))))
+      .toMatchObject({ state: 'off', detail: 'Not running. Not allowed in readonly mode. Start it yourself outside ARCOS.' })
+  })
+
+  it('does not show a plain recipe hint on a stopped service', () => {
+    expect(view('ollama', checked(false), monitor(monitorEntry('ollama', { ...newer, state: 'failed', consecutiveFailures: 4, hint: 'Run ollama serve' }))))
+      .toMatchObject({ state: 'off', detail: 'Not running' })
+  })
+
+  // The refusal stays true until main clears it, so it must not flicker with the 30 s check.
+  it('keeps showing a refusal after a newer check finds the service still off', () => {
+    expect(view('ollama', checked(false), monitor(monitorEntry('ollama', { state: 'failed', consecutiveFailures: 4, refusal: 'Not allowed.' }))).detail).toBe('Not running. Not allowed.')
+  })
+
+  // Equal timestamps: the check wins, because it is the answer ARCOS asked for itself.
+  it('believes the check when both looked at the same moment', () => {
+    const same = { lastChecked: new Date(at(20)).toISOString() }
+    expect(view('openclaw', checked(true), monitor(monitorEntry('openclaw', { ...same, state: 'failed', consecutiveFailures: 4 }))).state).toBe('working')
+    expect(view('openclaw', checked(false), monitor(monitorEntry('openclaw', { ...same, state: 'healthy' }))).state).toBe('off')
+  })
+
   it('is busy while the monitor restarts it, and failed once the monitor gave up', () => {
     expect(view('ollama', checked(false), monitor(monitorEntry('ollama', { ...newer, state: 'recovering', recoveryAttempts: 1 }))).state).toBe('busy')
     expect(view('ollama', checked(false), monitor(monitorEntry('ollama', { ...newer, state: 'failed', recoveryAttempts: 1, hint: 'Check PATH' })))).toMatchObject({ state: 'failed', detail: expect.stringContaining('Check PATH') })
@@ -111,5 +137,6 @@ describe('Claude and Voice, which are never contacted', () => {
     expect(view('voice', {}).state).toBe('unknown')
     expect(view('voice', {}, { voice: { key: true, voiceId: false } })).toMatchObject({ state: 'setup', detail: expect.stringMatching(/voice/i) })
     expect(view('voice', {}, { voice: { key: true, voiceId: true } }).state).toBe('key-saved')
+    expect(view('voice', {}, { voice: { key: false, voiceId: true } })).toMatchObject({ state: 'setup', detail: 'No ElevenLabs key saved' })
   })
 })

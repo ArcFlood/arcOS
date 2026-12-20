@@ -1,4 +1,4 @@
-export interface GaugeValue {
+interface GaugeValue {
   text: string
   /** How full the bar is, from 0 to 1. null means there is nothing true to draw. */
   fraction: number | null

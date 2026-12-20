@@ -390,7 +390,9 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     relatedPanels: ['tools', 'services', 'transparency'],
     degraded: fabricWanted && !fabricResolution.resolvedPattern,
     steps: {
-      fabric: !fabricWanted
+      fabric: !openClawAnalysis
+        ? { state: 'skipped', detail: 'No plan, so nothing asked for Fabric' }
+        : !fabricWanted
         ? { state: 'skipped', detail: 'No Fabric pattern was needed' }
         : !opts.services.fabricRunning
         ? { state: 'off', detail: 'Fabric is not running' }

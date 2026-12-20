@@ -77,4 +77,34 @@ describe('notices', () => {
     store().clearNotices()
     expect(store().notices).toEqual([])
   })
+
+  it('treats an unreadable saved workspace as an error', () => {
+    vi.spyOn(localStorage, 'getItem').mockReturnValueOnce('{not json')
+    store().hydrate()
+    expect(store().notices.map((notice) => notice.level)).toEqual(['error'])
+  })
+
+  it('treats repairs to a saved workspace as warnings', () => {
+    vi.spyOn(localStorage, 'getItem').mockReturnValueOnce(JSON.stringify({ layout: { rows: 99, columns: 2, modules: [] } }))
+    store().hydrate()
+    expect(store().notices.length).toBeGreaterThan(0)
+    expect(store().notices.every((notice) => notice.level === 'warning')).toBe(true)
+  })
+
+  it('treats a failed layout export as an error', async () => {
+    Object.assign(window.electron, { layoutExport: async () => ({ success: false, error: 'Disk full' }) })
+    expect(await store().exportCurrentLayout('Mine')).toBe(false)
+    expect(store().notices).toEqual([{ level: 'error', text: 'Disk full' }])
+  })
+
+  it('shows the same text once when one action reports it twice', () => {
+    vi.spyOn(localStorage, 'getItem').mockReturnValueOnce(JSON.stringify({
+      layout: { rows: 99, columns: 2, modules: [] },
+      pages: [{ id: 'a', label: 'Same', layout: { rows: 99, columns: 2, modules: [] } }, { id: 'b', label: 'Same', layout: { rows: 99, columns: 2, modules: [] } }],
+    }))
+    store().hydrate()
+    const texts = store().notices.map((notice) => notice.text)
+    expect(texts).toContain('Workspace page "Same" rows were out of bounds and were clamped to 8.')
+    expect(new Set(texts).size).toBe(texts.length)
+  })
 })

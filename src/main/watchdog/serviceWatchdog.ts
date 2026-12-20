@@ -39,6 +39,8 @@ export interface WatchdogServiceEntry {
   lastChecked: string | null
   lastHealthy: string | null
   hint: string
+  /** Set only when the permission policy refused an automatic start. */
+  refusal?: string
 }
 
 export interface WatchdogStatus {
@@ -79,6 +81,7 @@ function transition(entry: WatchdogServiceEntry, isUp: boolean): WatchdogService
     entry.consecutiveFailures = 0
     entry.lastHealthy = new Date().toISOString()
     entry.hint = ''
+    entry.refusal = undefined
     if (prev === 'recovering' || prev === 'failed' || prev === 'degraded') {
       return 'healthy'
     }
@@ -104,6 +107,7 @@ async function attemptRecovery(entry: WatchdogServiceEntry): Promise<void> {
   }
 
   const { launched, refusal } = executeRecovery(recipe)
+  entry.refusal = refusal
   if (refusal) {
     entry.hint = refusal
     return
@@ -124,6 +128,7 @@ async function attemptRecovery(entry: WatchdogServiceEntry): Promise<void> {
     entry.consecutiveFailures = 0
     entry.lastHealthy = new Date().toISOString()
     entry.hint = ''
+    entry.refusal = undefined
     log.info(`[watchdog] ${entry.name} recovered successfully`)
   }
 }
