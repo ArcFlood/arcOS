@@ -174,6 +174,6 @@ registerModelStreamingIpc(ipcMain, activeStreams, getApiKeyFromDb, enforceExecut
 registerPluginIpc(ipcMain, enforceWritePermission)
 registerWatchdogIpc(ipcMain)
 registerLayoutTransferIpc(ipcMain, enforceWritePermission)
-registerFabricIpc(ipcMain, activeStreams)
+registerFabricIpc(ipcMain, activeStreams, enforceExecutePermission)
 
 registerApiKeyIpc(ipcMain)

@@ -111,7 +111,7 @@ describe('fabric-run-pattern', () => {
     })
     spawn.mockReturnValue(child)
     const send = vi.fn()
-    const handlers = collect((ipcMain) => registerFabricIpc(ipcMain, new Map()))
+    const handlers = collect((ipcMain) => registerFabricIpc(ipcMain, new Map(), () => null))
     const run = handlers.get('fabric-run-pattern')!(
       { sender: { isDestroyed: () => false, send } },
       { streamId: 's', pattern: 'summarize', input: 'text' },

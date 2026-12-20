@@ -69,6 +69,8 @@ export function registerRuntimeStatusIpc(ipcMain: IpcMain, deps: RuntimeStatusIp
 
   ipcMain.handle('openclaw:analyze', async (_event, request: OpenClawAnalysisRequest) => {
     try {
+      const denied = deps.enforceExecutePermission('run OpenClaw to analyze this message')
+      if (denied) return denied
       const result = await analyzeWithOpenClaw(request)
       return { success: true, ...result }
     } catch (e) {

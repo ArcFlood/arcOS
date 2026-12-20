@@ -80,6 +80,15 @@ describe('executeCanonicalChain', () => {
     expect(result.rebuiltUserPrompt).toContain('Review this code')
   })
 
+  it('still answers when the permission policy refuses OpenClaw', async () => {
+    const denied = { success: false, permissionDenied: true, error: 'Execute actions are not allowed in readonly mode.' }
+    Object.assign(window.electron, { openClawAnalyze: async () => denied })
+    const result = await executeCanonicalChain(options('arc-sonnet'))
+    expect(result.diagnostics).toMatchObject({ chainPath: 'degraded-fallback', openClawError: denied.error })
+    expect(fabricRunPattern).not.toHaveBeenCalled()
+    expect(result.rebuiltUserPrompt).toContain('Review this code')
+  })
+
   it('puts the text of staged memory in the final prompt, not only its title', async () => {
     const result = await executeCanonicalChain(options('ollama', {
       memoryCitations: [{
