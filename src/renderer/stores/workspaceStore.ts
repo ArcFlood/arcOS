@@ -3,6 +3,7 @@ import { useConversationStore } from './conversationStore'
 import { DEFAULT_WORKSPACE_LAYOUT, WORKSPACE_PANELS } from '../workspace/presets'
 import { firstGap, fits, type Box } from '../workspace/gridGeometry'
 import { loadWorkspace, readLayoutFile, saveWorkspace, startSize } from '../workspace/layoutStorage'
+import { addStep, undoLayout, undoStep, type UndoStep } from '../workspace/undo'
 import {
   WorkspaceGridModule,
   WorkspaceLayout,
@@ -27,6 +28,10 @@ interface WorkspaceStore {
   notices: WorkspaceNotice[]
   /** Why the saved workspace could not be read. Nothing is saved while this is set. */
   unreadable: string | null
+  /** Layout changes that can be undone, by page id. Kept until the app closes, never saved. */
+  undoSteps: Record<string, UndoStep[]>
+  /** Takes back the current page's last move, resize, swap, Tidy, or added or removed module other than a Terminal. */
+  undo: () => void
   /** Reads the saved workspace; also the Try again of an unreadable one. */
   hydrate: () => void
   /** Replaces an unreadable saved workspace with one empty page. */
@@ -161,10 +166,20 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     save({ layout, pages: updateActivePageLayout(get().pages, get().activePageId, layout), ...patch })
   const syncDetached = (layout: WorkspaceLayout) =>
     void window.electron.workspaceSyncDetachedPanels?.(buildDetachedModulePayloads(layout))
+  /** Patch that sets the current page's undo steps. */
+  const setSteps = (steps: UndoStep[]): Partial<WorkspaceStore> => {
+    const { activePageId, undoSteps } = get()
+    return activePageId ? { undoSteps: { ...undoSteps, [activePageId]: steps } } : {}
+  }
+  /** Patch that records the change from the current layout to `after` as an undo step, if undo covers it. */
+  const remember = (after: WorkspaceLayout): Partial<WorkspaceStore> => {
+    const step = undoStep(get().layout, after)
+    return step ? setSteps(addStep(get().undoSteps[get().activePageId ?? ''] ?? [], step)) : {}
+  }
   const add = (panelId: WorkspacePanelId) => {
     const layout = addModule(get().layout, panelId)
     const id = layout.modules[layout.modules.length - 1].id
-    saveLayout(layout, { revealModuleId: id })
+    saveLayout(layout, { revealModuleId: id, ...remember(layout) })
     syncDetached(layout)
     return id
   }
@@ -178,6 +193,16 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     revealModuleId: null,
     notices: [],
     unreadable: null,
+    undoSteps: {},
+
+    undo: () => {
+      const steps = get().undoSteps[get().activePageId ?? ''] ?? []
+      const step = steps[steps.length - 1]
+      if (!step) return
+      const layout = undoLayout(get().layout, step)
+      saveLayout(layout, setSteps(steps.slice(0, -1)))
+      syncDetached(layout)
+    },
 
     hydrate: () => {
       const result = loadWorkspace(localStorage)
@@ -244,23 +269,25 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     },
 
     hidePanel: (panelId) => {
-      saveLayout(removePanel(get().layout, panelId))
+      const layout = removePanel(get().layout, panelId)
+      saveLayout(layout, remember(layout))
     },
 
     removeModule: (moduleId) => {
       const layout = { modules: get().layout.modules.filter((module) => module.id !== moduleId) }
-      saveLayout(layout)
+      saveLayout(layout, remember(layout))
       syncDetached(layout)
     },
 
     arrangeModules: (boxes) => {
       const byId = new Map(boxes.map((box) => [box.id, box]))
-      saveLayout({
+      const layout = {
         modules: get().layout.modules.map((module) => {
           const box = byId.get(module.id)
           return box ? { ...module, x: box.x, y: box.y, w: box.w, h: box.h } : module
         }),
-      })
+      }
+      saveLayout(layout, remember(layout))
     },
 
     detachPanel: (moduleId) => {
@@ -422,6 +449,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
         activeLayoutId: savedLayout.id,
         savedLayouts: [...get().savedLayouts, savedLayout],
         notices: withNotices(get().notices, 'warning', ...read.skipped, ...read.repaired),
+        ...setSteps([]),
       })
       syncDetached(layout)
       return true
@@ -431,7 +459,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
       const savedLayout = get().savedLayouts.find((entry) => entry.id === layoutId)
       if (!savedLayout) return
       const layout = cloneLayout(savedLayout.layout)
-      saveLayout(layout, { activeLayoutId: savedLayout.id })
+      saveLayout(layout, { activeLayoutId: savedLayout.id, ...setSteps([]) })
       syncDetached(layout)
     },
 
@@ -465,6 +493,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
       saveLayout(cloneLayout(DEFAULT_WORKSPACE_LAYOUT), {
         activeLayoutId: null,
         notices: withNotices([], 'info', 'Workspace reset to an empty ARCOS grid.'),
+        ...setSteps([]),
       })
       void window.electron.workspaceSyncDetachedPanels?.([])
     },

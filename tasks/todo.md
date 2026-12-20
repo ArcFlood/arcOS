@@ -201,9 +201,9 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 19: Cancel and undo (M)
 
-- [ ] Escape, lost pointer or any other layout change restores the start
-- [ ] Undo never adds or removes a Terminal, or changes a chat or title
-- [ ] Reset, opening a saved layout and importing clear the page's undo steps (spec: deferred from Task 24)
+- [x] Escape, lost pointer or any other layout change restores the start
+- [x] Undo never adds or removes a Terminal, or changes a chat or title
+- [x] Reset, opening a saved layout and importing clear the page's undo steps (spec: deferred from Task 24)
 - Verify: Tests for New Terminal, next page and module shortcuts during a drag
 - Files: `src/renderer/stores/workspaceStore.ts`, `src/renderer/workspace/undo.ts`, `src/renderer/workspace/undo.test.ts`, `src/renderer/hooks/useGridGesture.ts`
 - Depends on: Task 18

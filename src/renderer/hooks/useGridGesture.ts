@@ -19,10 +19,17 @@ export interface GridPreview {
   modules: WorkspaceGridModule[]
 }
 
+/** Places and sizes of the current page's docked modules, so a change to only a title or chat is not a layout change. */
+const placesKey = () => {
+  const { activePageId, layout } = useWorkspaceStore.getState()
+  return JSON.stringify([activePageId, layout.modules.filter((m) => !m.detached).map(({ id, x, y, w, h }) => [id, x, y, w, h])])
+}
+
 /**
  * Moves (sides 0, 0) or resizes a module. The module follows the pointer by the pixel, and the preview holds where it
  * and the modules it pushes will land. The store changes once, on drop. A move onto another module's title bar, as it
- * was at the start, swaps the two.
+ * was at the start, swaps the two. Escape, losing the pointer or the window, or any other layout change, such as a
+ * shortcut, cancels it and restores the start.
  */
 export function useGridGesture(): { preview: GridPreview | null; start: StartGesture } {
   const [preview, setPreview] = useState<GridPreview | null>(null)
@@ -101,6 +108,8 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
     }
 
     const onMove = (next: MouseEvent) => {
+      // The left button is up, so its release went somewhere else.
+      if (!(next.buttons & 1)) return end()
       pointer = next
       if (!raf) raf = window.requestAnimationFrame(tick)
     }
@@ -109,6 +118,9 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
       window.cancelAnimationFrame(raf)
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('blur', end)
+      unsubscribe()
       for (const key of ['position', 'zIndex', 'transition', 'opacity', 'left', 'top', 'width', 'height'] as const) frame.style[key] = ''
       setPreview(null)
       stop.current = undefined
@@ -122,9 +134,25 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
       if (moved) useWorkspaceStore.getState().arrangeModules(modules)
     }
 
+    // On window and capturing, so the key cancels the drag and nothing behind it.
+    const onKey = (next: KeyboardEvent) => {
+      if (next.key !== 'Escape') return
+      next.stopImmediatePropagation()
+      next.preventDefault()
+      end()
+    }
+
+    // Any other layout change has already been applied, so ending here restores the start without writing over it.
+    const startKey = placesKey()
+    const unsubscribe = useWorkspaceStore.subscribe((state, before) => {
+      if ((state.layout !== before.layout || state.activePageId !== before.activePageId) && placesKey() !== startKey) end()
+    })
+
     stop.current = end
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('blur', end)
   }, [])
 
   return { preview, start }

@@ -22,7 +22,7 @@ beforeEach(() => {
   storage.clear()
   useConversationStore.setState({ conversations: [] })
   page()
-  useWorkspaceStore.setState({ unreadable: null })
+  useWorkspaceStore.setState({ unreadable: null, undoSteps: {} })
   store().clearNotices()
 })
 
@@ -164,6 +164,77 @@ describe('arranging modules', () => {
     store().arrangeModules([box('a', 'tools', 2, 3, 6, 21)])
     expect(store().layout.modules[0]).toMatchObject({ panelId: 'chat', title: 'Terminal 4', conversationId: 'c', x: 2, y: 3 })
     expect(JSON.parse(storage.get('arcos-workspace-v3')!).pages[0].layout.modules[0].x).toBe(2)
+  })
+})
+
+describe('undo', () => {
+  const a = box('a', 'tools', 0, 0, 6, 10)
+  const b = box('b', 'routing', 6, 0, 6, 10)
+
+  it('takes back a move, then the one before it, and saves the page', () => {
+    page(a, b)
+    store().arrangeModules(drag(store().layout.modules, 'a', 1, 0, 3, 0))
+    store().arrangeModules(swap(store().layout.modules, 'a', 'b'))
+    store().undo()
+    expect(places()).toEqual({ a: [0, 0, 9, 10], b: [6, 10, 6, 10] })
+    store().undo()
+    expect(store().layout.modules).toEqual([a, b])
+    expect(JSON.parse(storage.get('arcos-workspace-v3')!).pages[0].layout.modules).toEqual([a, b])
+    store().undo()
+    expect(store().layout.modules).toEqual([a, b])
+  })
+
+  it('takes back showing and hiding a module, but never adds or removes a Terminal', () => {
+    page(a)
+    store().showPanel('memory')
+    store().createTerminal()
+    store().hidePanel('tools')
+    store().undo()
+    expect(store().layout.modules.map((m) => m.panelId)).toEqual(['tools', 'memory', 'chat'])
+    store().undo()
+    expect(store().layout.modules.map((m) => m.panelId)).toEqual(['tools', 'chat'])
+    const terminal = store().layout.modules[1].id
+    store().removeModule(terminal)
+    store().undo()
+    expect(store().layout.modules.map((m) => m.panelId)).toEqual(['tools'])
+  })
+
+  it('never changes a title or chat', () => {
+    page(box('t', 'chat', 0, 0, 6, 21, { title: 'Terminal 1', conversationId: 'c1' }))
+    store().arrangeModules([box('t', 'chat', 6, 0, 6, 21)])
+    store().renameModule('t', 'Notes')
+    store().setModuleConversation('t', 'c2')
+    store().undo()
+    expect(store().layout.modules[0]).toEqual(box('t', 'chat', 0, 0, 6, 21, { title: 'Notes', conversationId: 'c2' }))
+  })
+
+  it('keeps steps per page', () => {
+    page(a, b)
+    store().arrangeModules(drag(store().layout.modules, 'a', 0, 0, 0, 20))
+    const first = store().activePageId!
+    store().createPage('Second')
+    store().undo()
+    expect(store().layout.modules.map((m) => m.id)).not.toContain('a')
+    store().activatePage(first)
+    store().undo()
+    expect(store().layout.modules).toEqual([a, b])
+  })
+
+  it.each([
+    ['reset', () => store().resetWorkspace()],
+    ['opening a saved layout', () => store().activateSavedLayout(store().saveCurrentLayout('Saved')!)],
+    ['importing', async () => {
+      Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: { label: 'Mine', version: 2, layout: { modules: [box('x', 'tools', 0, 0, 6, 11)] } } }) })
+      await store().importLayout(() => true)
+    }],
+  ])('clears the page\'s undo steps on %s', async (_, replace) => {
+    // A hide, not a move: undoing it would bring Routing back onto any page, so only a cleared step leaves it alone.
+    page(a, b)
+    store().hidePanel('routing')
+    await replace()
+    const replaced = store().layout
+    store().undo()
+    expect(store().layout).toEqual(replaced)
   })
 })
 

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { drag, swap } from '../workspace/gridGeometry'
 import type { WorkspaceGridModule } from '../workspace/types'
 
@@ -13,6 +13,8 @@ vi.mock('../components/workspace/WorkspacePanelContent', () => ({
   },
 }))
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+// New Terminals save a chat, and layout changes tell detached windows; neither matters here.
+Object.assign(window, { electron: { db: { conversations: { save: async () => {} } } } })
 const { default: WorkspaceShell } = await import('../components/workspace/WorkspaceShell')
 const { useWorkspaceStore } = await import('../stores/workspaceStore')
 const { useConversationStore } = await import('../stores/conversationStore')
@@ -61,7 +63,8 @@ function show(...boxes: WorkspaceGridModule[]) {
 }
 const press = (element: Element, x: number, y: number) => fireEvent.mouseDown(element, { clientX: x, clientY: y, button: 0 })
 const moveTo = (x: number, y: number) => {
-  fireEvent.mouseMove(window, { clientX: x, clientY: y })
+  // The left button stays down: a move without it means the release was lost.
+  fireEvent.mouseMove(window, { clientX: x, clientY: y, buttons: 1 })
   nextFrame()
 }
 const nextFrame = () => act(() => {
@@ -192,7 +195,7 @@ it('makes a Terminal active when its title bar is pressed', () => {
 it('drops where the pointer is even when it is released before the next frame is drawn', () => {
   show(a, b)
   press(section('a').querySelector('header')!, 5, 5)
-  fireEvent.mouseMove(window, { clientX: 68, clientY: 35 })
+  fireEvent.mouseMove(window, { clientX: 68, clientY: 35, buttons: 1 })
   drop(68, 35)
   expect(modules()).toEqual(drag([a, b], 'a', 0, 0, 6.3, 3))
 })
@@ -275,4 +278,101 @@ it('ends a drag when the workspace goes away, and writes nothing on a later rele
   drop(68, 35)
   expect(modules()).toEqual([a, b])
   expect(frames.size).toBe(0)
+})
+
+describe('cancelling a drag', () => {
+  // A drag of A into B's body, which would push B down.
+  const startDrag = () => {
+    show(a, b)
+    press(section('a').querySelector('header')!, 5, 5)
+    moveTo(68, 35)
+    expect(outline()).not.toBeNull()
+  }
+  const expectCancelled = () => {
+    expect(outline()).toBeNull()
+    expect(section('a').style.left).toBe('')
+    expect(frames.size).toBe(0)
+  }
+
+  it.each([
+    ['Escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
+    ['losing the window', () => fireEvent.blur(window)],
+    ['losing the pointer: a move with the button no longer down', () => fireEvent.mouseMove(window, { clientX: 70, clientY: 40, buttons: 0 })],
+  ])('restores the start on %s, and a later release writes nothing', (_, cancel) => {
+    startDrag()
+    const layout = useWorkspaceStore.getState().layout
+    act(() => { cancel() })
+    expectCancelled()
+    drop(68, 35)
+    expect(useWorkspaceStore.getState().layout).toBe(layout)
+  })
+
+  it('lets Escape cancel only the drag, not what is behind it', () => {
+    startDrag()
+    const behind = vi.fn()
+    window.addEventListener('keydown', behind)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    window.removeEventListener('keydown', behind)
+    expect(behind).not.toHaveBeenCalled()
+  })
+
+  it('keeps a New Terminal made during a drag, and cancels the drag', () => {
+    startDrag()
+    let id = ''
+    act(() => { id = useWorkspaceStore.getState().createTerminal() })
+    expectCancelled()
+    drop(68, 35)
+    expect(modules().map((m) => m.id)).toEqual(['a', 'b', id])
+    expect(modules().slice(0, 2)).toEqual([a, b])
+  })
+
+  it('keeps a module opened or closed by its shortcut during a drag, and cancels the drag', () => {
+    startDrag()
+    act(() => useWorkspaceStore.getState().showPanel('memory'))
+    expectCancelled()
+    drop(68, 35)
+    expect(modules().map((m) => m.panelId)).toEqual(['tools', 'routing', 'memory'])
+    expect(modules().slice(0, 2)).toEqual([a, b])
+
+    press(section('a').querySelector('header')!, 5, 5)
+    moveTo(68, 35)
+    act(() => useWorkspaceStore.getState().hidePanel('routing'))
+    expectCancelled()
+    drop(68, 35)
+    expect(modules().map((m) => m.panelId)).toEqual(['tools', 'memory'])
+    expect(modules()[0]).toEqual(a)
+  })
+
+  it('cancels the drag when a detached window closes and its module docks again', () => {
+    const m: WorkspaceGridModule = { id: 'm', panelId: 'memory', x: 12, y: 0, w: 6, h: 11, detached: true }
+    show(a, b, m)
+    press(section('a').querySelector('header')!, 5, 5)
+    moveTo(68, 35)
+    act(() => useWorkspaceStore.getState().handleDetachedWindowClosed('m'))
+    expectCancelled()
+    drop(68, 35)
+    expect(modules()).toEqual([a, b, { ...m, detached: false }])
+  })
+
+  it('leaves the next page alone when the page changes during a drag, and the first page as it was', () => {
+    startDrag()
+    const first = useWorkspaceStore.getState().activePageId!
+    act(() => { useWorkspaceStore.getState().createPage('Second') })
+    expect(outline()).toBeNull()
+    expect(frames.size).toBe(0)
+    const second = useWorkspaceStore.getState().layout
+    drop(68, 35)
+    expect(useWorkspaceStore.getState().layout).toBe(second)
+    act(() => useWorkspaceStore.getState().activatePage(first))
+    expect(modules()).toEqual([a, b])
+  })
+
+  it('keeps dragging when a title or chat changes, because places and sizes did not', () => {
+    startDrag()
+    act(() => useWorkspaceStore.getState().renameModule('b', 'Renamed'))
+    expect(outline()).not.toBeNull()
+    drop(68, 35)
+    expect(modules()[0]).toMatchObject({ x: 6, y: 3 })
+    expect(modules()[1]).toMatchObject({ title: 'Renamed' })
+  })
 })
