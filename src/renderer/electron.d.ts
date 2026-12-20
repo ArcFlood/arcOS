@@ -161,7 +161,10 @@ declare global {
       onAppCloseRequest?: (callback: () => void) => () => void
 
       serviceStatus: (name: string) => Promise<{
-        running: boolean
+        /** null when the check itself could not run */
+        running: boolean | null
+        problem?: string
+        needsSetup?: boolean
         pid?: number
         port?: number
         displayName?: string

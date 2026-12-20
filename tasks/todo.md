@@ -58,8 +58,8 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 6: Checks that failed stop looking like "stopped" (M)
 
-- [ ] Main reports running, not running or could not check, with the reason
-- [ ] A stop counts only after a new check confirms it
+- [x] Main reports running, not running or could not check, with the reason
+- [x] A stop counts only after a new check confirms it
 - Verify: Failing tests first, for each of the four services
 - Files: `src/main/services/serviceControl.ts`, `src/main/services/serviceControl.test.ts`, `src/renderer/electron.d.ts`, `src/renderer/demo/fakeElectron.ts`
 - Depends on: none

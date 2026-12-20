@@ -80,7 +80,7 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
         try {
           const result = await window.electron.serviceStatus(svc.name)
           setServiceStatus(svc.name, {
-            running: result.running,
+            running: result.running === true,
             pid: result.pid,
             port: result.port ?? svc.port,
             displayName: result.displayName ?? svc.displayName,
@@ -122,7 +122,7 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
         await new Promise((r) => setTimeout(r, 1800))
         const status = await window.electron.serviceStatus(name)
         setServiceStatus(name, {
-          running: status.running,
+          running: status.running === true,
           pid: status.pid,
           port: status.port ?? get().getService(name)?.port,
           displayName: status.displayName ?? get().getService(name)?.displayName,
@@ -173,7 +173,8 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
     const { setServiceStatus } = get()
     setServiceStatus(name, { checking: true })
     try {
-      await window.electron.serviceStop(name)
+      const result = await window.electron.serviceStop(name)
+      if (!result.success) throw new Error(result.error ?? 'The service did not stop.')
       setServiceStatus(name, { running: false, pid: undefined, checking: false })
       useTraceStore.getState().appendEntry({
         source: 'service',

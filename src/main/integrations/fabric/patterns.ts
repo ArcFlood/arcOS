@@ -21,7 +21,7 @@ export async function listFabricPatternsCli(): Promise<string[]> {
     maxOutputBytes: 512_000,
   })
   if (!result.success) {
-    throw new Error(result.error || result.stderr || 'Fabric pattern listing failed')
+    throw Object.assign(new Error(result.error || result.stderr || 'Fabric pattern listing failed'), { code: result.code })
   }
 
   const patterns = parseFabricPatternList(result.stdout)
