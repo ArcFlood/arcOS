@@ -64,7 +64,7 @@ export default function StartupSequence() {
           <p className="arcos-kicker mb-2">arcOS startup</p>
           <h1 className="text-xl font-semibold tracking-[0.18em] text-text">ARCOS</h1>
           <p className="mt-2 max-w-sm text-sm text-text-muted">Workspace ready</p>
-          <p className="mt-3 text-[11px] uppercase tracking-[0.18em] text-text-dim">Click to dismiss</p>
+          <p className="mt-3 text-[11px] uppercase tracking-[0.18em] text-text-muted">Click to dismiss</p>
         </div>
       </div>
     </div>

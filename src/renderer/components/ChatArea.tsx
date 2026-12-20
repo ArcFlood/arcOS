@@ -73,7 +73,10 @@ export default function ChatArea({ moduleId }: ChatAreaProps) {
             <div ref={messagesEndRef} />
           </div>
         ) : (
-          <div ref={messagesEndRef} />
+          <div className="flex h-full flex-col items-center justify-center text-center">
+            <p className="text-sm font-medium text-text">Start a conversation</p>
+            <p className="mt-1 text-xs leading-5 text-text-muted">Press Enter to send, or Shift+Enter for a new line.</p>
+          </div>
         )}
       </div>
 

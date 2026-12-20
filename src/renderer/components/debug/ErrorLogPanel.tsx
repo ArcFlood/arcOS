@@ -156,7 +156,7 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
     <div className={`relative flex flex-col ${embedded ? 'h-[520px] bg-transparent' : 'bg-[#111318] shadow-2xl'} border border-slate-700/60 rounded-xl w-full`}>
 
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-700/50 shrink-0">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-slate-700/50 shrink-0">
           <span className="text-base font-semibold text-slate-100">Error Log</span>
           <div className="flex gap-1.5 ml-1">
             {counts.error > 0 && (
@@ -167,7 +167,7 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
             )}
             <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-slate-700 text-slate-300">{counts.info} INFO</span>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <button
               onClick={() => setAutoRefresh((v) => !v)}
               className={`text-xs px-2 py-1 rounded border transition-colors ${
@@ -220,14 +220,15 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
         </div>
 
         {/* Filter bar — level */}
-        <div className="flex items-center gap-2 px-4 py-2 border-b border-slate-700/40 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-slate-700/40 shrink-0">
           {(['all', 'error', 'warn', 'info'] as const).map((lvl) => (
             <button
               key={lvl}
               onClick={() => setFilter(lvl)}
+              aria-pressed={filter === lvl}
               className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
                 filter === lvl
-                  ? 'bg-indigo-600 border-indigo-500 text-white'
+                  ? 'arcos-action-primary'
                   : 'bg-slate-800 border-slate-600 text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -239,21 +240,23 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search messages…"
-            className="ml-auto w-48 text-xs bg-slate-800 border border-slate-600 rounded px-2 py-1 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            aria-label="Search log messages"
+            className="ml-auto min-w-0 w-48 text-xs bg-slate-800 border border-slate-600 rounded px-2 py-1 text-slate-200 placeholder:text-text-muted focus:outline-none focus:border-accent"
           />
         </div>
 
         {/* Filter bar — category */}
         <div className="flex items-center gap-1.5 px-4 py-1.5 border-b border-slate-700/30 shrink-0 flex-wrap">
-          <span className="text-[10px] text-slate-500 mr-1 shrink-0">Category:</span>
+          <span className="text-[10px] text-text-muted mr-1 shrink-0">Category:</span>
           {(['all', 'prompt_delivery', 'trust_gate', 'compile', 'plugin_startup', 'mcp_startup', 'mcp_handshake', 'tool_runtime', 'infra'] as const).map((cat) => (
             <button
               key={cat}
               onClick={() => setCategoryFilter(cat)}
+              aria-pressed={categoryFilter === cat}
               className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
                 categoryFilter === cat
-                  ? 'bg-violet-700 border-violet-500 text-white'
-                  : 'bg-slate-800 border-slate-700 text-slate-500 hover:text-slate-300'
+                  ? 'arcos-action-primary'
+                  : 'bg-slate-800 border-slate-700 text-text-muted hover:text-slate-300'
               }`}
             >
               {cat === 'all' ? 'All' : CATEGORY_LABELS[cat]}
@@ -278,7 +281,7 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
         {/* Log entries */}
         <div className="flex-1 overflow-y-auto font-mono text-xs px-2 py-2 space-y-1">
           {filtered.length === 0 ? (
-            <div className="flex items-center justify-center h-full text-slate-500">
+            <div className="flex items-center justify-center h-full text-text-muted">
               {entries.length === 0 ? 'No log entries yet.' : 'No entries match the current filter.'}
             </div>
           ) : (
@@ -288,7 +291,7 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
                 className={`flex flex-col gap-0.5 rounded px-2.5 py-1.5 border ${LEVEL_STYLES[entry.level]}`}
               >
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-slate-500 shrink-0">
+                  <span className="text-text-muted shrink-0">
                     {new Date(entry.timestamp).toLocaleTimeString()}
                   </span>
                   <span className={`px-1.5 py-0 rounded text-[10px] font-bold shrink-0 ${LEVEL_BADGE[entry.level]}`}>
@@ -316,11 +319,11 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-2 border-t border-slate-700/40 shrink-0 flex items-center justify-between">
-          <span className="text-xs text-slate-500">
+        <div className="px-4 py-2 border-t border-slate-700/40 shrink-0 flex flex-wrap items-center justify-between gap-x-3">
+          <span className="text-xs text-text-muted">
             Showing {filtered.length} of {entries.length} entries
           </span>
-          <span className="text-xs text-slate-600">
+          <span className="min-w-0 break-all text-xs text-text-muted">
             Log file: ~/.noah-ai-hub/logs/arcos.log
           </span>
         </div>

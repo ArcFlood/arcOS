@@ -221,7 +221,7 @@ export default function HestiaPanel() {
       title: 'CPU Cores',
       description: 'Per-core utilization from local OS telemetry.',
       render: () => (
-        <div className="grid gap-1 sm:grid-cols-2">
+        <div className="arcos-fit-grid gap-1">
           {(systemMetrics?.cpu.cores ?? []).slice(0, 12).map((core) => (
             <BarRow key={core.index} label={`Core ${core.index + 1}`} value={core.percent} />
           ))}

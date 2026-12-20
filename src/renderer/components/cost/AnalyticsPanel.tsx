@@ -88,19 +88,19 @@ export default function AnalyticsPanel() {
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="arcos-fit-grid gap-3 [--fit:7rem]">
         {[
           { label: 'Today', value: fmt(summary.today) },
           { label: '7 Days', value: fmt(summary.week) },
           { label: '30 Days', value: fmt(summary.month) },
         ].map(({ label, value }) => (
-          <MetricCard key={label} label={label} value={value} emphasize />
+          <MetricCard key={label} label={label} value={value} />
         ))}
       </div>
 
       <div>
         <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">Message Stats</p>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="arcos-fit-grid gap-3 [--fit:7rem]">
           <MetricCard label="Conversations" value={String(conversations.length)} />
           <MetricCard label="All Messages" value={String(totalMessages)} />
           <MetricCard label="Paid Messages" value={String(paidMessages)} />
@@ -109,7 +109,7 @@ export default function AnalyticsPanel() {
 
       <div>
         <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">Operational Totals</p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="arcos-fit-grid gap-3">
           <MetricCard label="Fabric Skills Used" value={String(fabricSkillsUsed)} />
           <MetricCard label="Total Time In App" value={formatDuration(totalAppSeconds)} />
           <MetricCard label="Local Model Runs" value={String(localMessages)} />
@@ -141,16 +141,14 @@ export default function AnalyticsPanel() {
 function MetricCard({
   label,
   value,
-  emphasize = false,
 }: {
   label: string
   value: string
-  emphasize?: boolean
 }) {
   return (
     <div className="rounded-lg border border-border bg-background px-3 py-2.5 text-center">
       <p className="text-xs text-text-muted">{label}</p>
-      <p className={`mt-0.5 text-sm font-semibold ${emphasize ? 'text-danger' : 'text-text'}`}>{value}</p>
+      <p className="mt-0.5 text-sm font-semibold text-text">{value}</p>
     </div>
   )
 }

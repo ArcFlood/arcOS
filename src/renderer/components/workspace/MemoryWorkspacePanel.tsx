@@ -137,15 +137,16 @@ export default function MemoryWorkspacePanel() {
   return (
     <div className="space-y-4 p-4">
       <section className="arcos-subpanel rounded-xl p-3">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <input
             ref={inputRef}
+            aria-label="Search memory"
             type="text"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter') handleSearch() }}
             placeholder="Search prior sessions, solutions, and citations..."
-            className="arcos-input flex-1 rounded-md px-3 py-2 text-sm"
+            className="arcos-input min-w-0 flex-[1_1_10rem] rounded-md px-3 py-2 text-sm"
           />
           <button
             onClick={handleSearch}
@@ -180,7 +181,7 @@ export default function MemoryWorkspacePanel() {
               {ingesting ? 'Indexing' : 'Re-index'}
             </button>
           </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 arcos-fit-grid gap-3">
             <MemoryStat label="Status" value={status.running ? 'Online' : 'Offline'} ok={status.running} />
             <MemoryStat label="Documents" value={String(status.indexed_docs)} />
             <MemoryStat label="Chunks" value={String(status.indexed_chunks)} />

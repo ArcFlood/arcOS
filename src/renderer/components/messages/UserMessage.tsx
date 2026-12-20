@@ -10,7 +10,7 @@ export default function UserMessage({ message }: { message: Message }) {
             <span>You</span>
           </span>
         </div>
-        <div className="bg-accent text-white px-4 py-3 rounded-2xl rounded-tr-sm selectable">
+        <div className="bg-accent text-background px-4 py-3 rounded-2xl rounded-tr-sm selectable">
           <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
             {message.content}
           </p>

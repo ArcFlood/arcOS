@@ -12,8 +12,9 @@ export default function CopyButton({ text }: { text: string }) {
   return (
     <button
       onClick={handleCopy}
-      className="opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded text-text-muted hover:text-text hover:bg-surface-elevated text-xs"
+      className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-1.5 rounded text-text-muted hover:text-text hover:bg-surface-elevated text-xs"
       title="Copy message"
+      aria-label={copied ? 'Copied' : 'Copy message'}
     >
       {copied ? '✓' : '⎘'}
     </button>

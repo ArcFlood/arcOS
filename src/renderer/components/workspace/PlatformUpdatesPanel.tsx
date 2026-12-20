@@ -92,7 +92,7 @@ export default function PlatformUpdatesPanel() {
               </span>
             </div>
 
-            <div className="mt-3 grid gap-2 md:grid-cols-2">
+            <div className="mt-3 arcos-fit-grid gap-2 [--fit:16rem]">
               <CommandBlock label="Manual Check" command={target.manualCheck} />
               <CommandBlock label="Manual Update" command={target.manualUpdate} />
             </div>

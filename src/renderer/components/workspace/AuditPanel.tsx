@@ -115,7 +115,7 @@ export default function AuditPanel({ embedded = false }: AuditPanelProps) {
           <button
             onClick={() => void handleRunAudit()}
             disabled={running}
-            className="text-[10px] px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white transition-colors disabled:opacity-50"
+            className="text-[10px] px-2 py-0.5 rounded arcos-action-primary transition-colors disabled:opacity-50"
           >
             {running ? 'Running…' : 'Run audit'}
           </button>
@@ -156,7 +156,7 @@ export default function AuditPanel({ embedded = false }: AuditPanelProps) {
       {/* Current report */}
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
         {!report && !running && (
-          <div className="flex items-center justify-center h-24 text-slate-500">
+          <div className="flex items-center justify-center h-24 text-text-muted">
             No audit reports yet. Click "Run audit" to run a scan.
           </div>
         )}
@@ -167,7 +167,7 @@ export default function AuditPanel({ embedded = false }: AuditPanelProps) {
         )}
         {report && !running && (
           <>
-            <div className="flex items-center gap-2 text-[10px] text-slate-500 mb-1">
+            <div className="flex items-center gap-2 text-[10px] text-text-muted mb-1">
               <span>Run at {new Date(report.runAt).toLocaleString()}</span>
               <span>·</span>
               <span>{report.durationMs}ms</span>
@@ -185,7 +185,7 @@ export default function AuditPanel({ embedded = false }: AuditPanelProps) {
                 </div>
                 <div className="mt-1 text-slate-300">{check.summary}</div>
                 {check.details && (
-                  <div className="mt-0.5 text-slate-500">{check.details}</div>
+                  <div className="mt-0.5 text-text-muted">{check.details}</div>
                 )}
                 {check.recommendation && (
                   <div className="mt-0.5 text-yellow-400">→ {check.recommendation}</div>

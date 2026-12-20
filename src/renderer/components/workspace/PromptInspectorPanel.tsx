@@ -52,7 +52,7 @@ export default function PromptInspectorPanel() {
           <p className="arcos-kicker">Stats</p>
           <span className="text-[11px] text-text-muted">{contextWindowTokens} tokens est.</span>
         </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-3 arcos-fit-grid gap-3">
           <InspectorStat label="Latest User Prompt Tokens" value={String(currentUserPromptTokens)} />
           <InspectorStat label="Recent Context Tokens" value={String(recentConversationTokens)} />
           <InspectorStat label="Recent User Messages" value={String(recentUserCount)} />
@@ -62,7 +62,7 @@ export default function PromptInspectorPanel() {
 
       <section className="arcos-subpanel rounded-xl p-3">
         <p className="arcos-kicker">Prompt Composition</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 arcos-fit-grid gap-3 [--fit:14rem]">
           <InspectorStat label="System Source" value={activeSystemSource} />
           <InspectorStat label="System Tokens" value={String(estimateTokens(activeSystemPrompt))} />
           <InspectorStat label="Context Messages" value={String(chatMessages.length)} />

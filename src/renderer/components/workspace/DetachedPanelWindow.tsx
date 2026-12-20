@@ -1,5 +1,6 @@
 import { WORKSPACE_PANELS } from '../../workspace/presets'
 import { WorkspacePanelId } from '../../workspace/types'
+import { confirmResetWorkspace } from '../../workspace/confirmReset'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import WorkspacePanelContent from './WorkspacePanelContent'
 import PanelErrorBoundary from './PanelErrorBoundary'
@@ -14,7 +15,6 @@ export default function DetachedPanelWindow({ panelId, moduleId }: DetachedPanel
   const panel = WORKSPACE_PANELS.find((entry) => entry.id === panelId)
   const redockPanel = useWorkspaceStore((s) => s.redockPanel)
   const recordPanelFailure = useWorkspaceStore((s) => s.recordPanelFailure)
-  const resetWorkspace = useWorkspaceStore((s) => s.resetWorkspace)
   useAppBootstrap()
 
   if (!panel) {
@@ -51,7 +51,7 @@ export default function DetachedPanelWindow({ panelId, moduleId }: DetachedPanel
         <PanelErrorBoundary
           panelId={panelId}
           onError={recordPanelFailure}
-          onRecoverWorkspace={resetWorkspace}
+          onRecoverWorkspace={confirmResetWorkspace}
         >
           <WorkspacePanelContent
             moduleId={moduleId}

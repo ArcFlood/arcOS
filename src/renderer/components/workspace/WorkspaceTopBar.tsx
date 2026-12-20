@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
-import { useWorkspaceStore } from '../../stores/workspaceStore'
+import { confirmResetWorkspace } from '../../workspace/confirmReset'
+import { MAX_GRID_SIZE, MIN_GRID_SIZE, useWorkspaceStore } from '../../stores/workspaceStore'
 
 interface WorkspaceTopBarProps {
   onOpenSettings: () => void
@@ -8,6 +9,8 @@ interface WorkspaceTopBarProps {
 
 export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps) {
   const [openMenu, setOpenMenu] = useState<'pages' | 'layouts' | 'workspace' | null>(null)
+  // The page or layout being named: its id, or 'new-layout'.
+  const [naming, setNaming] = useState<string | null>(null)
   const menuRootRef = useRef<HTMLDivElement | null>(null)
   const layout = useWorkspaceStore((s) => s.layout)
   const pages = useWorkspaceStore((s) => s.pages)
@@ -27,7 +30,6 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
   const duplicateSavedLayout = useWorkspaceStore((s) => s.duplicateSavedLayout)
   const deleteSavedLayout = useWorkspaceStore((s) => s.deleteSavedLayout)
   const setGridSize = useWorkspaceStore((s) => s.setGridSize)
-  const resetWorkspace = useWorkspaceStore((s) => s.resetWorkspace)
   const redockAllPanels = useWorkspaceStore((s) => s.redockAllPanels)
 
   const detachedModules = useMemo(() => layout.modules.filter((module) => module.detached), [layout.modules])
@@ -39,7 +41,19 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
 
   const activePage = pages.find((page) => page.id === activePageId)
 
+  // The focused control is about to disappear, so move focus to the menu's button first.
+  const focusTrigger = () => menuRootRef.current?.querySelector<HTMLElement>('[aria-expanded="true"]')?.focus()
+  const closeMenu = () => {
+    focusTrigger()
+    setOpenMenu(null)
+  }
+  const endNaming = () => {
+    focusTrigger()
+    setNaming(null)
+  }
+
   const toggleMenu = (menu: 'pages' | 'layouts' | 'workspace') => {
+    setNaming(null)
     setOpenMenu((current) => current === menu ? null : menu)
   }
 
@@ -61,14 +75,23 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
         <p className="mt-0.5 text-sm font-semibold text-text">ARCOS</p>
       </div>
 
-      <div ref={menuRootRef} className="titlebar-no-drag flex items-center gap-2">
+      <div
+        ref={menuRootRef}
+        className="titlebar-no-drag flex items-center gap-2"
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !openMenu) return
+          event.stopPropagation()
+          if (naming) endNaming()
+          else closeMenu()
+        }}
+      >
         <MenuButton label={`Pages: ${activePage?.label ?? 'Page 1'}`} open={openMenu === 'pages'} onClick={() => toggleMenu('pages')}>
           <MenuItem
             label="New Page"
             description="Create another grid layer for separate ARCOS work."
             onClick={() => {
               createPage()
-              setOpenMenu(null)
+              closeMenu()
             }}
           />
           <MenuDivider />
@@ -77,7 +100,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
               <button
                 onClick={() => {
                   activatePage(page.id)
-                  setOpenMenu(null)
+                  closeMenu()
                 }}
                 className={`w-full rounded-md px-2 py-2 text-left text-xs transition-colors ${
                   activePageId === page.id ? 'bg-[#1b2027] text-text' : 'text-text-muted hover:bg-[#171c22]'
@@ -85,41 +108,54 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
               >
                 {page.label}
               </button>
-              <div className="mt-2 flex gap-2">
-                <MiniAction
-                  label="Rename"
-                  onClick={() => {
-                    const label = window.prompt('Rename page:', page.label)
-                    if (label) renamePage(page.id, label)
+              {naming === page.id ? (
+                <NameForm
+                  label="Page name"
+                  initialValue={page.label}
+                  onSubmit={(label) => {
+                    renamePage(page.id, label)
+                    endNaming()
                   }}
+                  onCancel={endNaming}
                 />
-                <MiniAction
-                  label="Delete"
-                  onClick={() => {
-                    if (window.confirm(`Delete "${page.label}"?`)) deletePage(page.id)
-                  }}
-                />
-              </div>
+              ) : (
+                <div className="mt-2 flex gap-2">
+                  <MiniAction label="Rename" onClick={() => setNaming(page.id)} />
+                  <MiniAction
+                    label="Delete"
+                    onClick={() => {
+                      if (window.confirm(`Delete "${page.label}"?`)) deletePage(page.id)
+                    }}
+                  />
+                </div>
+              )}
             </div>
           ))}
         </MenuButton>
 
         <MenuButton label="Layouts" open={openMenu === 'layouts'} onClick={() => toggleMenu('layouts')}>
-          <MenuItem
-            label="Save Current Layout"
-            description="Store the current pocket-grid operating surface"
-            onClick={() => {
-              const label = window.prompt('Layout name:')
-              if (label) saveCurrentLayout(label)
-              setOpenMenu(null)
-            }}
-          />
+          {naming === 'new-layout' ? (
+            <NameForm
+              label="Layout name"
+              onSubmit={(label) => {
+                saveCurrentLayout(label)
+                endNaming()
+              }}
+              onCancel={endNaming}
+            />
+          ) : (
+            <MenuItem
+              label="Save Current Layout"
+              description="Keep this arrangement of modules under a name"
+              onClick={() => setNaming('new-layout')}
+            />
+          )}
           <MenuItem
             label="Reset To Empty"
-            description="Return to a blank PAI workspace palette"
+            description="Remove every module from this page"
             onClick={() => {
-              resetWorkspace()
-              setOpenMenu(null)
+              confirmResetWorkspace()
+              closeMenu()
             }}
           />
           <MenuItem
@@ -127,7 +163,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
             description="Save the current grid layout as a portable ARCOS file"
             onClick={() => {
               void exportCurrentLayout()
-              setOpenMenu(null)
+              closeMenu()
             }}
           />
           <MenuItem
@@ -135,7 +171,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
             description="Load a portable ARCOS layout file into saved layouts"
             onClick={() => {
               void importLayout()
-              setOpenMenu(null)
+              closeMenu()
             }}
           />
           {detachedPanelDefs.length > 0 && (
@@ -148,7 +184,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
                   description="Return detached panel to the grid"
                   onClick={() => {
                     redockPanel(panel.moduleId)
-                    setOpenMenu(null)
+                    closeMenu()
                   }}
                 />
               ))}
@@ -163,7 +199,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
                 <button
                   onClick={() => {
                     activateSavedLayout(savedLayout.id)
-                    setOpenMenu(null)
+                    closeMenu()
                   }}
                   className={`w-full rounded-md px-2 py-2 text-left text-xs transition-colors ${
                     activeLayoutId === savedLayout.id ? 'bg-[#1b2027] text-text' : 'hover:bg-[#171c22] text-text-muted'
@@ -171,50 +207,43 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
                 >
                   {savedLayout.label}
                 </button>
-                <div className="mt-2 flex gap-2">
-                  <MiniAction
-                    label="Rename"
-                    onClick={() => {
-                      const label = window.prompt('Rename layout:', savedLayout.label)
-                      if (label) renameSavedLayout(savedLayout.id, label)
+                {naming === savedLayout.id ? (
+                  <NameForm
+                    label="Layout name"
+                    initialValue={savedLayout.label}
+                    onSubmit={(label) => {
+                      renameSavedLayout(savedLayout.id, label)
+                      endNaming()
                     }}
+                    onCancel={endNaming}
                   />
-                  <MiniAction label="Copy" onClick={() => duplicateSavedLayout(savedLayout.id)} />
-                  <MiniAction label="Delete" onClick={() => deleteSavedLayout(savedLayout.id)} />
-                </div>
+                ) : (
+                  <div className="mt-2 flex gap-2">
+                    <MiniAction label="Rename" onClick={() => setNaming(savedLayout.id)} />
+                    <MiniAction label="Copy" onClick={() => duplicateSavedLayout(savedLayout.id)} />
+                    <MiniAction
+                      label="Delete"
+                      onClick={() => {
+                        if (window.confirm(`Delete "${savedLayout.label}"?`)) deleteSavedLayout(savedLayout.id)
+                      }}
+                    />
+                  </div>
+                )}
               </div>
             ))
           )}
         </MenuButton>
 
         <MenuButton label="Workspace" open={openMenu === 'workspace'} onClick={() => toggleMenu('workspace')}>
-          <MenuItem
-            label={`Rows: ${layout.rows}`}
-            description="Increase or decrease pocket rows"
-            onClick={() => {}}
-            disabled
-          />
-          <GridStepper
-            onDecrease={() => setGridSize(layout.rows - 1, layout.columns)}
-            onIncrease={() => setGridSize(layout.rows + 1, layout.columns)}
-          />
-          <MenuItem
-            label={`Columns: ${layout.columns}`}
-            description="Increase or decrease pocket columns"
-            onClick={() => {}}
-            disabled
-          />
-          <GridStepper
-            onDecrease={() => setGridSize(layout.rows, layout.columns - 1)}
-            onIncrease={() => setGridSize(layout.rows, layout.columns + 1)}
-          />
+          <GridStepper label="Rows" value={layout.rows} onChange={(rows) => setGridSize(rows, layout.columns)} />
+          <GridStepper label="Columns" value={layout.columns} onChange={(columns) => setGridSize(layout.rows, columns)} />
           <MenuDivider />
           <MenuItem
             label="Re-dock All Windows"
             description="Return detached panels to the grid"
             onClick={() => {
               redockAllPanels()
-              setOpenMenu(null)
+              closeMenu()
             }}
           />
           <MenuItem
@@ -222,7 +251,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
             description="Open ARCOS appearance and runtime settings"
             onClick={() => {
               onOpenSettings()
-              setOpenMenu(null)
+              closeMenu()
             }}
           />
         </MenuButton>
@@ -244,11 +273,15 @@ function MenuButton({
 }) {
   return (
     <div className="relative">
-      <button onClick={onClick} className="arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors">
+      <button
+        onClick={onClick}
+        aria-expanded={open}
+        className="arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors"
+      >
         {label}
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-[280px] rounded-xl border border-border bg-[#0f1318] p-2 shadow-xl">
+        <div className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100vh-4.5rem)] w-[280px] overflow-y-auto rounded-xl border border-border bg-[#0f1318] p-2 shadow-xl">
           {children}
         </div>
       )}
@@ -260,20 +293,17 @@ function MenuItem({
   label,
   description,
   onClick,
-  disabled,
 }: {
   label: string
   description: string
   onClick: () => void
-  disabled?: boolean
 }) {
   return (
     <button
       onClick={onClick}
-      disabled={disabled}
-      className="w-full rounded-lg px-3 py-2 text-left transition-colors hover:bg-[#171c22] disabled:cursor-default disabled:hover:bg-transparent"
+      className="w-full rounded-lg px-3 py-2 text-left transition-colors hover:bg-[#171c22]"
     >
-      <p className={`text-xs font-medium ${disabled ? 'text-text-muted' : 'text-text'}`}>{label}</p>
+      <p className="text-xs font-medium text-text">{label}</p>
       <p className="mt-1 text-[11px] leading-5 text-text-muted">{description}</p>
     </button>
   )
@@ -295,21 +325,65 @@ function MiniAction({ label, onClick }: { label: string; onClick: () => void }) 
   )
 }
 
-function GridStepper({
-  onDecrease,
-  onIncrease,
+function NameForm({
+  label,
+  initialValue = '',
+  onSubmit,
+  onCancel,
 }: {
-  onDecrease: () => void
-  onIncrease: () => void
+  label: string
+  initialValue?: string
+  onSubmit: (value: string) => void
+  onCancel: () => void
 }) {
+  const [value, setValue] = useState(initialValue)
   return (
-    <div className="mb-2 flex items-center gap-2 px-3">
-      <button onClick={onDecrease} className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider">
-        -
-      </button>
-      <button onClick={onIncrease} className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider">
-        +
-      </button>
+    <form
+      className="mt-2 px-1 pb-1"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (value.trim()) onSubmit(value.trim())
+      }}
+    >
+      <input
+        autoFocus
+        onFocus={(event) => event.target.select()}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        aria-label={label}
+        placeholder={label}
+        className="arcos-input w-full rounded-md px-2 py-1.5 text-xs"
+      />
+      <div className="mt-2 flex gap-2">
+        <button
+          type="submit"
+          disabled={!value.trim()}
+          className="arcos-action-primary rounded px-2 py-1 text-[10px] uppercase tracking-wider disabled:opacity-50"
+        >
+          Save
+        </button>
+        <button type="button" onClick={onCancel} className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider">
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function GridStepper({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  const buttonClass = 'arcos-action h-6 w-6 rounded text-xs aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
+  return (
+    <div className="flex items-center justify-between px-3 py-1.5 text-xs text-text">
+      <span>{label}</span>
+      <div className="flex items-center gap-2">
+        <button onClick={() => { if (value > MIN_GRID_SIZE) onChange(value - 1) }} aria-disabled={value <= MIN_GRID_SIZE} aria-label={`Fewer ${label.toLowerCase()}`} className={buttonClass}>
+          −
+        </button>
+        <span aria-live="polite" aria-atomic="true" className="w-4 text-center"><span className="sr-only">{label} </span>{value}</span>
+        <button onClick={() => { if (value < MAX_GRID_SIZE) onChange(value + 1) }} aria-disabled={value >= MAX_GRID_SIZE} aria-label={`More ${label.toLowerCase()}`} className={buttonClass}>
+          +
+        </button>
+      </div>
     </div>
   )
 }

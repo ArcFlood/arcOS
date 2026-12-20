@@ -26,7 +26,7 @@ const STATE_COLORS: Record<string, string> = {
   healthy:    'bg-emerald-700 text-white',
   degraded:   'bg-yellow-600 text-black',
   failed:     'bg-red-700 text-white',
-  recovering: 'bg-indigo-600 text-white',
+  recovering: 'bg-accent text-background',
 }
 
 export default function ServicePanel() {
@@ -129,7 +129,7 @@ export default function ServicePanel() {
                 <span className={`px-1.5 py-0 rounded font-medium ${STATE_COLORS[ws.state] ?? STATE_COLORS.unknown}`}>
                   {ws.displayName}
                 </span>
-                <span className="text-slate-500">{ws.state}</span>
+                <span className="text-text-muted">{ws.state}</span>
               </div>
             ))}
           </div>
