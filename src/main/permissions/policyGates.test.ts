@@ -90,3 +90,41 @@ describe('ollama-pull-model', () => {
     expect(showMessageBoxSync).toHaveBeenCalledTimes(prompts)
   })
 })
+
+describe('bug-report:submit', () => {
+  const submit = async (policy: string, answer: number) => {
+    state.policy = policy
+    showMessageBoxSync.mockReturnValue(answer)
+    return await handlers.get('bug-report:submit')!({}, { title: 'Broken', description: 'Steps' }) as { filePath: string }
+  }
+  const issuesCreated = () => spawn.mock.calls.filter(([command, args]) => command === 'gh' && args[0] === 'issue').length
+
+  it.each(allowed)('posts to GitHub in $policy mode when allowed', async ({ policy, answer, prompts }) => {
+    const result = await submit(policy, answer)
+    expect(result).toMatchObject({ success: true, method: 'github', issueUrl })
+    expect(fs.existsSync(result.filePath)).toBe(true)
+    expect(issuesCreated()).toBe(1)
+    expect(showMessageBoxSync).toHaveBeenCalledTimes(prompts)
+  })
+
+  it.each(refused)('only saves the report locally when $policy mode refuses', async ({ policy, answer, prompts, message }) => {
+    const result = await submit(policy, answer)
+    expect(issuesCreated()).toBe(0)
+    expect(result).toMatchObject({ success: true, method: 'file', error: expect.stringContaining(message) })
+    expect(fs.existsSync(result.filePath)).toBe(true)
+    expect(showMessageBoxSync).toHaveBeenCalledTimes(prompts)
+  })
+
+  it('saves the report before it asks, so quitting at the prompt does not lose it', async () => {
+    const reports = path.join(home, '.noah-ai-hub', 'bug-reports')
+    fs.rmSync(reports, { recursive: true, force: true })
+    state.policy = 'ask'
+    let savedAtPrompt: string[] = []
+    showMessageBoxSync.mockImplementation(() => {
+      savedAtPrompt = fs.existsSync(reports) ? fs.readdirSync(reports) : []
+      return DENY
+    })
+    await handlers.get('bug-report:submit')!({}, { title: 'Broken', description: 'Steps' })
+    expect(savedAtPrompt).toHaveLength(1)
+  })
+})
