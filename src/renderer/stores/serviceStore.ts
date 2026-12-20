@@ -166,7 +166,11 @@ const stateOf = (name: ServiceName) => {
 /** Each check or action gets a number. A check answers only if nothing started after it, so a slow answer never undoes a newer one. */
 const latestCheck = new Map<ServiceName, number>()
 let checkCount = 0
-const supersedeChecks = (name: ServiceName) => latestCheck.set(name, ++checkCount).get(name)!
+function supersedeChecks(name: ServiceName): number {
+  checkCount += 1
+  latestCheck.set(name, checkCount)
+  return checkCount
+}
 
 async function checkService(name: ServiceName): Promise<void> {
   const store = useServiceStore.getState()
