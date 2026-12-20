@@ -57,17 +57,14 @@ export function registerModelStreamingIpc(
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
       let fullText = ''
-      let sawDoneEvent = false
       let buffer = ''
 
       let doneReading = false
       while (!doneReading) {
         const { done, value } = await reader.read()
-        if (done) {
-          doneReading = true
-          break
-        }
-        buffer += decoder.decode(value, { stream: true })
+        doneReading = done
+        // The last line may have no newline, so end it when the stream ends.
+        buffer += done ? '\n' : decoder.decode(value, { stream: true })
         const lines = buffer.split('\n')
         buffer = lines.pop() ?? ''
 
@@ -85,40 +82,16 @@ export function registerModelStreamingIpc(
               emit({ type: 'token', token: data.message.content })
             }
             if (data.done) {
-              sawDoneEvent = true
               emit({ type: 'done', fullText, evalTokens: data.eval_count })
               return
             }
           } catch {
-            // Ignore malformed incremental stream lines.
+            // Ignore malformed stream lines.
           }
         }
       }
 
-      const finalLine = buffer.trim()
-      if (finalLine) {
-        try {
-          const data = JSON.parse(finalLine) as { message?: { content?: string; thinking?: string }; done?: boolean; eval_count?: number; error?: string }
-          if (data.error) {
-            log.error('Ollama stream error', data.error)
-            emit({ type: 'error', error: data.error })
-            return
-          }
-          if (data.message?.thinking) emit({ type: 'thinking', token: data.message.thinking })
-          if (data.message?.content) {
-            fullText += data.message.content
-            emit({ type: 'token', token: data.message.content })
-          }
-          if (data.done) {
-            sawDoneEvent = true
-            emit({ type: 'done', fullText, evalTokens: data.eval_count })
-            return
-          }
-        } catch {
-          // Ignore trailing malformed buffer.
-        }
-      }
-      if (!sawDoneEvent && !fullText.trim()) {
+      if (!fullText.trim()) {
         const msg = 'Ollama ended the stream without returning any tokens.'
         log.error('Ollama stream error', msg)
         emit({ type: 'error', error: msg })
