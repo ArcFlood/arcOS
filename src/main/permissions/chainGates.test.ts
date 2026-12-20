@@ -17,7 +17,11 @@ const analyzeWithOpenClaw = vi.hoisted(() => vi.fn())
 vi.mock('electron', () => ({
   app: { getAppPath: () => home, getPath: () => home },
   BrowserWindow: {},
-  dialog: { showMessageBoxSync },
+  dialog: {
+    // The person always confirms a policy change here, so these tests count only the other dialogs.
+    showMessageBoxSync: (options: { title: string }) =>
+      options.title === 'ARCOS Permission Policy' ? 1 : showMessageBoxSync(options),
+  },
   safeStorage: {},
   shell: {},
 }))

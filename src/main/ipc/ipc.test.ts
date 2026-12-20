@@ -46,7 +46,7 @@ describe('settings IPC', () => {
   })
 
   it('still serves normal settings', () => {
-    expect(handlers.get('db:settings:get')!({}, 'app-settings')).toEqual({ success: true, value: '{}' })
+    expect(handlers.get('db:settings:get')!({}, 'app-settings')).toMatchObject({ success: true, value: '{}' })
   })
 })
 

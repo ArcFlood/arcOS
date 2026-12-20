@@ -2,12 +2,22 @@ import { app, BrowserWindow, dialog } from 'electron'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { getSetting } from '../database/operations'
+import { getSetting, setSetting } from '../database/operations'
+import { requireObject } from '../ipc/validation'
 import { appendLog } from '../logger'
 
-const APP_SETTINGS_DB_KEY = 'app-settings'
+export const APP_SETTINGS_DB_KEY = 'app-settings'
 
 export type PermissionPolicy = 'readonly' | 'workspace-only' | 'ask' | 'unrestricted'
+
+const DEFAULT_POLICY: PermissionPolicy = 'workspace-only'
+const STRICTEST_FIRST: PermissionPolicy[] = ['readonly', 'ask', 'workspace-only', 'unrestricted']
+const POLICY_LABELS: Record<PermissionPolicy, string> = {
+  readonly: 'Read Only',
+  ask: 'Ask Each Time',
+  'workspace-only': 'Workspace Only',
+  unrestricted: 'Unrestricted',
+}
 
 type PermissionDeniedResult = {
   success: false
@@ -31,20 +41,63 @@ export function configurePermissionPolicy(options: {
   getExtraRoots = options.getExtraRoots ?? (() => [])
 }
 
+/** The policy is null when its value is unknown. Error messages never quote the stored text, which may hold secrets. */
+function parseAppSettings(raw: string): { settings: Record<string, unknown>; policy: PermissionPolicy | null } {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    throw new Error('The settings are not valid JSON.')
+  }
+  const settings = requireObject(parsed, 'settings')
+  if (settings.permissionPolicy === undefined) return { settings, policy: DEFAULT_POLICY }
+  return { settings, policy: STRICTEST_FIRST.find((policy) => policy === settings.permissionPolicy) ?? null }
+}
+
+/** Only a setting that was never saved gets the default policy. Anything unreadable is readonly. */
 export function getPermissionPolicy(): PermissionPolicy {
   try {
     const raw = getSetting(APP_SETTINGS_DB_KEY)
-    if (!raw) return 'workspace-only'
-    const parsed = JSON.parse(raw) as { permissionPolicy?: unknown }
-    return parsed.permissionPolicy === 'readonly' ||
-      parsed.permissionPolicy === 'workspace-only' ||
-      parsed.permissionPolicy === 'ask' ||
-      parsed.permissionPolicy === 'unrestricted'
-      ? parsed.permissionPolicy
-      : 'workspace-only'
-  } catch {
-    return 'workspace-only'
+    if (raw === null) return DEFAULT_POLICY
+    const { policy } = parseAppSettings(raw)
+    if (!policy) throw new Error('The permission policy is not a known value.')
+    return policy
+  } catch (error) {
+    appendLog('error', 'main', `Could not read the saved permission policy, using readonly. ${String(error)}`, undefined, 'trust_gate')
+    return 'readonly'
   }
+}
+
+/**
+ * Saves settings sent by the renderer. The renderer may tighten the permission policy, but only
+ * the user can loosen it, in a native dialog. Returns the policy that was saved.
+ */
+export function saveAppSettings(value: string): PermissionPolicy {
+  const { settings, policy } = parseAppSettings(value)
+  const current = getPermissionPolicy()
+  const requested = policy ?? current
+  const looser = STRICTEST_FIRST.indexOf(requested) > STRICTEST_FIRST.indexOf(current)
+  const saved = looser && !confirmLooserPolicy(current, requested) ? current : requested
+  setSetting(APP_SETTINGS_DB_KEY, JSON.stringify({ ...settings, permissionPolicy: saved }))
+  if (saved !== current) forgetRunAnswers()
+  return saved
+}
+
+function confirmLooserPolicy(current: PermissionPolicy, requested: PermissionPolicy): boolean {
+  const options: Electron.MessageBoxSyncOptions = {
+    type: 'warning',
+    buttons: [`Keep ${POLICY_LABELS[current]}`, `Change to ${POLICY_LABELS[requested]}`],
+    defaultId: 0,
+    cancelId: 0,
+    title: 'ARCOS Permission Policy',
+    message: `Change the permission policy from ${POLICY_LABELS[current]} to ${POLICY_LABELS[requested]}?`,
+    detail: 'This lets ARCOS do more without asking you. If you did not just change this setting, keep the current policy.',
+  }
+  const mainWindow = getMainWindow()
+  const result = mainWindow ? dialog.showMessageBoxSync(mainWindow, options) : dialog.showMessageBoxSync(options)
+  const approved = result === 1
+  appendLog('warn', 'main', `User ${approved ? 'approved' : 'declined'} changing the permission policy from ${current} to ${requested}.`, undefined, 'trust_gate')
+  return approved
 }
 
 function notifyPermissionEvent(payload: {
