@@ -104,6 +104,7 @@ describe.each([
     fs.symlinkSync(outside, linked)
     expect(save()).toMatchObject({ success: false, permissionDenied: true })
     expect(filesUnder(outside)).toEqual([])
+    expect(showMessageBoxSync).toHaveBeenCalledTimes(policy === 'ask' ? askPrompts : 0)
     fs.rmSync(outside, { recursive: true })
   })
 })

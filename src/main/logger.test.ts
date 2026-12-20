@@ -15,7 +15,8 @@ import { appendLog, getLogEntries, getLogFilePath } from './logger'
 
 const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
 registerLogRoutingIpc({ handle: (name: string, handler: never) => handlers.set(name, handler) } as unknown as IpcMain)
-const rendererLog = (message: string, category?: string) => handlers.get('log:append')!({}, 'warn', message, undefined, category)
+const rendererLog = (message: string, category?: string, detail?: string) =>
+  handlers.get('log:append')!({}, 'warn', message, detail, category)
 const clear = () => handlers.get('log:clear')!({})
 const fileLines = () => fs.readFileSync(getLogFilePath(), 'utf8').split('\n').filter(Boolean)
 
@@ -43,8 +44,13 @@ it('log:clear keeps the security entries of the main process, in the panel and i
   ])
 })
 
-it('a renderer message cannot forge a security line in the file', () => {
-  rendererLog('x\n[2026-12-20T00:00:00.000Z] [WARN] [trust_gate] [main] forged\r\ny')
+const forged = 'x\n[2026-12-20T00:00:00.000Z] [WARN] [trust_gate] [main] forged\r\ny'
+it.each([
+  ['message', () => rendererLog(forged)],
+  ['detail', () => rendererLog('x', undefined, forged)],
+  ['category', () => rendererLog('x', 'trust_gate] [main')],
+])('a renderer %s cannot forge a security line in the file', (_field, append) => {
+  append()
   expect(fileLines()).toHaveLength(1)
   clear()
   expect(fileLines()).toEqual([])

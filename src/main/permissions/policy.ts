@@ -265,7 +265,7 @@ export function enforceRunPermission(action: string): PermissionDeniedResult | n
   runAnswers.set(action, approved)
   return approved
     ? null
-    : permissionDenied(action, policy, 'workspace-only', `User denied this action: ${action}. ARCOS asks again after it restarts.`)
+    : permissionDenied(action, policy, 'workspace-only', `User denied this action: ${action}. ARCOS asks again after it restarts or the permission policy changes.`)
 }
 
 /** Pass `unattended` when no person started the action: ask mode then refuses instead of showing a dialog that blocks the app. */

@@ -1,5 +1,6 @@
 import { EventEmitter } from 'events'
 import fs from 'fs'
+import os from 'os'
 import { PassThrough } from 'stream'
 import type { IpcMain } from 'electron'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -68,6 +69,7 @@ const fabric = async () => {
 const openClaw = () => handlers.get('openclaw:analyze')!({}, { conversationId: 'c', prompt: 'p' })
 
 beforeEach(() => {
+  expect(os.homedir()).toBe(home)
   // Leaving ask mode forgets earlier answers, so each test starts clean.
   setPolicy('ask')
   setPolicy('workspace-only')
@@ -144,6 +146,15 @@ it('logs an approval, and log:clear keeps it', async () => {
   clearLog()
   expect(getLogEntries().at(-1)).toMatchObject({
     source: 'main', category: 'trust_gate', message: 'User approved this action until ARCOS quits. Action: run Fabric',
+  })
+})
+
+it('logs an approval of a single action too', () => {
+  setPolicy('ask')
+  showMessageBoxSync.mockReturnValue(ALLOW)
+  expect(enforceExecutePermission('starting service ollama')).toBeNull()
+  expect(getLogEntries().at(-1)).toMatchObject({
+    source: 'main', category: 'trust_gate', message: 'User approved this action once. Action: starting service ollama',
   })
 })
 
