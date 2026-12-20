@@ -10,8 +10,8 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 1: Make screen tests run (S)
 
-- [ ] Tests for components, keys and focus run with `npm test`; today files ending `.test.tsx` are skipped without a word
-- [ ] One component test is seen failing, then passing
+- [x] Tests for components, keys and focus run with `npm test`; today files ending `.test.tsx` are skipped without a word
+- [x] One component test is seen failing, then passing
 - Verify: `npm test` lists the new file
 - Files: `package.json`, `package-lock.json`, `vitest.config.ts`, `src/renderer/components/workspace/WorkspaceTopBar.test.tsx`
 - Depends on: none
