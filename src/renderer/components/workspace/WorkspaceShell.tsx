@@ -1,6 +1,8 @@
 import StatusMark from '../visual/StatusMark'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { placementBlocker, useWorkspaceStore } from '../../stores/workspaceStore'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { useWorkspaceStore } from '../../stores/workspaceStore'
+import { COLUMNS } from '../../workspace/gridGeometry'
+import { startDrag, type Side } from './startDrag'
 import { useConversationStore } from '../../stores/conversationStore'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
 import { confirmResetWorkspace } from '../../workspace/confirmReset'
@@ -18,6 +20,13 @@ interface WorkspaceShellProps {
   onOpenLog: () => void
   onOpenSettings: () => void
 }
+
+/** Rows that fill the visible height; pages longer than that scroll. */
+const VISIBLE_ROWS = 32
+const MIN_ROW_PX = 20
+const RESIZE_SIDES: Array<[ResizeOrientation, Side, Side]> = [
+  ['left', -1, 0], ['right', 1, 0], ['top', 0, -1], ['bottom', 0, 1], ['top_left', -1, -1], ['corner', 1, 1],
+]
 
 const NOTICE_ORDER = { error: 0, warning: 1, info: 2 }
 const SHOWN_NOTICES = 3
@@ -53,113 +62,25 @@ export function WorkspaceNotices() {
 }
 
 export default function WorkspaceShell(props: WorkspaceShellProps) {
-  const layout = useWorkspaceStore((s) => s.layout)
-  const beginPlacement = useWorkspaceStore((s) => s.beginPlacement)
-  const pendingPlacement = useWorkspaceStore((s) => s.pendingPlacement)
-  const cancelPlacement = useWorkspaceStore((s) => s.cancelPlacement)
-  const addPanelAtPending = useWorkspaceStore((s) => s.addPanelAtPending)
-
-  const occupiedCells = useMemo(() => {
-    const cells = new Set<string>()
-    for (const module of layout.modules.filter((entry) => !entry.detached)) {
-      for (let row = module.row; row < module.row + module.height; row += 1) {
-        for (let column = module.column; column < module.column + module.width; column += 1) {
-          cells.add(`${column}:${row}`)
-        }
-      }
-    }
-    return cells
-  }, [layout.modules])
-
-  // The picker covers its own button, so closing it must hand focus back.
-  const closePicker = (cell: Element | null) => {
-    cancelPlacement()
-    cell?.querySelector('button')?.focus()
-  }
+  const modules = useWorkspaceStore((s) => s.layout.modules)
+  const docked = modules.filter((entry) => !entry.detached)
+  const rows = Math.max(VISIBLE_ROWS, ...docked.map((module) => module.y + module.h))
 
   return (
-    <div className="arcos-shell flex-1 overflow-hidden">
+    <div className="arcos-shell flex flex-1 flex-col overflow-hidden">
       <WorkspaceNotices />
 
-      <div className="h-full overflow-auto p-0">
+      {/* A size container, so rows can be a share of the visible height. */}
+      <div className="min-h-0 flex-1 overflow-auto p-0" style={{ containerType: 'size' }}>
         <div
           data-arcos-grid-shell="true"
-          className="grid h-full min-h-[640px] gap-px bg-[rgba(70,81,94,0.58)]"
+          className="grid gap-px bg-[#12161b]"
           style={{
-            gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
-            gridTemplateRows: `repeat(${layout.rows}, minmax(160px, 1fr))`,
+            gridTemplateColumns: `repeat(${COLUMNS}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${rows}, max(${MIN_ROW_PX}px, calc((100cqh - ${VISIBLE_ROWS - 1}px) / ${VISIBLE_ROWS})))`,
           }}
         >
-          {Array.from({ length: layout.rows * layout.columns }, (_, index) => {
-            const column = (index % layout.columns) + 1
-            const row = Math.floor(index / layout.columns) + 1
-            const cellKey = `${column}:${row}`
-            if (occupiedCells.has(cellKey)) return null
-
-            const isPickerOpen = pendingPlacement?.column === column && pendingPlacement?.row === row
-            return (
-              <div
-                key={cellKey}
-                data-grid-cell
-                className="relative bg-[#12161b]"
-                style={{ gridColumn: `${column} / span 1`, gridRow: `${row} / span 1` }}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Escape' || !isPickerOpen) return
-                  event.stopPropagation()
-                  closePicker(event.currentTarget)
-                }}
-              >
-                <button
-                  onClick={() => isPickerOpen ? cancelPlacement() : beginPlacement(column, row)}
-                  className="flex h-full w-full items-center justify-center text-xs text-text-muted transition-colors hover:bg-[#151a21] hover:text-text focus-visible:-outline-offset-2"
-                  aria-expanded={isPickerOpen}
-                >
-                  + Add module
-                </button>
-
-                {isPickerOpen && (
-                  <div
-                    className="absolute left-0 z-20 w-full overflow-auto border border-border bg-[#0f1318] p-2 shadow-xl"
-                    style={{
-                      height: 'calc(200% + 1px)',
-                      top: row < layout.rows ? 0 : 'auto',
-                      bottom: row < layout.rows ? 'auto' : 0,
-                    }}
-                  >
-                    <div className="mb-2 flex items-center justify-between">
-                      <p className="arcos-kicker">Add Module</p>
-                      <button autoFocus onClick={(event) => closePicker(event.currentTarget.closest('[data-grid-cell]'))} className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider">
-                        Close
-                      </button>
-                    </div>
-                    <div className="space-y-2">
-                      {WORKSPACE_PANELS.map((panel) => {
-                        const blocker = placementBlocker(layout, panel.id, column, row)
-                        return (
-                          <button
-                            key={panel.id}
-                            onClick={() => {
-                              addPanelAtPending(panel.id)
-                              // A new terminal focuses its own message box.
-                              if (panel.id === 'chat') return
-                              requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`)?.focus())
-                            }}
-                            disabled={blocker !== null}
-                            className="w-full border border-border bg-[#12161b] px-2 py-2 text-left transition-colors enabled:hover:border-[#8fa1b3]/30 enabled:hover:bg-[#171c22] disabled:cursor-not-allowed"
-                          >
-                            <p className={`text-sm font-medium ${blocker ? 'text-text-muted' : 'text-text'}`}>{panel.title}</p>
-                            <p className="mt-1 text-xs leading-5 text-text-muted">{blocker ?? panel.description}</p>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )
-          })}
-
-          {layout.modules.filter((entry) => !entry.detached).map((module) => (
+          {docked.map((module) => (
             <GridModule key={module.id} moduleId={module.id} panelId={module.panelId} {...props} />
           ))}
         </div>
@@ -181,8 +102,7 @@ function GridModule({
   const [closeError, setCloseError] = useState<string | null>(null)
   const module = useWorkspaceStore((s) => s.layout.modules.find((entry) => entry.id === moduleId))
   const removeModule = useWorkspaceStore((s) => s.removeModule)
-  const moveModule = useWorkspaceStore((s) => s.moveModule)
-  const resizeModule = useWorkspaceStore((s) => s.resizeModule)
+  const revealModuleId = useWorkspaceStore((s) => s.revealModuleId)
   const detachPanel = useWorkspaceStore((s) => s.detachPanel)
   const recordPanelFailure = useWorkspaceStore((s) => s.recordPanelFailure)
   const activeConversationId = useConversationStore((s) => s.activeConversationId)
@@ -260,6 +180,11 @@ function GridModule({
     }
   }, [module, selectedSession, removeModule, deleteConversation, closeConversation, removeQueuedMessagesForConversation, removeQueuedMessagesForModule])
 
+  // A module just added may be below the fold.
+  useEffect(() => {
+    if (revealModuleId === moduleId) frameRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [revealModuleId, moduleId])
+
   useEffect(() => {
     if (!closePromptOpen) return
     const handlePointerDown = (event: MouseEvent) => {
@@ -331,8 +256,8 @@ function GridModule({
           : ''
       }`}
       style={{
-        gridColumn: `${module.column} / span ${module.width}`,
-        gridRow: `${module.row} / span ${module.height}`,
+        gridColumn: `${module.x + 1} / span ${module.w}`,
+        gridRow: `${module.y + 1} / span ${module.h}`,
       }}
       onMouseDown={() => {
         if (isTerminal && module.conversationId) {
@@ -342,7 +267,7 @@ function GridModule({
     >
       <header
         className="titlebar-no-drag arcos-panel-head flex cursor-move items-center justify-between border-b px-2 py-1.5"
-        onMouseDown={(event) => startMove(event, module, frameRef.current, moveModule)}
+        onMouseDown={(event) => startDrag(event, module.id, 0, 0)}
       >
         <div className="min-w-0">
           <h2 className={`truncate text-sm font-semibold ${isTerminal && !isActiveTerminal ? 'text-text-muted' : 'text-text'}`}>{terminalTitle}</h2>
@@ -447,30 +372,9 @@ function GridModule({
           />
         </PanelErrorBoundary>
       </div>
-      <ResizeHandle
-        orientation="left"
-        onResizeStart={(event) => startResize(event, 'left', module, frameRef.current, resizeModule)}
-      />
-      <ResizeHandle
-        orientation="right"
-        onResizeStart={(event) => startResize(event, 'right', module, frameRef.current, resizeModule)}
-      />
-      <ResizeHandle
-        orientation="top"
-        onResizeStart={(event) => startResize(event, 'top', module, frameRef.current, resizeModule)}
-      />
-      <ResizeHandle
-        orientation="bottom"
-        onResizeStart={(event) => startResize(event, 'bottom', module, frameRef.current, resizeModule)}
-      />
-      <ResizeHandle
-        orientation="top_left"
-        onResizeStart={(event) => startResize(event, 'top_left', module, frameRef.current, resizeModule)}
-      />
-      <ResizeHandle
-        orientation="corner"
-        onResizeStart={(event) => startResize(event, 'corner', module, frameRef.current, resizeModule)}
-      />
+      {RESIZE_SIDES.map(([orientation, sideX, sideY]) => (
+        <ResizeHandle key={orientation} orientation={orientation} onResizeStart={(event) => startDrag(event, module.id, sideX, sideY)} />
+      ))}
     </section>
   )
 }
@@ -507,11 +411,13 @@ const ActionMenuButton = React.forwardRef<HTMLButtonElement, ActionMenuButtonPro
 })
 ActionMenuButton.displayName = 'ActionMenuButton'
 
+type ResizeOrientation = 'left' | 'right' | 'top' | 'bottom' | 'top_left' | 'corner'
+
 function ResizeHandle({
   orientation,
   onResizeStart,
 }: {
-  orientation: 'left' | 'right' | 'top' | 'bottom' | 'top_left' | 'corner'
+  orientation: ResizeOrientation
   onResizeStart: (event: React.MouseEvent<HTMLDivElement>) => void
 }) {
   const shared = 'absolute titlebar-no-drag z-10 bg-[#93a5b8]/22 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[#93a5b8]/45'
@@ -573,119 +479,4 @@ function ResizeHandle({
       title="Resize module"
     />
   )
-}
-
-function startResize(
-  event: React.MouseEvent<HTMLDivElement>,
-  orientation: 'left' | 'right' | 'top' | 'bottom' | 'top_left' | 'corner',
-  module: { id: string; column: number; row: number; width: number; height: number },
-  frame: HTMLElement | null,
-  resizeModule: (moduleId: string, column: number, row: number, width: number, height: number) => void
-) {
-  event.preventDefault()
-  event.stopPropagation()
-  if (!frame) return
-
-  const gridShell = frame.parentElement
-  if (!gridShell || gridShell.getAttribute('data-arcos-grid-shell') !== 'true') return
-
-  const gridStyles = window.getComputedStyle(gridShell)
-  const columnGap = parseFloat(gridStyles.columnGap || gridStyles.gap || '0')
-  const rowGap = parseFloat(gridStyles.rowGap || gridStyles.gap || '0')
-  const columns = gridStyles.gridTemplateColumns.split(' ').length
-  const rows = gridStyles.gridTemplateRows.split(' ').length
-  const rect = gridShell.getBoundingClientRect()
-  const cellWidth = (rect.width - columnGap * Math.max(columns - 1, 0)) / columns
-  const cellHeight = (rect.height - rowGap * Math.max(rows - 1, 0)) / rows
-  const originLeft = rect.left + (module.column - 1) * (cellWidth + columnGap)
-  const originTop = rect.top + (module.row - 1) * (cellHeight + rowGap)
-  const farRight = originLeft + module.width * cellWidth + (module.width - 1) * columnGap
-  const farBottom = originTop + module.height * cellHeight + (module.height - 1) * rowGap
-
-  const onMove = (moveEvent: MouseEvent) => {
-    let nextColumn = module.column
-    let nextRow = module.row
-    let nextWidth = module.width
-    let nextHeight = module.height
-
-    if (orientation === 'right' || orientation === 'corner') {
-      nextWidth = Math.max(1, Math.round((moveEvent.clientX - originLeft + columnGap) / (cellWidth + columnGap)))
-    }
-
-    if (orientation === 'bottom' || orientation === 'corner') {
-      nextHeight = Math.max(1, Math.round((moveEvent.clientY - originTop + rowGap) / (cellHeight + rowGap)))
-    }
-
-    if (orientation === 'left' || orientation === 'top_left') {
-      const newLeftSpan = Math.round((farRight - moveEvent.clientX + columnGap) / (cellWidth + columnGap))
-      nextWidth = Math.max(1, newLeftSpan)
-      nextColumn = module.column + module.width - nextWidth
-    }
-
-    if (orientation === 'top' || orientation === 'top_left') {
-      const newTopSpan = Math.round((farBottom - moveEvent.clientY + rowGap) / (cellHeight + rowGap))
-      nextHeight = Math.max(1, newTopSpan)
-      nextRow = module.row + module.height - nextHeight
-    }
-
-    window.requestAnimationFrame(() => {
-      resizeModule(module.id, nextColumn, nextRow, nextWidth, nextHeight)
-    })
-  }
-
-  const onUp = () => {
-    window.removeEventListener('mousemove', onMove)
-    window.removeEventListener('mouseup', onUp)
-  }
-
-  window.addEventListener('mousemove', onMove)
-  window.addEventListener('mouseup', onUp)
-}
-
-function startMove(
-  event: React.MouseEvent<HTMLElement>,
-  module: { id: string; column: number; row: number; width: number; height: number },
-  frame: HTMLElement | null,
-  moveModule: (moduleId: string, column: number, row: number) => void
-) {
-  const target = event.target as HTMLElement
-  if (target.closest('button')) return
-  event.preventDefault()
-  event.stopPropagation()
-  if (!frame) return
-
-  const gridShell = frame.parentElement
-  if (!gridShell || gridShell.getAttribute('data-arcos-grid-shell') !== 'true') return
-
-  const gridStyles = window.getComputedStyle(gridShell)
-  const columnGap = parseFloat(gridStyles.columnGap || gridStyles.gap || '0')
-  const rowGap = parseFloat(gridStyles.rowGap || gridStyles.gap || '0')
-  const columns = gridStyles.gridTemplateColumns.split(' ').length
-  const rows = gridStyles.gridTemplateRows.split(' ').length
-  const rect = gridShell.getBoundingClientRect()
-  const cellWidth = (rect.width - columnGap * Math.max(columns - 1, 0)) / columns
-  const cellHeight = (rect.height - rowGap * Math.max(rows - 1, 0)) / rows
-  const startX = event.clientX
-  const startY = event.clientY
-  const startColumn = module.column
-  const startRow = module.row
-
-  const onMove = (moveEvent: MouseEvent) => {
-    const liveModule = useWorkspaceStore.getState().layout.modules.find((entry) => entry.id === module.id) ?? module
-    const deltaColumns = Math.trunc(((moveEvent.clientX - startX) / Math.max(1, cellWidth + columnGap)) + (moveEvent.clientX >= startX ? 0.35 : -0.35))
-    const deltaRows = Math.trunc(((moveEvent.clientY - startY) / Math.max(1, cellHeight + rowGap)) + (moveEvent.clientY >= startY ? 0.35 : -0.35))
-    const nextColumn = Math.max(1, Math.min(columns - liveModule.width + 1, startColumn + deltaColumns))
-    const nextRow = Math.max(1, Math.min(rows - liveModule.height + 1, startRow + deltaRows))
-    window.requestAnimationFrame(() => {
-      moveModule(module.id, nextColumn, nextRow)
-    })
-  }
-
-  const onUp = () => {
-    window.removeEventListener('mousemove', onMove)
-    window.removeEventListener('mouseup', onUp)
-  }
-
-  window.addEventListener('mousemove', onMove)
-  window.addEventListener('mouseup', onUp)
 }

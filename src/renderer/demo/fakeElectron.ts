@@ -1,7 +1,8 @@
 // Demo mode (`npm run demo`): stands in for the Electron preload API with in-memory sample data.
 // vite.config.ts loads this file before the app. Nothing in the app may import it.
 
-const LAYOUT_KEY = 'arcos-workspace-v2'
+import { loadWorkspace, saveWorkspace } from '../workspace/layoutStorage.ts'
+
 const MODEL = 'qwen3:14b'
 
 const REPLY = `**ANSWER:** This is a sample reply from demo mode.
@@ -124,25 +125,25 @@ async function streamReply({ streamId, messages }: { streamId: string; messages:
   ])
 }
 
+/** A first visit opens Terminal, Routing and Transparency. A saved workspace, old or new, is kept. */
 export function seedWorkspace(): void {
-  if (localStorage.getItem(LAYOUT_KEY)) return
-  const layout = {
-    rows: 2,
-    columns: 4,
-    modules: [
-      { id: 'demo-chat', panelId: 'chat', title: 'Terminal 1', conversationId: 'demo-terminal', column: 1, row: 1, width: 2, height: 2 },
-      { id: 'demo-routing', panelId: 'routing', column: 3, row: 1, width: 1, height: 2 },
-      { id: 'demo-transparency', panelId: 'transparency', column: 4, row: 1, width: 1, height: 2 },
-    ],
-  }
-  localStorage.setItem(LAYOUT_KEY, JSON.stringify({ activeLayoutId: null, layout, savedLayouts: [] }))
+  if (loadWorkspace(localStorage).status !== 'empty') return
+  const modules = [
+    { id: 'demo-chat', panelId: 'chat' as const, title: 'Terminal 1', conversationId: 'demo-terminal', x: 0, y: 0, w: 12, h: 32 },
+    { id: 'demo-routing', panelId: 'routing' as const, x: 12, y: 0, w: 6, h: 32 },
+    { id: 'demo-transparency', panelId: 'transparency' as const, x: 18, y: 0, w: 6, h: 32 },
+  ]
+  const page = { id: 'demo-page', label: 'Page 1', createdAt: 0, layout: { modules } }
+  saveWorkspace(localStorage, { version: 3, activePageId: page.id, activeLayoutId: null, pages: [page], savedLayouts: [] })
 }
 
 /** Chats reset on reload but the layout does not, so each saved Terminal gets an empty conversation. */
 function savedTerminals() {
-  const ids = (localStorage.getItem(LAYOUT_KEY) ?? '').matchAll(/"conversationId":"([^"]+)"/g)
+  const loaded = loadWorkspace(localStorage)
+  const pages = loaded.status === 'ok' ? [...loaded.workspace.pages, ...loaded.workspace.savedLayouts] : []
+  const ids = pages.flatMap((page) => page.layout.modules.map((module) => module.conversationId)).filter((id): id is string => Boolean(id))
   const now = Date.now()
-  return [...new Set([...ids].map((match) => match[1]))].map((id) => ({
+  return [...new Set(ids)].map((id) => ({
     id, title: 'Terminal', created_at: now, updated_at: now, tags: '[]', total_cost: 0,
   }))
 }

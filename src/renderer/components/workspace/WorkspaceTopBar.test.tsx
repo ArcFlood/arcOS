@@ -29,3 +29,10 @@ it('closes only the name form on Escape, and returns focus to the menu button', 
   expect(menu.getAttribute('aria-expanded')).toBe('true')
   expect(document.activeElement).toBe(menu)
 })
+
+it('has no Rows or Columns steppers, because the grid no longer has a fixed size', () => {
+  render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Workspace' }))
+  expect(screen.getByRole('button', { name: /Re-dock All Windows/ })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /rows|columns/i })).toBeNull()
+})

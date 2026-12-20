@@ -1,4 +1,4 @@
-import { WorkspaceLayout, WorkspacePanelDefinition } from './types'
+import type { WorkspaceLayout, WorkspacePanelDefinition } from './types'
 
 export const WORKSPACE_PANELS: WorkspacePanelDefinition[] = [
   {
@@ -6,10 +6,6 @@ export const WORKSPACE_PANELS: WorkspacePanelDefinition[] = [
     title: 'Terminal',
     description: 'Terminal sessions for active tasks inside the broader PAI workspace.',
     icon: '',
-    defaultSize: {
-      width: 1,
-      height: 2,
-    },
   },
   {
     id: 'services',
@@ -64,10 +60,6 @@ export const WORKSPACE_PANELS: WorkspacePanelDefinition[] = [
     title: 'Hestia',
     description: 'Real-time visual dashboard for ARCOS process and service state.',
     icon: '',
-    defaultSize: {
-      width: 2,
-      height: 2,
-    },
   },
   {
     id: 'hooks',
@@ -89,8 +81,4 @@ export const WORKSPACE_PANELS: WorkspacePanelDefinition[] = [
   },
 ]
 
-export const DEFAULT_WORKSPACE_LAYOUT: WorkspaceLayout = {
-  rows: 3,
-  columns: 4,
-  modules: [],
-}
+export const DEFAULT_WORKSPACE_LAYOUT: WorkspaceLayout = { modules: [] }

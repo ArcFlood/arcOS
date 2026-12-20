@@ -11,6 +11,7 @@ import StartupSequence from './StartupSequence'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useConversationStore } from '../stores/conversationStore'
 import { useWorkspaceStore } from '../stores/workspaceStore'
+import { WORKSPACE_KEY } from '../workspace/layoutStorage'
 import { useTraceStore } from '../stores/traceStore'
 import { WorkspacePanelId } from '../workspace/types'
 import { archiveConversationToMemory } from '../utils/exportConversation'
@@ -112,7 +113,7 @@ export default function Layout() {
     panelId: module.panelId,
     title: module.title,
   })))
-  const createTerminalInFirstAvailableSlot = useWorkspaceStore((s) => s.createTerminalInFirstAvailableSlot)
+  const createTerminal = useWorkspaceStore((s) => s.createTerminal)
   const cyclePage = useWorkspaceStore((s) => s.cyclePage)
   const layout = useWorkspaceStore((s) => s.layout)
   const showPanel = useWorkspaceStore((s) => s.showPanel)
@@ -130,12 +131,7 @@ export default function Layout() {
 
   useAppBootstrap()
 
-  const createTerminalSession = useCallback(() => {
-    const result = createTerminalInFirstAvailableSlot()
-    if (!result.success) {
-      window.alert('No 1x2 space is available. Make a 1x2 opening in the grid, then try again.')
-    }
-  }, [createTerminalInFirstAvailableSlot])
+  const createTerminalSession = useCallback(() => void createTerminal(), [createTerminal])
 
   useEffect(() => {
     const startedAt = Date.now()
@@ -169,7 +165,7 @@ export default function Layout() {
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === 'arcos-workspace-v2') {
+      if (event.key === WORKSPACE_KEY) {
         hydrateWorkspace()
       }
     }

@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
 import { confirmResetWorkspace } from '../../workspace/confirmReset'
-import { MAX_GRID_SIZE, MIN_GRID_SIZE, useWorkspaceStore } from '../../stores/workspaceStore'
+import { useWorkspaceStore } from '../../stores/workspaceStore'
 
 interface WorkspaceTopBarProps {
   onOpenSettings: () => void
@@ -29,7 +29,6 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
   const renameSavedLayout = useWorkspaceStore((s) => s.renameSavedLayout)
   const duplicateSavedLayout = useWorkspaceStore((s) => s.duplicateSavedLayout)
   const deleteSavedLayout = useWorkspaceStore((s) => s.deleteSavedLayout)
-  const setGridSize = useWorkspaceStore((s) => s.setGridSize)
   const redockAllPanels = useWorkspaceStore((s) => s.redockAllPanels)
 
   const detachedModules = useMemo(() => layout.modules.filter((module) => module.detached), [layout.modules])
@@ -235,9 +234,6 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
         </MenuButton>
 
         <MenuButton label="Workspace" open={openMenu === 'workspace'} onClick={() => toggleMenu('workspace')}>
-          <GridStepper label="Rows" value={layout.rows} onChange={(rows) => setGridSize(rows, layout.columns)} />
-          <GridStepper label="Columns" value={layout.columns} onChange={(columns) => setGridSize(layout.rows, columns)} />
-          <MenuDivider />
           <MenuItem
             label="Re-dock All Windows"
             description="Return detached panels to the grid"
@@ -367,23 +363,5 @@ function NameForm({
         </button>
       </div>
     </form>
-  )
-}
-
-function GridStepper({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
-  const buttonClass = 'arcos-action h-6 w-6 rounded text-xs aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
-  return (
-    <div className="flex items-center justify-between px-3 py-1.5 text-xs text-text">
-      <span>{label}</span>
-      <div className="flex items-center gap-2">
-        <button onClick={() => { if (value > MIN_GRID_SIZE) onChange(value - 1) }} aria-disabled={value <= MIN_GRID_SIZE} aria-label={`Fewer ${label.toLowerCase()}`} className={buttonClass}>
-          −
-        </button>
-        <span aria-live="polite" aria-atomic="true" className="w-4 text-center"><span className="sr-only">{label} </span>{value}</span>
-        <button onClick={() => { if (value < MAX_GRID_SIZE) onChange(value + 1) }} aria-disabled={value >= MAX_GRID_SIZE} aria-label={`More ${label.toLowerCase()}`} className={buttonClass}>
-          +
-        </button>
-      </div>
-    </div>
   )
 }

@@ -1,11 +1,12 @@
 // Reads, checks and writes the saved workspace, and converts the old v2 layout to the new grid once.
 // The only file that names the storage keys. The old key is only read, never written or removed.
 
-import { COLUMNS, MIN_H, MIN_W, firstGap, fits, type Box } from './gridGeometry'
-import { WORKSPACE_PANELS } from './presets'
+import { COLUMNS, MIN_H, MIN_W, firstGap, fits, type Box } from './gridGeometry.ts'
+import { WORKSPACE_PANELS } from './presets.ts'
 import type { WorkspacePanelId } from './types'
 
-const KEY = 'arcos-workspace-v3'
+/** Other windows watch this key to follow changes. */
+export const WORKSPACE_KEY = 'arcos-workspace-v3'
 const OLD_KEY = 'arcos-workspace-v2'
 const OLD_DEFAULT_GRID = { columns: 4, rows: 3 }
 /** Stored modules ending below this row count as damaged, so repair never walks millions of rows. */
@@ -62,7 +63,7 @@ export function startSize(panelId: WorkspacePanelId): { w: number; h: number } {
 /** Reads the saved workspace: the new data if present, otherwise the old data converted. Never writes. */
 export function loadWorkspace(storage: Pick<Storage, 'getItem'>): LoadResult {
   try {
-    const text = storage.getItem(KEY)
+    const text = storage.getItem(WORKSPACE_KEY)
     const raw = text ?? storage.getItem(OLD_KEY)
     if (raw === null) return { status: 'empty' }
     return read(JSON.parse(raw), text === null)
@@ -73,7 +74,7 @@ export function loadWorkspace(storage: Pick<Storage, 'getItem'>): LoadResult {
 
 /** Writes the workspace under the new key only. */
 export function saveWorkspace(storage: Pick<Storage, 'setItem'>, workspace: SavedWorkspace): void {
-  storage.setItem(KEY, JSON.stringify(workspace))
+  storage.setItem(WORKSPACE_KEY, JSON.stringify(workspace))
 }
 
 function read(root: unknown, old: boolean): LoadResult {

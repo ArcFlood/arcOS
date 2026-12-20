@@ -165,9 +165,9 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 16: Switch the workspace to the new grid (L)
 
-- [ ] Your pages open in the new grid, with the same arrangement
-- [ ] A new module always finds a place and scrolls into view; the "grid is full" alert is gone
-- [ ] Rows and Columns steppers and the button in every empty cell are gone, and the old handles already use the new grid maths
+- [x] Your pages open in the new grid, with the same arrangement
+- [x] A new module always finds a place and scrolls into view; the "grid is full" alert is gone
+- [x] Rows and Columns steppers and the button in every empty cell are gone, and the old handles already use the new grid maths
 - Verify: Store tests, updated demo check; open the demo with an old saved layout. Larger than the rest because these files must change together
 - Files: `src/renderer/stores/workspaceStore.ts`, `src/renderer/stores/workspaceStore.test.ts`, `src/renderer/workspace/types.ts`, `src/renderer/workspace/presets.ts`, `src/renderer/components/workspace/WorkspaceShell.tsx`, `src/renderer/components/workspace/WorkspaceTopBar.tsx`, `src/renderer/components/Layout.tsx`, `src/renderer/demo/fakeElectron.ts`, `src/renderer/demo/fakeElectron.check.ts`
 - Depends on: Task 10, Task 15
