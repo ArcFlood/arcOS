@@ -45,7 +45,6 @@ export default function StartupSequence() {
       window.clearTimeout(hardTimeout)
     }
   // Startup audio should fire once per renderer session.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   if (!visible) return null

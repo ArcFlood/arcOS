@@ -142,7 +142,7 @@ function requestPermissionApproval(
 ): boolean {
   if (policy !== 'ask') return false
   const mainWindow = getMainWindow()
-  const result = dialog.showMessageBoxSync(mainWindow ?? undefined, {
+  const options: Electron.MessageBoxSyncOptions = {
     type: 'warning',
     buttons: ['Allow Once', 'Deny'],
     defaultId: 1,
@@ -154,7 +154,8 @@ function requestPermissionApproval(
       `Required policy: ${requiredPolicy}`,
       targetPath ? `Target: ${targetPath}` : null,
     ].filter(Boolean).join('\n'),
-  })
+  }
+  const result = mainWindow ? dialog.showMessageBoxSync(mainWindow, options) : dialog.showMessageBoxSync(options)
   const approved = result === 0
   notifyPermissionEvent({
     action,
