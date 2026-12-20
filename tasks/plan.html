@@ -1,142 +1,91 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plan: ARCOS Demo Mode V1</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plan: ARCOS visual workspace V1</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font: 16px/1.55 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
-  h1 { line-height: 1.2; } h2 { margin-top: 2rem; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; vertical-align: top; padding: .5rem .6rem; border-bottom: 1px solid #8886; }
-  code { font-size: .9em; }
-  li { margin: .35rem 0; }
-
-  .demo { width: min(72rem, calc(100vw - 2rem)); margin: 1.5rem 0 1.5rem 50%; transform: translateX(-50%); }
-  .pick { border: 0; padding: 0; margin: 0 0 .75rem; display: flex; flex-wrap: wrap; gap: .5rem; }
-  .pick legend { padding: 0; margin-bottom: .5rem; font-weight: 600; }
-  .pick label { border: 1px solid #8888; border-radius: 8px; padding: .4rem .75rem; cursor: pointer; }
-  .pick label:has(:checked) { border-color: currentColor; font-weight: 600; }
-  .pick label:has(:focus-visible) { outline: 2px solid; outline-offset: 2px; }
-  .screen { background: #0f1114; color: #e6edf5; border: 1px solid #46515e; border-radius: 10px; overflow: hidden; font: 13px/1.5 'IBM Plex Sans', 'Avenir Next', system-ui, sans-serif; }
-  .bar { display: flex; gap: .5rem; align-items: center; padding: .55rem .8rem; background: #232a33; border-bottom: 1px solid #46515e; }
-  .bar b { margin-right: auto; letter-spacing: .12em; }
-  .bar span { border: 1px solid #46515e; border-radius: 6px; padding: .15rem .6rem; font-size: 11px; color: #93a0ad; background: #15191e; }
-  .grid { display: grid; grid-template-columns: 2fr 1fr 1fr; min-height: 31rem; }
-  .panel { min-width: 0; border-right: 1px solid #313944; background: #181d23; display: flex; flex-direction: column; }
-  .panel:last-child { border-right: 0; }
-  .panel h3 { margin: 0; padding: .5rem .8rem; font-size: 12px; background: #20262e; border-bottom: 1px solid #313944; }
-  .body { padding: .8rem; display: grid; gap: .55rem; align-content: start; flex: 1; }
-  .body p { margin: 0; overflow-wrap: anywhere; }
-  .me { justify-self: end; max-width: 75%; background: #566473; color: #fff; padding: .6rem .9rem; border-radius: 14px 14px 3px 14px; }
-  .ai { max-width: 88%; background: #1b2128; border: 1px solid #313944; padding: .6rem .9rem; border-radius: 14px 14px 14px 3px; }
-  .ai p + p { margin-top: .5rem; }
-  .dim { color: #93a0ad; font-size: 11px; }
-  .input { margin: .8rem; border: 1px solid #313944; border-radius: 12px; padding: .7rem .8rem; background: #1b2128; color: #93a0ad; }
-  .stat, .ev { border: 1px solid #313944; border-radius: 8px; background: #12161b; padding: .45rem .65rem; }
-  .stat b { display: block; font-weight: 500; }
-  .ev.ok { border-color: #61c08c88; } .ev.ok b { color: #7fd3a5; }
-  .ev.warn { border-color: #d4a25a99; } .ev.warn b { color: #e0b677; }
-  .ev.bad, .err { border-color: #d36d7099; } .ev.bad b, .err { color: #eb9497; }
-  .err { border: 1px solid #d36d7099; border-radius: 8px; background: #d36d701a; padding: .45rem .65rem; }
-  .ev b { font-weight: 600; font-size: 12px; }
-  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .panel { border-right: 0; border-bottom: 1px solid #313944; } }
-</style>
-</head>
-<body>
-<h1>Plan: ARCOS Demo Mode V1</h1>
-<p>Source spec: <a href="../docs/SPEC-demo-mode.md">docs/SPEC-demo-mode.md</a>. Checklist: <a href="todo.md">todo.md</a>.</p>
+:root{--bg:#0f1114;--p:#1b2128;--p2:#232a33;--l:#3a4450;--t:#e6edf5;--m:#a9b5c1;--a:#b7c4d0;--ok:#61c08c;--w:#d4a25a;--b:#e08a8d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.55 'IBM Plex Sans','Avenir Next',system-ui,sans-serif}
+main{max-width:68rem;margin:auto;padding:1.5rem 1rem 4rem}h1{font-size:1.7rem;line-height:1.2;margin:.2rem 0}h2{margin:2.6rem 0 .4rem;font-size:1.25rem}p{max-width:70ch;margin:.5rem 0}a{color:var(--a)}
+code{font-size:.88em;background:var(--p2);padding:.05em .35em;border-radius:4px;overflow-wrap:anywhere}button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:.4rem;margin:.8rem 0}.seg button{background:var(--p);border:1px solid var(--l);border-radius:7px;padding:.35rem .8rem}.seg button[aria-pressed=true]{background:var(--a);color:#10151a;border-color:var(--a)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem}.box{background:var(--p);border:1px solid var(--l);border-radius:10px;padding:1rem;min-width:0}.box h3{margin:0 0 .7rem;font-size:.95rem;color:var(--m);font-weight:500}
+.old{font-size:12px;color:var(--m)}.old b{color:var(--t);display:block;font-weight:500}.old div{border:1px solid var(--l);border-radius:7px;padding:.45rem .6rem;margin:.4rem 0}
+.flow{display:flex;align-items:center;margin:.4rem 0 1rem}.flow i{flex:1;height:2px;background:var(--l);margin:0 .3rem 1.3rem}.node{text-align:center;font-size:12px}.node svg{display:block;margin:0 auto .15rem}
+.tile{display:flex;gap:.6rem;align-items:center;border:1px solid var(--l);border-radius:8px;padding:.5rem .7rem;margin:.4rem 0;flex-wrap:wrap}.tile small{color:var(--m);margin-left:auto}
+.ok{color:var(--ok)}.warn{color:var(--w)}.bad{color:var(--b)}.off,.unk{color:var(--m)}
+.grid{position:relative;height:15rem;background:repeating-linear-gradient(90deg,#171c22 0 1px,transparent 1px calc(100%/24)),#12161b;border:1px solid var(--l);border-radius:8px;overflow:hidden}
+.mod{position:absolute;background:var(--p2);border:1px solid var(--a);border-radius:6px;padding:.3rem .5rem;font-size:12px;overflow:hidden}.ghost{border-style:dashed;background:none}
+#ptr{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--w);margin:-8px;border:2px solid #10151a}
+.pr{margin:1.2rem 0}.pr h3{margin:.2rem 0 .5rem;font-size:1rem}.line{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.line button{background:var(--p);border:1px solid var(--l);border-radius:7px;padding:.3rem .6rem;font-size:13px;text-align:left}.line button.need{border-color:var(--w)}.line button.next{border-color:var(--ok)}.line button[aria-pressed=true]{background:var(--a);color:#10151a;border-color:var(--a)}
+.cp{flex-basis:100%;display:flex;gap:.5rem;align-items:center;color:var(--m);font-size:13px;margin:.15rem 0 .5rem}.cp::before{content:"";width:10px;height:10px;transform:rotate(45deg);background:var(--m);flex:none}.cp.you{color:var(--w)}.cp.you::before{background:var(--w)}
+#detail ul{margin:.4rem 0;padding-left:1.2rem}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.5rem .6rem;border-bottom:1px solid var(--l)}.scroll{overflow-x:auto}.note{color:var(--m);font-size:13px}
+</style></head><body><main>
+<p class="note">Source specs: <a href="../spec/capability-map.md">capability map</a>, <a href="../spec/SPEC-status-visuals.md">status visuals</a>, <a href="../spec/SPEC-workspace-dock.md">snap grid</a>, <a href="../spec/SPEC-visual-panels.md">panels</a>. Checklist: <a href="todo.md">todo.md</a>.</p>
+<h1>Plan: ARCOS visual workspace V1</h1>
+<p>Three pull requests in order: status visuals, the snap grid, then every panel. Each one works on its own and can be merged before the next starts.</p>
 
 <h2>What you will see</h2>
-<p>This is a mockup of the demo, using the real ARCOS colors and event names. Pick a prompt to see what each scenario shows. The three modules sit side by side in a wide window and stack in a narrow one.</p>
-<div class="demo">
-  <fieldset class="pick" id="pick"><legend>Prompt sent in the Terminal</legend></fieldset>
-  <div class="screen" aria-live="polite">
-    <div class="bar"><b>ARCOS</b><span>Layouts</span><span>Workspace</span></div>
-    <div class="grid">
-      <section class="panel"><h3>Terminal 1</h3><div class="body" id="term"></div><div class="input">Message ARCOS</div></section>
-      <section class="panel"><h3>Routing</h3><div class="body" id="route"></div></section>
-      <section class="panel"><h3>Transparency</h3><div class="body" id="trace"></div></section>
-    </div>
-  </div>
-</div>
-<script>
-  // Static sample text only; nothing here is user input.
-  const start = [['', 'Received user prompt'], ['ok', 'PAI core context ready']]
-  const composed = ['ok', 'Response package composed']
-  const routed = ['', 'Routed to Local']
-  const done = ['ok', 'Completed assistant response']
-  const analyzed = ['ok', 'OpenClaw gateway analysis completed']
-  const scenarios = [
-    { name: 'Normal prompt', prompt: 'Summarize my week', path: 'openclaw plus fabric', mode: 'Normal',
-      events: [...start, analyzed, ['ok', 'Fabric pattern summarize completed'], composed, routed, done] },
-    { name: 'demo:nofabric', prompt: 'demo:nofabric What time is standup?', path: 'openclaw only', mode: 'Normal',
-      events: [...start, analyzed, ['', 'Fabric stage evaluated'], composed, routed, done] },
-    { name: 'demo:degraded', prompt: 'demo:degraded Summarize my week', path: 'degraded fallback', mode: 'Degraded',
-      events: [...start, ['warn', 'OpenClaw gateway analysis failed'], ['', 'Fabric stage evaluated'], ['warn', 'Execution path resolved'], composed, routed, done] },
-    { name: 'demo:error', prompt: 'demo:error Summarize my week', path: 'openclaw plus fabric', mode: 'Degraded', error: 'Demo: the model stream stopped unexpectedly.',
-      events: [...start, analyzed, ['ok', 'Fabric pattern summarize completed'], composed, routed, ['bad', 'Assistant response failed']] },
-  ]
-  const $ = (id) => document.getElementById(id)
-  const stat = (k, v) => `<div class="stat"><span class="dim">${k}</span><b>${v}</b></div>`
-  function show(s) {
-    $('term').innerHTML = `<p class="me">${s.prompt}</p><div class="ai">` + (s.error
-      ? `<p class="err">Error: ${s.error}</p></div>`
-      : '<p><b>ANSWER:</b> This is a sample reply from demo mode.</p><p><b>STATUS:</b> No real model was called.</p></div>')
-      + '<p class="dim">qwen3:14b, local</p>'
-    $('route').innerHTML = stat('Ollama', 'Online') + stat('Chain Path', s.path) + stat('Mode', 'ollama')
-      + `<div class="stat"><span class="dim">Recent Decisions</span><b>ollama</b><p class="dim">${s.prompt}</p></div>`
-    $('trace').innerHTML = stat('Mode', s.mode) + [...s.events].reverse().map(([c, t]) => `<div class="ev ${c}"><b>${t}</b></div>`).join('')
-  }
-  $('pick').insertAdjacentHTML('beforeend', scenarios.map((s, i) =>
-    `<label><input type="radio" name="scenario" value="${i}"${i ? '' : ' checked'}> ${s.name}</label>`).join(''))
-  $('pick').addEventListener('change', (e) => show(scenarios[e.target.value]))
-  show(scenarios[0])
-</script>
+<p>Routing and Services before and after. Pick a situation. Sample data, not the finished design.</p>
+<div class="seg" id="sit" role="group" aria-label="Situation"></div>
+<div class="two"><div class="box"><h3>Today</h3><div class="old" id="old"></div></div><div class="box"><h3>After</h3><div id="new" aria-live="polite"></div></div></div>
 
-<h2>Overview</h2>
-<p><code>npm run demo</code> opens the real ARCOS interface in a browser. A fake <code>window.electron</code> supplies sample data, so no local service is needed. Four tasks, each leaving the app working.</p>
+<h2>The drag you asked for</h2>
+<p>Right corner, pulled left across the module and out the other side. Try it for real in the <a href="../spec/visual-workspace-mockup.html">mockup</a>.</p>
+<div class="grid" id="g1"><div class="mod" id="mv">Terminal</div><div class="mod" style="left:75%;top:0;width:25%;height:100%">Routing</div><div id="ptr"></div></div>
+<div class="seg"><button id="play">Replay</button><label>Step through <input type="range" id="scrub" min="0" max="100" value="0" aria-label="Drag position"></label><span id="say" class="note"></span></div>
 
+<h2>What happens to your saved layouts</h2>
+<p>Each edge moves to the nearest line of the new 24-column grid, so neighbours still touch. The old copy is never changed.</p>
+<div class="seg" id="conv" role="group" aria-label="Old grid"></div>
+<div class="two"><div class="box"><h3>Old grid</h3><div class="grid" id="c1"></div></div><div class="box"><h3>New grid</h3><div class="grid" id="c2"></div></div></div>
 
-<h2>Where the work happens</h2>
-<p>Another Claude session, "arcOS repository summary", is changing this same folder on branch <code>fix/audit-findings</code>. It has edited <code>package.json</code> and is adding tests for the routing and chain code.</p>
-<p>The demo is therefore built in a separate git worktree, on a new branch <code>demo-mode</code> cut from the current <code>main</code>. Nothing in that session's work is touched.</p>
+<h2>Order of work</h2>
+<p>Pick a task to see what it needs (amber) and what waits for it (green). Amber diamonds are where I stop for you.</p>
+<div id="tasks"></div><div class="box" id="detail" aria-live="polite"></div>
 
 <h2>Decisions</h2>
 <ul>
-  <li><strong>Replace only <code>window.electron</code>.</strong> The real chain, routing and panels run unchanged, so the demo cannot drift from them.</li>
-  <li><strong>Inject the fake from Vite, only when serving in demo mode.</strong> The app never imports it, and a build never adds it.</li>
-  <li><strong>Type the fake against the real API.</strong> If a required method is added later, the type check fails until the fake has it.</li>
-  <li><strong>Use Node's built-in test runner.</strong> It needs no dependency. The file is named <code>fakeElectron.check.ts</code>, not <code>.test.ts</code> as in the spec, because the other session is adding Vitest, which would pick up <code>.test.ts</code> files and fail on this one.</li>
+<li><b>Our own grid code.</b> No library supports the crossing drag. The maths lives in one file without any screen code, so it can be tested with thousands of random drags.</li>
+<li><b>True data before pictures.</b> Tasks 6 to 10 fix what the app knows. Otherwise a green mark could be wrong.</li>
+<li><b>Services panel first.</b> It proves the shared parts on a real screen before the other screens use them.</li>
+<li><b>Two development-only packages:</b> <code>jsdom</code> and <code>@testing-library/react</code>. ARCOS has no way to test keyboard, focus or tooltips today. They never ship in the app. <b>Approving this plan approves them.</b></li>
 </ul>
 
-<h2>Tasks</h2>
-<table>
-  <thead><tr><th>Task</th><th>Result you can see</th><th>Size</th></tr></thead>
-  <tbody>
-    <tr><td>1. The demo opens in a browser</td><td>Terminal, Routing and Transparency side by side; all other modules open safely</td><td>3 files</td></tr>
-    <tr><td>2. A normal prompt runs the full chain</td><td>Thinking, then a streamed reply, with each stage logged</td><td>3 files</td></tr>
-    <tr><td colspan="3"><strong>Checkpoint:</strong> the main flow works end to end</td></tr>
-    <tr><td>3. Failure scenarios</td><td><code>demo:nofabric</code>, <code>demo:degraded</code>, <code>demo:error</code>, and stopping a reply</td><td>2 files</td></tr>
-    <tr><td>4. Prove isolation and document it</td><td>No outside requests, no demo code in the packaged build, README line</td><td>1 file</td></tr>
-    <tr><td colspan="3"><strong>Checkpoint:</strong> all spec criteria met, ready for review</td></tr>
-  </tbody>
-</table>
-<p>The tasks run in order, because each builds on the same fake API file.</p>
-
 <h2>Risks</h2>
-<table>
-  <thead><tr><th>Risk</th><th>Impact</th><th>Response</th></tr></thead>
-  <tbody>
-    <tr><td>The other session changes the Electron API or <code>package.json</code></td><td>Medium</td><td>Whichever branch merges second may need a small conflict fix. Rerun the type check and the demo after merging.</td></tr>
-    <tr><td>Later messages include a summary of earlier ones, so an old <code>demo:error</code> could trigger again</td><td>Medium</td><td>Read the scenario word only from the new prompt. Task 3 tests this.</td></tr>
-    <tr><td><code>npm ci</code> must also compile the SQLite module for Electron, which can fail</td><td>Low</td><td>The demo does not use SQLite. Only the packaged-build check in Task 4 would be blocked, and it would be reported.</td></tr>
-    <tr><td>Lint or type check may already fail on <code>main</code></td><td>Low</td><td>Record the result before starting, then compare.</td></tr>
-  </tbody>
-</table>
+<div class="scroll"><table><tr><th>Risk</th><th>Impact</th><th>What I do about it</th></tr>
+<tr><td>A saved layout is damaged by conversion</td><td>High</td><td>The old copy is only read. You review Task 15 before anything uses it. It is tried on a copy of your real layout.</td></tr>
+<tr><td>A running reply is lost while dragging</td><td>High</td><td>Modules are never rebuilt during a drag. A test checks this.</td></tr>
+<tr><td>A detached window overwrites newer changes</td><td>High</td><td>Fixed in Task 23, before pull request 2 is offered. The demo cannot show it, so it is checked in the real app.</td></tr>
+<tr><td>Useful text disappears</td><td>Medium</td><td>Every removed sentence is listed with its tooltip or mark.</td></tr>
+<tr><td>Clash with the permission fix in the other session</td><td>Medium</td><td>Both change <code>serviceWatchdog.ts</code>, and Task 38 changes <code>recoveryRecipes.ts</code>. I merge that fix in first if it is ready, and otherwise tell you before Task 7 starts.</td></tr>
+<tr><td>Dragging is slow with many modules</td><td>Medium</td><td>Only the moving preview updates during a drag. Measured with 8 modules before pull request 2.</td></tr></table></div>
 
-<h2>Open questions</h2>
-<p>None.</p>
-</body>
-</html>
+<h2>What can run at the same time</h2>
+<p>Tasks 1, 2, 3, 6, 7, 10 and 14 do not wait for anything. Once Task 13 is done, most panel tasks use separate files. The grid tasks share the workspace store, so they run one after another.</p>
+</main>
+<script>
+const PLAN=[{"note": "", "n": "1", "name": "Status visuals", "mod": "status-visuals", "tasks": [{"i": "1", "t": "Make screen tests run", "z": "S", "d": [], "c": ["Tests for components, keys and focus run with `npm test`; today files ending `.test.tsx` are skipped without a word", "One component test is seen failing, then passing"], "v": "`npm test` lists the new file", "f": ["package.json", "package-lock.json", "vitest.config.ts", "src/renderer/components/workspace/WorkspaceTopBar.test.tsx"], "cp": null}, {"i": "2", "t": "Count today's words per panel", "z": "S", "d": [], "c": ["A page script counts visible words per panel in the demo, leaving out tooltips, closed menus and screen-reader text", "The count for `main` is saved, with the Transparency feed cleared", "It opens all panels from one fixed old-style layout, so it still works after the grid changes"], "v": "Run it twice in the browser: same numbers. No new package", "f": ["scripts/count-words.js", "spec/word-baseline.json"], "cp": null}, {"i": "3", "t": "Give status colours their own tokens", "z": "M", "d": [], "c": ["Personal colours never change a status colour", "A test proves 3:1 for marks and 4.5:1 for text on every panel background in all eight themes", "Inactive Terminals are no longer faded", "With reduced motion on, nothing animates"], "v": "New contrast test fails first; look at all themes", "f": ["src/renderer/index.css", "tailwind.config.js", "src/renderer/App.tsx", "src/renderer/components/workspace/WorkspaceShell.tsx", "src/renderer/themeColors.test.ts"], "cp": null}, {"i": "4", "t": "Draw the eight status marks", "z": "S", "d": ["1", "3"], "c": ["Each state has its own outline and a name for screen readers", "A grey sheet shows all eight at 14 px, normal and Retina"], "v": "**You approve the grey sheet** before any panel uses the marks", "f": ["package.json", "src/renderer/components/visual/StatusMark.tsx", "src/renderer/components/visual/icons.ts", "src/renderer/components/visual/StatusMark.test.tsx", "package-lock.json"], "cp": "You approve the grey sheet"}, {"i": "5", "t": "Tooltips and icon buttons", "z": "M", "d": ["4"], "c": ["Opens on hover and keyboard focus, and is never clipped by a module", "One Escape closes one thing: unsaved Settings edits survive it", "A disabled button can be focused and says why it is disabled"], "v": "Component tests; try it by mouse and keyboard", "f": ["src/renderer/components/visual/Tooltip.tsx", "src/renderer/components/visual/IconButton.tsx", "src/renderer/components/visual/escapeOrder.ts", "src/renderer/components/Layout.tsx", "src/renderer/components/visual/Tooltip.test.tsx"], "cp": null}, {"i": "6", "t": "Checks that failed stop looking like \"stopped\"", "z": "M", "d": [], "c": ["Main reports running, not running or could not check, with the reason", "A stop counts only after a new check confirms it"], "v": "Failing tests first, for each of the four services", "f": ["src/main/services/serviceControl.ts", "src/main/services/serviceControl.test.ts", "src/renderer/electron.d.ts", "src/renderer/demo/fakeElectron.ts"], "cp": null}, {"i": "7", "t": "Monitor updates survive closing a panel", "z": "S", "d": [], "c": ["Closing Services no longer silences the rest of the window", "A reopened window gets updates again"], "v": "Failing test first", "f": ["src/main/watchdog/serviceWatchdog.ts", "src/main/watchdog/subscribers.test.ts", "src/main/main.ts"], "cp": null}, {"i": "8", "t": "One true state per service", "z": "M", "d": ["6", "7"], "c": ["Never checked is `unknown`, and a start error stays until resolved", "A failed model list is not \"no models\"", "The feed gets an entry only when a service changes", "All six services are covered, including Claude and Voice", "The check and the monitor are compared in one place: the newer wins, and a restart is `busy`"], "v": "State table tested row by row; 20 idle minutes add no entries", "f": ["src/renderer/stores/serviceStore.ts", "src/renderer/stores/types.ts", "src/renderer/services/serviceState.ts", "src/renderer/services/serviceState.test.ts", "src/renderer/hooks/useAppBootstrap.ts"], "cp": null}, {"i": "9", "t": "Request steps tell the truth", "z": "M", "d": ["8"], "c": ["Plan, Fabric, Model and Reply each show that request's own result", "Mode comes from the latest request only", "Each request has its own id, including the direct-to-model path"], "v": "Tests for complete, skipped, degraded and failed requests", "f": ["src/renderer/services/canonicalChainService.ts", "src/renderer/stores/traceStore.ts", "src/renderer/services/flowSteps.ts", "src/renderer/services/flowSteps.test.ts", "src/renderer/components/MessageInput.tsx"], "cp": "Services and requests tell the truth"}, {"i": "10", "t": "Notices have a severity", "z": "S", "d": [], "c": ["\"Created page\" is information, not a fault", "Clearing notices also clears old panel failures"], "v": "Store tests", "f": ["src/renderer/stores/workspaceStore.ts", "src/renderer/components/workspace/WorkspaceShell.tsx", "src/renderer/stores/workspaceStore.test.ts"], "cp": null}, {"i": "11", "t": "Gauge, meter and request flow", "z": "S", "d": ["4", "9"], "c": ["Handles zero, missing and over-limit values", "Exact numbers stay visible"], "v": "Tests for each edge value", "f": ["src/renderer/components/visual/Gauge.tsx", "src/renderer/components/visual/RequestFlow.tsx", "src/renderer/components/visual/gaugeValue.ts", "src/renderer/components/visual/gaugeValue.test.ts"], "cp": "Shared parts ready"}, {"i": "12", "t": "Demo can show every state", "z": "M", "d": ["8"], "c": ["`?demo=unknown`, `degraded` and `failed` work, including monitor data", "The demo check runs before each push and in CI"], "v": "`npm run test:demo`; open each one", "f": ["src/renderer/demo/fakeElectron.ts", "src/renderer/demo/fakeElectron.check.ts", ".githooks/pre-push", ".github/workflows/ci.yml"], "cp": null}, {"i": "13", "t": "Services panel, the first real use", "z": "M", "d": ["5", "7", "8", "12"], "c": ["One tile per service with mark, name, controls and monitor state", "Words fall by half; errors and warnings stay visible", "Lint bans `title=`, direct icon imports and window breakpoints in converted files, without switching off today's rule", "The old dot that pulses while healthy is deleted"], "v": "All four demo states at three widths", "f": ["src/renderer/components/workspace/ServicePanel.tsx", "src/renderer/components/services/ServiceCard.tsx", ".eslintrc.cjs", "src/renderer/lintRules.test.ts", "src/renderer/components/services/StatusIndicator.tsx"], "cp": "Pull request 1: review, `/a11y`, `/ship-checklist`"}]}, {"note": "", "n": "2", "name": "Snap grid", "mod": "workspace-dock", "tasks": [{"i": "14", "t": "Grid maths", "z": "M", "d": [], "c": ["Crossing, pushing, swapping, Tidy and first gap match the spec", "1,000s of random drags: no overlap, nothing lost, nothing off the sides"], "v": "Property tests, seen failing first", "f": ["src/renderer/workspace/gridGeometry.ts", "src/renderer/workspace/gridGeometry.test.ts"], "cp": null}, {"i": "15", "t": "Convert saved layouts", "z": "M", "d": ["14"], "c": ["Every 1\u00d71 to 8\u00d78 layout converts with nothing lost", "Damaged entries never affect the rest", "The old data is never written to"], "v": "**You review this one: it changes stored data.** Also run on a copy of your real layout", "f": ["src/renderer/workspace/layoutStorage.ts", "src/renderer/workspace/layoutStorage.test.ts"], "cp": "You review the layout conversion"}, {"i": "16", "t": "Switch the workspace to the new grid", "z": "L", "d": ["10", "15"], "c": ["Your pages open in the new grid, with the same arrangement", "A new module always finds a place and scrolls into view; the \"grid is full\" alert is gone", "Rows and Columns steppers and the button in every empty cell are gone, and the old handles already use the new grid maths"], "v": "Store tests, updated demo check; open the demo with an old saved layout. Larger than the rest because these files must change together", "f": ["src/renderer/stores/workspaceStore.ts", "src/renderer/stores/workspaceStore.test.ts", "src/renderer/workspace/types.ts", "src/renderer/workspace/presets.ts", "src/renderer/components/workspace/WorkspaceShell.tsx", "src/renderer/components/workspace/WorkspaceTopBar.tsx", "src/renderer/components/Layout.tsx", "src/renderer/demo/fakeElectron.ts", "src/renderer/demo/fakeElectron.check.ts"], "cp": null}, {"i": "17", "t": "Unreadable data and layout files", "z": "M", "d": ["16"], "c": ["If nothing can be read, ARCOS offers Try again or Start empty, and saves nothing before that", "Skipped entries are named", "Exports are version 2; version 1 files are converted on import"], "v": "Tests with damaged data and with both file versions", "f": ["src/renderer/stores/workspaceStore.ts", "src/renderer/stores/workspaceStore.test.ts", "src/renderer/workspace/layoutStorage.ts", "src/renderer/components/workspace/LayoutRecovery.tsx", "src/renderer/components/workspace/WorkspaceShell.tsx"], "cp": "Old layouts, damaged data and layout files all open"}, {"i": "18", "t": "Drag to move, swap and resize", "z": "M", "d": ["1", "16"], "c": ["Whole title bar moves; all edges and corners resize; right corner crosses to the left", "The module follows the pointer and an outline shows the landing spot", "A Terminal keeps its draft, scroll and running reply", "Dragging near the top or bottom edge scrolls the page"], "v": "Component tests; drag every handle in a full window", "f": ["src/renderer/hooks/useGridGesture.ts", "src/renderer/hooks/useGridGesture.test.tsx", "src/renderer/components/workspace/GridModule.tsx", "src/renderer/components/workspace/WorkspaceShell.tsx"], "cp": "The drag you asked for works in the app"}, {"i": "19", "t": "Cancel and undo", "z": "M", "d": ["18"], "c": ["Escape, lost pointer or any other layout change restores the start", "Undo never adds or removes a Terminal, or changes a chat or title"], "v": "Tests for New Terminal, next page and module shortcuts during a drag", "f": ["src/renderer/stores/workspaceStore.ts", "src/renderer/workspace/undo.ts", "src/renderer/workspace/undo.test.ts", "src/renderer/hooks/useGridGesture.ts"], "cp": null}, {"i": "20", "t": "Undo button and menu item", "z": "S", "d": ["19"], "c": ["The top bar button and Option+Cmd+Z undo the last layout change", "Cmd+Z still undoes typing"], "v": "In the real app: the demo has no native menu", "f": ["src/main/windows/appMenu.ts", "src/preload/preload.ts", "src/renderer/components/Layout.tsx", "src/renderer/components/workspace/WorkspaceTopBar.tsx"], "cp": null}, {"i": "21", "t": "Arrange by keyboard", "z": "M", "d": ["19"], "c": ["Enter, arrows, Shift+arrows, Enter or Escape do everything the mouse can", "Focus is never lost when a module appears or goes", "Settings refuses shortcuts ARCOS already uses", "Each result is announced to screen readers"], "v": "Component tests for each key; try it with VoiceOver", "f": ["src/renderer/hooks/useGridGesture.ts", "src/renderer/components/workspace/GridModule.tsx", "src/renderer/components/Layout.tsx", "src/renderer/components/settings/SettingsPanel.tsx", "src/renderer/hooks/useGridGesture.test.tsx"], "cp": "Full arranging by mouse and keyboard"}, {"i": "22", "t": "Add and Tidy", "z": "M", "d": ["5", "20"], "c": ["One searchable Add list, plus \"+\" on empty space", "Tidy closes gaps"], "v": "Add, tidy and undo in the demo", "f": ["src/renderer/components/workspace/AddModuleMenu.tsx", "src/renderer/components/workspace/WorkspaceTopBar.tsx", "src/renderer/components/workspace/WorkspaceShell.tsx"], "cp": null}, {"i": "23", "t": "Detached windows stop overwriting", "z": "M", "d": ["16"], "c": ["A detached window never saves an old layout over a new one", "Windows never jump to the front while you work", "Re-docking always succeeds"], "v": "Tests first; then two windows in the real app", "f": ["src/renderer/components/Layout.tsx", "src/renderer/components/workspace/DetachedPanelWindow.tsx", "src/renderer/stores/workspaceStore.ts", "src/main/windows/windowManager.ts", "src/main/windows/windowManager.test.ts"], "cp": null}, {"i": "24", "t": "Check files and ask before replacing", "z": "S", "d": ["17"], "c": ["Files are checked field by field, and a bad one gives a reason", "Reset, open and import ask before replacing a page"], "v": "Tests with broken files; cancel each question", "f": ["src/renderer/workspace/layoutStorage.ts", "src/renderer/stores/workspaceStore.ts", "src/renderer/workspace/confirmReset.ts", "src/renderer/components/workspace/WorkspaceTopBar.tsx"], "cp": null}, {"i": "25", "t": "Hestia uses the same grid", "z": "M", "d": ["18"], "c": ["Widgets resize and never overlap", "Saved widget choices are kept"], "v": "Conversion test with nine overlapping widgets", "f": ["src/renderer/components/workspace/HestiaPanel.tsx", "src/renderer/workspace/hestiaLayout.ts", "src/renderer/workspace/hestiaLayout.test.ts"], "cp": "Pull request 2: real app run, 60 frames a second, review, `/a11y`, `/ship-checklist`"}]}, {"note": "Every task here also runs `scripts/count-words.js` and meets its panel's target, lists the sentences it removed, and adds its files to the lint rules in `.eslintrc.cjs`.", "n": "3", "name": "Panels", "mod": "visual-panels", "tasks": [{"i": "26", "t": "Top bar and health strip", "z": "M", "d": ["8", "22", "23"], "c": ["Six services, each with a popover: what was checked, the fix, and controls", "Hover and clicks work in the real app, where the bar also drags the window", "Detached panels with partial data say \"this window only\""], "v": "Four demo states, then Electron", "f": ["src/renderer/components/workspace/WorkspaceTopBar.tsx", "src/renderer/components/workspace/HealthStrip.tsx", "src/renderer/components/workspace/HealthStrip.test.tsx", "src/renderer/components/workspace/DetachedPanelWindow.tsx"], "cp": null}, {"i": "27", "t": "Terminal", "z": "M", "d": ["11"], "c": ["Idle, busy, done and failed look different", "Token meter; queue count only on its own chat"], "v": "Send normal, degraded and failed requests", "f": ["src/renderer/components/ChatArea.tsx", "src/renderer/components/MessageInput.tsx", "src/renderer/components/messages/AssistantMessage.tsx", "src/renderer/components/messages/CopyButton.tsx", "src/renderer/utils/routing.ts"], "cp": null}, {"i": "28", "t": "Routing and Transparency", "z": "M", "d": ["11"], "c": ["Request flow, budget gauge and token meter", "Feed is a timeline; errors and next steps stay open", "The fixed \"confidence\" number is gone", "History no longer shows it either; old logs still open"], "v": "Four demo states at three widths", "f": ["src/renderer/components/workspace/RoutingPanel.tsx", "src/renderer/components/workspace/TracePanel.tsx", "src/renderer/components/workspace/HistoryPanel.tsx"], "cp": "Main screens done: you look before the rest follow"}, {"i": "29", "t": "Prompt Inspector", "z": "M", "d": ["11"], "c": ["One bar shows what fills the prompt, marked as an estimate", "The \"Extended Thinking\" line and its unused setting are gone, and old settings still load"], "v": "Settings test with an old saved file; demo", "f": ["src/renderer/components/workspace/PromptInspectorPanel.tsx", "src/renderer/stores/settingsStore.ts", "src/renderer/stores/types.ts", "src/renderer/components/MessageInput.tsx", "src/renderer/services/chatService.ts"], "cp": null}, {"i": "30", "t": "Analytics and Weekly Digest", "z": "M", "d": ["11"], "c": ["Daily and per-model spend bars", "`$0.500m` is fixed once, in the shared money helper", "\"This week\" counts this week, not everything loaded"], "v": "Tests for money text and week totals", "f": ["src/renderer/components/cost/AnalyticsPanel.tsx", "src/renderer/components/history/WeeklyDigest.tsx", "src/renderer/utils/formatCurrency.ts", "src/renderer/utils/formatCurrency.test.ts", "src/renderer/stores/costStore.ts"], "cp": null}, {"i": "31", "t": "Tools", "z": "M", "d": ["13"], "c": ["A sample list is labelled when Fabric is missing", "Install plugin works here"], "v": "Fabric present and missing", "f": ["src/renderer/components/workspace/ToolsPanel.tsx", "src/renderer/stores/toolExecutionStore.ts"], "cp": "Screens checked in four states"}, {"i": "32", "t": "Memory and History", "z": "M", "d": ["13"], "c": ["Dash, not 0, when offline", "Empty, loading and failed look different"], "v": "Each state in the demo", "f": ["src/renderer/components/workspace/MemoryWorkspacePanel.tsx", "src/renderer/components/memory/MemoryPanel.tsx", "src/renderer/components/workspace/HistoryPanel.tsx", "src/renderer/components/history/SessionHistoryPanel.tsx"], "cp": null}, {"i": "33", "t": "Automation and Discord", "z": "M", "d": ["13"], "c": ["Hooks show as declared, not as running", "Failed sends show an error; unsaved settings are marked"], "v": "Demo data for both", "f": ["src/renderer/components/workspace/HooksPanel.tsx", "src/renderer/components/workspace/DiscordPanel.tsx", "src/renderer/demo/fakeElectron.ts"], "cp": null}, {"i": "34", "t": "Dev Tools, audits and updates", "z": "M", "d": ["13"], "c": ["No repository reads as not checked, never as clean", "Installed is never shown as up to date"], "v": "Tests for missing repository and failed git", "f": ["src/renderer/components/workspace/CodingRuntimePanel.tsx", "src/renderer/components/workspace/AuditPanel.tsx", "src/renderer/components/workspace/PlatformUpdatesPanel.tsx", "src/main/services/codingRuntimeStatus.ts", "src/renderer/demo/fakeElectron.ts"], "cp": "Screens checked in four states"}, {"i": "35", "t": "Hestia gauges", "z": "M", "d": ["11", "25"], "c": ["A failed reading never draws a gauge", "Old readings show their age"], "v": "Normal, waiting and failed readings", "f": ["src/renderer/components/workspace/HestiaPanel.tsx", "src/renderer/demo/fakeElectron.ts"], "cp": null}, {"i": "36", "t": "Models", "z": "M", "d": ["13"], "c": ["Complete only when Ollama confirms it; refusals are shown", "Delete asks first"], "v": "Failing tests first for early end and refusal", "f": ["src/renderer/components/models/ModelManager.tsx", "src/main/ipc/modelStreamingIpc.ts", "src/main/ipc/ipc.test.ts"], "cp": null}, {"i": "37", "t": "Settings", "z": "M", "d": ["13"], "c": ["Icon tabs, swatches, key caps and an unsaved mark", "Routing style returns; Haiku and Opus are listed", "Reset and Clear key ask first", "The \"Start Ollama automatically\" switch is gone", "A colour that is too faint gives a warning"], "v": "Change, cancel and save each kind of setting", "f": ["src/renderer/components/settings/SettingsPanel.tsx", "src/renderer/components/settings/ApiKeyInput.tsx", "src/renderer/stores/settingsStore.ts", "src/renderer/stores/types.ts"], "cp": null}, {"i": "38", "t": "Error Log, bug report and small screens", "z": "M", "d": ["13"], "c": ["Saved on this computer is not called submitted", "Recovery steps name commands that exist", "Level marks filter the log; Clear asks first"], "v": "Tests for both bug report results", "f": ["src/renderer/components/debug/ErrorLogPanel.tsx", "src/renderer/components/debug/BugReportDialog.tsx", "src/renderer/components/StartupSequence.tsx", "src/renderer/components/workspace/PanelErrorBoundary.tsx", "src/main/watchdog/recoveryRecipes.ts"], "cp": null}, {"i": "39", "t": "Remove what nothing uses", "z": "S", "d": ["27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38"], "c": ["Six unused components are deleted", "Word targets are met, and every removed sentence is mapped", "The lint rules cover every component folder"], "v": "Word script against the baseline; full checks", "f": ["src/renderer/components/patterns/PatternSelector.tsx", "src/renderer/components/plugins/PluginPicker.tsx", "src/renderer/components/models/{ModelDropdown,ModelSelector,RoutingIndicator}.tsx", "src/renderer/components/cost/CostIndicator.tsx", ".eslintrc.cjs", "src/renderer/lintRules.test.ts"], "cp": "Pull request 3: review, `/a11y`, `/ship-checklist`"}]}],$=i=>document.getElementById(i),esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;'),md=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+const SH={ok:'<circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7 12l3.5 3.5L17 9" stroke="#0f1114" stroke-width="3" fill="none"/>',warn:'<path d="M12 1.5L23.5 22H.5z" fill="currentColor"/><path d="M12 9v6M12 18v.5" stroke="#0f1114" stroke-width="3"/>',bad:'<path d="M7 1h10l6 6v10l-6 6H7l-6-6V7z" fill="currentColor"/><path d="M8 8l8 8M16 8l-8 8" stroke="#0f1114" stroke-width="3"/>',off:'<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M8 12h8" stroke="currentColor" stroke-width="3"/>',unk:'<path d="M7 8a5 5 0 1 1 7 4.500c-1.500.8-2 1.500-2 3M12 20v.5" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/>'};
+const NM={ok:'Working',warn:'Degraded',bad:'Failed',off:'Not running',unk:'Not checked yet'},mark=(s,z=18)=>`<svg class="${s}" width="${z}" height="${z}" viewBox="0 0 24 24" role="img" aria-label="${NM[s]}">${SH[s]}</svg>`;
+const press=(box,i)=>[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',i==j));
+const SIT=[['All working',['ok','ok','ok','ok'],['ok','ok','ok'],['','',''],'Online'],['Fabric failed',['ok','bad','warn','ok'],['ok','bad','ok'],['','Command returned an error. Run fabric --version in a terminal.',''],'Online'],['Just started',['unk','unk','unk','unk'],['unk','unk','unk'],['Checking soon','Checking soon','Checking soon'],'Offline']];
+SIT.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s[0];b.onclick=()=>sit(i);$('sit').append(b)});
+function sit(i){press($('sit'),i);const s=SIT[i];
+$('old').innerHTML=`<div><b>Chain Path</b>${['openclaw plus fabric','degraded fallback','unknown'][i]}</div><div><b>Ollama</b>${s[4]}</div><div><b>Fabric</b>${i?'Stopped':'Running'}</div><p>Chain Path: the route the latest request took through ARCOS. Request Tokens: estimated tokens used out of the model's limit, then tokens left.</p><p>Recent Decisions shows the last recorded routing choices. Confidence is ARCOS's internal certainty score for that decision, not a model quality score.</p>${i==2?'<p>"Offline" and "Stopped" here are wrong: nothing has been checked yet.</p>':''}`;
+$('new').innerHTML=(i==2?'<p class="note">No request yet</p>':`<div class="flow">${['Plan','Fabric','Model','Reply'].map((n,j)=>(j?'<i></i>':'')+`<div class="node">${mark(s[1][j],26)}${n}</div>`).join('')}</div>`)+['OpenClaw','Fabric','Ollama'].map((n,j)=>`<div class="tile">${mark(s[2][j])}<span>${n}</span><small>${s[3][j]}</small></div>`).join('')}
+// the drag: module spans 30%..70%, pointer starts at 70% and ends at 4%
+function at(p){const a=30,b=70,x=70-66*p/100,m=$('mv');let l=a,r=Math.max(x,a+12.5),t='Pulling left: the module gets narrower';if(x<a){l=x;r=b;t='Past the left edge: the right side is back, and the left side follows'}if(!p)t='Start';m.style.cssText=`left:${l}%;width:${r-l}%;top:0;height:86%`;$('ptr').style.cssText=`left:${x}%;top:86%`;$('say').textContent=t;$('scrub').value=p}
+let raf;$('scrub').oninput=e=>{cancelAnimationFrame(raf);at(+e.target.value)};
+$('play').onclick=()=>{cancelAnimationFrame(raf);if(matchMedia('(prefers-reduced-motion:reduce)').matches)return at(100);const t0=performance.now(),f=t=>{const p=Math.min(100,(t-t0)/28);at(p);if(p<100)raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)};at(0);
+const L=[['4 columns, 2 rows',4,2,[['Terminal',1,1,2,2],['Routing',3,1,1,2],['Transparency',4,1,1,2]]],['5 columns, 3 rows',5,3,[['Terminal',1,1,2,3],['Routing',3,1,1,2],['Services',3,3,1,1],['Transparency',4,1,2,3]]],['3 columns with a gap',3,3,[['Terminal',1,1,1,2],['Routing',3,1,1,1],['Hestia',2,2,2,2]]]];
+L.forEach((l,i)=>{const b=document.createElement('button');b.textContent=l[0];b.onclick=()=>conv(i);$('conv').append(b)});
+function conv(i){press($('conv'),i);const[,Cc,R,ms]=L[i],T=Math.max(32,5*R),d=(l,t,w,h,n)=>`<div class="mod" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%">${n}</div>`;
+$('c1').innerHTML=ms.map(([n,c,r,w,h])=>d((c-1)/Cc*100,(r-1)/R*100,w/Cc*100,h/R*100,`${n}<br><span class="note">${w} × ${h}</span>`)).join('');
+$('c2').innerHTML=ms.map(([n,c,r,w,h])=>{const a=Math.round((c-1)*24/Cc),b=Math.round((c-1+w)*24/Cc),e=Math.round((r-1)*T/R),f=Math.round((r-1+h)*T/R);return d(a/24*100,e/T*100,(b-a)/24*100,(f-e)/T*100,`${n}<br><span class="note">${b-a} × ${f-e}</span>`)}).join('')}
+const ALL=PLAN.flatMap(p=>p.tasks);
+$('tasks').innerHTML=PLAN.map(p=>`<div class="pr"><h3>Pull request ${p.n}: ${p.name}</h3>${p.note?`<p class="note">${md(p.note)}</p>`:''}<div class="line">${p.tasks.map(t=>`<button data-t="${t.i}">${t.i}. ${esc(t.t)}</button>${t.cp?`<div class="cp ${/^You|you look/.test(t.cp)||/: you/.test(t.cp)||/^Pull/.test(t.cp)?'you':''}">${md(t.cp)}</div>`:''}`).join('')}</div></div>`).join('');
+$('tasks').onclick=e=>{const b=e.target.closest('[data-t]');if(b)pick(b.dataset.t)};
+function pick(i){const t=ALL.find(x=>x.i==i),w=ALL.filter(x=>x.d.includes(i)).map(x=>x.i);document.querySelectorAll('[data-t]').forEach(b=>{const k=b.dataset.t;b.setAttribute('aria-pressed',k==i);b.className=t.d.includes(k)?'need':w.includes(k)?'next':''});
+$('detail').innerHTML=`<h3>Task ${t.i}, size ${t.z}</h3><b>${esc(t.t)}</b><ul>${t.c.map(c=>`<li>${md(c)}</li>`).join('')}</ul><p>Check: ${md(t.v)}</p><p>Needs: ${t.d.join(', ')||'nothing'}. Waiting for it: ${w.join(', ')||'nothing'}.</p><p class="note">${t.f.map(f=>`<code>${esc(f)}</code>`).join(' ')}</p>`}
+sit(1);conv(0);pick('1');
+</script></body></html>

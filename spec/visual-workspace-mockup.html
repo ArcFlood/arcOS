@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARCOS visual workspace: throwaway mockup</title>
+<!-- PROTOTYPE. For choosing a direction only. Nothing here ships. -->
+<style>
+:root{--bg0:#0f1114;--bg1:#15191e;--bg2:#1b2128;--bg3:#232a33;--line:#313944;--line2:#46515e;--text:#e6edf5;--mute:#a3afbb;--acc:#b7c4d0;--ok:#61c08c;--warn:#d4a25a;--bad:#e08a8d;--off:#8793a0}
+*{box-sizing:border-box}
+body{margin:0;user-select:none;-webkit-user-select:none;height:100vh;display:flex;flex-direction:column;background:var(--bg0);color:var(--text);font:13px/1.45 'IBM Plex Sans','Avenir Next',-apple-system,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+svg{display:block;flex:none}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.off{color:var(--off)}.busy{color:var(--acc)}
+#proto{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:7px 14px;background:#2a2417;border-bottom:1px solid #5b4b25;color:#ecd9ae;font-size:12px}
+#proto .seg{display:inline-flex;border:1px solid #6d5a2d;border-radius:6px;overflow:hidden}
+#proto .seg button{padding:3px 10px}#proto .seg button[aria-pressed=true]{background:#6d5a2d;color:#fff}
+header.top{display:flex;align-items:center;gap:16px;padding:8px 14px;background:var(--bg2);border-bottom:1px solid var(--line2)}
+header.top b{font-size:15px}
+.strip{display:flex;gap:2px;margin:0 auto}
+.svc{position:relative;display:grid;place-items:center;width:38px;height:32px;border-radius:7px;color:var(--text)}
+.svc:hover,.ib:hover{background:var(--bg3)}
+.svc .st{position:absolute;right:3px;bottom:1px;background:var(--bg2);border-radius:50%}
+.ib{display:grid;place-items:center;min-width:26px;height:26px;border-radius:6px;color:var(--mute)}
+.ib:hover{color:var(--text)}.ib:disabled{opacity:.35;cursor:default}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden}
+.split{display:flex;width:100%;height:100%;min-width:0;min-height:0}.split.col{flex-direction:column}
+.cell{min-width:0;min-height:0;overflow:hidden}
+.div{position:relative;flex:0 0 5px;background:var(--bg0);cursor:col-resize;touch-action:none}
+.split.col>.div{cursor:row-resize}
+.div::after{content:"";position:absolute;inset:-4px}
+.div::before{content:"";position:absolute;inset:0;margin:auto;width:3px;height:34px;border-radius:2px;background:var(--line2)}
+.split.col>.div::before{width:34px;height:3px}
+.div:hover,.div.on,.div:focus-visible{background:var(--acc)}
+.pane{display:flex;flex-direction:column;width:100%;height:100%;background:var(--bg1);overflow:hidden}
+.bar{display:flex;align-items:center;gap:2px;height:34px;padding:0 5px;background:var(--bg2);border-bottom:1px solid var(--line);flex:none}
+.tab{display:flex;align-items:center;gap:7px;height:27px;padding:0 10px;border-radius:6px;color:var(--mute);cursor:grab;touch-action:none;white-space:nowrap;overflow:hidden;min-width:34px}
+.tab[aria-selected=true]{background:var(--bg3);color:var(--text)}
+.tab span{overflow:hidden;text-overflow:ellipsis}
+.grow{flex:1}
+.body{flex:1;overflow:auto;padding:12px;min-height:0;container-type:inline-size}
+#drop{position:absolute;display:none;background:rgba(183,196,208,.2);border:2px solid var(--acc);border-radius:6px;pointer-events:none;transition:all .09s;z-index:5}
+#ghost{position:fixed;display:none;z-index:9;pointer-events:none;padding:5px 11px;border-radius:6px;background:var(--bg3);border:1px solid var(--acc)}
+#tip{position:fixed;display:none;z-index:20;max-width:270px;padding:7px 10px;border-radius:7px;background:#05070a;border:1px solid var(--line2);font-size:12px;pointer-events:none;white-space:pre-line}
+.card{border:1px solid var(--line);border-radius:9px;background:var(--bg0);padding:11px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px}.wrap{flex-wrap:wrap}
+.flow{display:flex;align-items:center}
+.node{display:grid;justify-items:center;gap:4px;font-size:11px;color:var(--mute);min-width:0}
+.node i{position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:2px solid currentColor;background:var(--bg1)}
+.node i .st{position:absolute;right:-6px;bottom:-5px;background:var(--bg0);border-radius:50%}
+.link{flex:1;min-width:6px;height:2px;background:var(--line2);margin-bottom:20px}.link.ok{background:var(--ok)}.link.warn{background:repeating-linear-gradient(90deg,var(--warn) 0 4px,transparent 4px 8px)}
+@container (max-width:190px){.node em{display:none}.link{margin-bottom:0}}
+.node em{font-style:normal}@container (max-width:170px){.flow{flex-wrap:wrap;gap:10px;justify-content:center}.flow .link{display:none}}
+.meter{flex:1;height:8px;border-radius:4px;background:var(--bg3);overflow:hidden;min-width:40px}.meter u{display:block;height:100%;background:var(--acc)}
+.num{font-variant-numeric:tabular-nums}
+.ev{display:flex;gap:9px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--bg3)}
+.ev span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev time{color:var(--mute);font-size:11px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:8px}
+.tile{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:8px;background:var(--bg0)}
+.tile.bad{border-color:var(--bad)}.tile.warn{border-color:var(--warn)}.tile b{flex:1;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis}
+.msg{max-width:52ch;margin-bottom:12px}.me{margin-left:auto;width:fit-content;background:var(--bg3);padding:8px 12px;border-radius:10px}
+.gmod{position:absolute;border:1px solid var(--line);border-radius:7px;overflow:hidden;transition:left .12s,top .12s,width .12s,height .12s}
+.gmod.live{z-index:3;opacity:.9;border-color:var(--acc)}
+.gmod .tab{cursor:inherit}.grab{cursor:grab;touch-action:none}.gmod.live .grab{cursor:grabbing}
+.gmod.live{transition:none;box-shadow:0 10px 30px #000a}
+#land{position:absolute;display:none;border:2px dashed var(--acc);border-radius:7px;background:rgba(183,196,208,.1);transition:all .08s}
+.h{position:absolute;touch-action:none}.h-n,.h-s{left:12px;right:12px;height:7px;cursor:ns-resize}.h-e,.h-w{top:12px;bottom:12px;width:7px;cursor:ew-resize}
+.h-n,.h-ne,.h-nw{top:0}.h-s,.h-se,.h-sw{bottom:0}.h-e,.h-ne,.h-se{right:0}.h-w,.h-nw,.h-sw{left:0}
+.h-ne,.h-nw,.h-se,.h-sw{width:14px;height:14px}.h-nw,.h-se{cursor:nwse-resize}.h-ne,.h-sw{cursor:nesw-resize}
+.h-se{width:20px;height:20px;border-right:3px solid var(--line2);border-bottom:3px solid var(--line2);border-radius:0 0 7px 0}
+.gmod:hover{border-color:var(--line2)}.h:hover{background:rgba(183,196,208,.35)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="proto">
+  <strong>Mockup</strong>
+  <span class="seg" role="group" aria-label="Grid direction"><button data-g="dock">Docked splits</button><button data-g="snap">Snap grid (chosen)</button></span>
+  <span class="seg" role="group" aria-label="Sample state"><button data-s="ok">All working</button><button data-s="warn">Something broken</button></span>
+  <span id="hint"></span>
+</div>
+<header class="top"><b>ARCOS</b><div class="strip" id="strip"></div>
+<button class="ib" id="undo" aria-label="Undo last layout change" data-tip="Undo last layout change"></button><button class="ib" id="tidy" aria-label="Tidy: close the gaps" data-tip="Tidy: close the gaps"></button><button class="ib" id="reset" aria-label="Put the sample layout back" data-tip="Put the sample layout back"></button></header>
+<main id="stage"></main>
+<div id="ghost"></div><div id="tip" role="tooltip"></div>
+<script>
+const P={term:'M4 6l5 5-5 5M12 17h8',route:'M5 19V9a4 4 0 014-4h10M15 1l4 4-4 4M5 12h8',pulse:'M2 12h5l3-8 4 16 3-8h5',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+claw:'M12 3v6M6 6c0 8 2 12 6 15 4-3 6-7 6-15',fab:'M4 7h16M4 12h16M4 17h16M8 4v16M16 4v16',cpu:'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
+cloud:'M7 18a4 4 0 010-8 5 5 0 019.6-1A4.5 4.5 0 0117 18z',mem:'M12 4c4 0 7 1 7 3s-3 3-7 3-7-1-7-3 3-3 7-3zM5 7v10c0 2 3 3 7 3s7-1 7-3V7M5 12c0 2 3 3 7 3s7-1 7-3',
+voice:'M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 010 6',reply:'M4 5h16v11H9l-5 4z',play:'M8 5l11 7-11 7z',stop:'M7 7h10v10H7z',undo:'M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4',reset:'M5 5v5h5M5.5 10A7 7 0 1112 19',x:'M6 6l12 12M18 6L6 18',tidy:'M4 4h16M12 20V9M8 13l4-4 4 4'};
+const ico=(n,s=17)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+// Every state has its own shape, so colour is never the only cue.
+const ST={ok:['M7 12l3.5 3.5L17 9','Working'],warn:['M12 7v6M12 16.5v.1','Degraded'],bad:['M8 8l8 8M16 8l-8 8','Failed'],off:['M8 12h8','Not set up']};
+const st=(s,z=14)=>{const shape=s=='warn'?'<path d="M12 2L23 21H1z" fill="currentColor"/>':s=='bad'?'<path d="M7 1h10l6 6v10l-6 6H7l-6-6V7z" fill="currentColor"/>':s=='off'?'<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/>':'<circle cx="12" cy="12" r="11" fill="currentColor"/>';
+return `<svg class="st ${s}" width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true">${shape}<path d="${ST[s][0]}" fill="none" stroke="${s=='off'?'currentColor':'#0b0d10'}" stroke-width="3" stroke-linecap="round"/></svg>`};
+const ring=(v,label,cls='busy',z=46)=>`<svg class="${cls}" width="${z}" height="${z}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="#2c3440" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="${v} 100" pathLength="100" transform="rotate(-90 20 20)"/><text x="20" y="24" text-anchor="middle" font-size="10" fill="#e6edf5">${label}</text></svg>`;
+const tip=t=>`data-tip="${t}" aria-label="${t.replace(/\n/g,'. ')}"`;
+let state='ok',mode='snap';
+const svcs=()=>[['claw','OpenClaw','ok','Plans each request'],['fab','Fabric',state=='ok'?'ok':'bad',state=='ok'?'Runs text patterns':'Command not found or not working.'],['cpu','Ollama',state=='ok'?'ok':'warn',state=='ok'?'Process found. 1 chat model installed.':'Process found, but no chat model is installed.'],['cloud','Claude','off','No API key. Click to add one.'],['mem','Memory','ok','Service responded'],['voice','Voice','off','No ElevenLabs key. Click to add one.']];
+const node=(i,n,s,t)=>`<button class="node ${s}" ${tip(`${n}: ${ST[s][1]}\n${t}`)}><i>${ico(i)}${st(s)}</i><em>${n}</em></button>`;
+const M={
+term:['Terminal 1','term',()=>`<div class="msg me">Summarize today's notes</div><div class="msg">Three points, one decision and one next step.</div><div class="row">${state=='ok'?`<button ${tip('Reply complete\nPlan, Fabric and model all ran')}>${st('ok',16)}</button>`:`<button ${tip('Degraded reply\nFabric was skipped, so no pattern was applied')}>${st('warn',16)}</button>`}<button class="ib" ${tip('Model: qwen3:14b\nLocal, no cost')}>${ico('cpu')}</button></div>`],
+routing:['Routing','route',()=>`<div class="card"><div class="flow">${node('claw','Plan','ok','OpenClaw picked the route')}<div class="link ${state=='ok'?'ok':'warn'}"></div>${node('fab','Fabric',state=='ok'?'ok':'bad',state=='ok'?'Pattern: summarize':'Skipped after an error')}<div class="link ${state=='ok'?'ok':'warn'}"></div>${node('cpu','Model',state=='ok'?'ok':'warn','qwen3:14b, local')}<div class="link ok"></div>${node('reply','Reply','ok','Delivered in 2.1 s')}</div></div>
+<div class="card row wrap"><button ${tip('Monthly budget\n$4.20 of $15.00 spent')}>${ring(28,'28%')}</button><div class="grow"><div class="num">$4.20 <span style="color:var(--mute)">/ $15</span></div></div></div>
+<div class="card"><button class="row" style="width:100%" ${tip('Request tokens (estimate)\n6,100 used of 32,000. 25,900 left.')}>${ico('mem')}<span class="meter"><u style="width:19%"></u></span><span class="num">6.1k / 32k</span></button></div>
+${[['Summarize notes','Simple request, so ARCOS chose the local model.'],['Fix build error','Code request, so ARCOS chose the coding model.']].map(([q,w])=>`<div class="ev"><button class="busy" ${tip('Local model, free\n'+w)}>${ico('cpu')}</button><span>${q}</span><span class="num" style="color:var(--mute)">free</span></div>`).join('')}`],
+feed:['Transparency','pulse',()=>[['ok','Planned','OpenClaw returned a route','0.4s'],[state=='ok'?'ok':'bad',state=='ok'?'Fabric: summarize':'Fabric failed','Exit code and output would show here','0.9s'],[state=='ok'?'ok':'warn','Model replied','qwen3:14b','2.1s'],['ok','Saved','Written to history','2.2s']].map(([s,a,b,t])=>`<div class="ev"><button ${tip(`${ST[s][1]}\n${b}`)}>${st(s,16)}</button><span>${a}</span><time class="num">${t}</time></div>`).join('')],
+services:['Services','grid',()=>`<div class="tiles">${svcs().map(([i,n,s,t])=>`<div class="tile ${s}"><button ${tip(`${n}: ${ST[s][1]}\n${t}`)}>${st(s,16)}</button><b>${n}</b><button class="ib" ${tip(s=='ok'||s=='warn'?`Stop ${n}`:`Start ${n}`)}>${ico(s=='ok'||s=='warn'?'stop':'play',14)}</button></div>`).join('')}</div>`]};
+const stage=document.getElementById('stage'),drop=document.createElement('div');drop.id='drop';
+const ghost=document.getElementById('ghost');
+let tree,grid,hist=[];
+const fresh=()=>{tree={d:'row',s:[46,27,27],c:[{t:['term'],a:0},{t:['routing'],a:0},{d:'col',s:[55,45],c:[{t:['feed'],a:0},{t:['services'],a:0}]}]};grid={term:[6,0,8,24],routing:[14,0,5,24],feed:[19,0,5,11],services:[19,11,5,13]}};
+const snap=()=>{hist.push(JSON.stringify([tree,grid]));document.getElementById('undo').disabled=false};
+fresh();
+function render(){
+ stage.innerHTML='';document.getElementById('strip').innerHTML=svcs().map(([i,n,s,t])=>`<button class="svc" ${tip(`${n}: ${ST[s][1]}\n${t}`)}>${ico(i,19)}${st(s)}</button>`).join('');
+ document.querySelectorAll('[data-g]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g==mode));
+ document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s==state));
+ document.getElementById('hint').textContent=mode=='dock'?'Drag any divider. Double-click it to even out. Drag a tab to an edge to split, or to a middle to stack.':'Drag anywhere on a title bar to move, or onto another title bar to swap. Drag any edge or corner to resize. Try the bottom-right corner of Terminal: pull it left, across and past the left edge. Esc cancels.';
+ if(mode=='dock'){stage.append(view(tree));stage.append(drop)}else renderGrid();
+}
+function view(n){
+ if(n.t){const p=document.createElement('section');p.className='pane';p.node=n;
+  p.innerHTML=`<div class="bar" role="tablist">${n.t.map((k,i)=>`<button class="tab" role="tab" aria-selected="${i==n.a}" data-k="${k}" data-i="${i}">${ico(M[k][1],15)}<span>${M[k][0]}</span></button>`).join('')}<span class="grow"></span></div><div class="body">${M[n.t[n.a]][2]()}</div>`;
+  p.querySelectorAll('.tab').forEach(t=>{t.onclick=()=>{n.a=+t.dataset.i;render()};t.onpointerdown=e=>dragTab(e,t.dataset.k)});return p}
+ const el=document.createElement('div');el.className='split '+(n.d=='col'?'col':'');
+ const cells=n.c.map((c,i)=>{const x=document.createElement('div');x.className='cell';x.style.flex=`${n.s[i]} 1 0`;x.append(view(c));return x});
+ cells.forEach((c,i)=>{if(i){const d=document.createElement('div');d.className='div';d.tabIndex=0;d.setAttribute('role','separator');d.setAttribute('aria-label','Resize');d.setAttribute('aria-orientation',n.d=='col'?'horizontal':'vertical');
+  const set=(a)=>{const sum=n.s[i-1]+n.s[i];a=Math.max(8,Math.min(sum-8,a));n.s[i-1]=a;n.s[i]=sum-a;cells[i-1].style.flex=`${a} 1 0`;cells[i].style.flex=`${sum-a} 1 0`;d.setAttribute('aria-valuenow',Math.round(a/sum*100))};set(n.s[i-1]);
+  d.onpointerdown=e=>{snap();d.setPointerCapture(e.pointerId);d.classList.add('on');const v=n.d=='col',p0=v?e.clientY:e.clientX,a0=n.s[i-1],tot=n.s.reduce((x,y)=>x+y),size=v?el.clientHeight:el.clientWidth;
+   d.onpointermove=m=>set(a0+((v?m.clientY:m.clientX)-p0)/size*tot);d.onpointerup=d.onpointercancel=()=>{d.onpointermove=null;d.classList.remove('on')}};
+  d.ondblclick=()=>{snap();set((n.s[i-1]+n.s[i])/2)};
+  d.onkeydown=e=>{const k={ArrowLeft:-3,ArrowUp:-3,ArrowRight:3,ArrowDown:3}[e.key];if(k){e.preventDefault();snap();set(n.s[i-1]+k)}};el.append(d)}el.append(c)});
+ return el}
+function prune(n){if(n.t)return n.t.length?n:null;const c=[],s=[];n.c.forEach((x,i)=>{const y=prune(x);if(y){c.push(y);s.push(n.s[i])}});if(!c.length)return null;if(c.length==1)return c[0];n.c=c;n.s=s;return n}
+function dragTab(e,k){if(e.button)return;const x0=e.clientX,y0=e.clientY;let on=false,hit=null;
+ const mv=m=>{if(!on&&Math.hypot(m.clientX-x0,m.clientY-y0)<6)return;on=true;ghost.style.cssText=`display:block;left:${m.clientX+12}px;top:${m.clientY+10}px`;ghost.textContent=M[k][0];
+  const p=document.elementFromPoint(m.clientX,m.clientY)?.closest('.pane');hit=null;drop.style.display='none';if(!p||(p.node.t.length==1&&p.node.t[0]==k))return;
+  const r=p.getBoundingClientRect(),q=stage.getBoundingClientRect(),fx=(m.clientX-r.left)/r.width,fy=(m.clientY-r.top)/r.height;
+  const o=[['left',fx],['right',1-fx],['top',fy],['bottom',1-fy]].sort((a,b)=>a[1]-b[1])[0];const z=o[1]<.28&&m.clientY-r.top>34?o[0]:'mid';hit=[p.node,z];
+  const w=z=='left'||z=='right'?r.width/2:r.width,h=z=='top'||z=='bottom'?r.height/2:r.height;
+  drop.style.cssText=`display:block;left:${r.left-q.left+(z=='right'?w:0)}px;top:${r.top-q.top+(z=='bottom'?h:0)}px;width:${w}px;height:${h}px`};
+ const end=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('keydown',esc);ghost.style.display='none';drop.style.display='none'};
+ const esc=v=>{if(v.key=='Escape')end()};
+ const up=()=>{end();if(!hit)return;snap();const[n,z]=hit;(function rm(x){if(x.t){const i=x.t.indexOf(k);if(i>=0){x.t.splice(i,1);x.a=0}}else x.c.forEach(rm)})(tree);
+  if(z=='mid'){n.t.push(k);n.a=n.t.length-1}else{const old={t:n.t,a:n.a},nw={t:[k],a:0},f=z=='left'||z=='top';delete n.t;delete n.a;n.d=z=='left'||z=='right'?'row':'col';n.s=[50,50];n.c=f?[nw,old]:[old,nw]}
+  tree=prune(tree);render()};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('keydown',esc)}
+// Direction B: 24 columns, short rows. The module follows the pointer; the outline shows where it will land.
+const COLS=24,RH=24,GAP=6,MINW=3,MINH=5;
+const place=(el,[x,y,w,h])=>el.style.cssText=`left:calc(${x/COLS*100}% + ${GAP/2}px);top:${y*RH+GAP/2}px;width:calc(${w/COLS*100}% - ${GAP}px);height:${h*RH-GAP}px`;
+const over=(a,b)=>a[0]<b[0]+b[2]&&b[0]<a[0]+a[2]&&a[1]<b[1]+b[3]&&b[1]<a[1]+a[3];
+function push(k,up){const done=k?[k]:[];Object.keys(grid).filter(x=>x!=k).sort((a,b)=>grid[a][1]-grid[b][1]).forEach(o=>{let hit;if(up)grid[o][1]=0;while(hit=done.find(d=>over(grid[d],grid[o])))grid[o][1]=grid[hit][1]+grid[hit][3];done.push(o)})}
+// One axis of a resize, in pixels. Dragging an edge past the opposite edge puts the dragged edge back
+// and carries on from the opposite side, so a right-corner drag can fill space on the left.
+function span(side,a,b,d,min,max){
+ if(side>0){const p=b+d;return p<a&&a>0?[Math.max(0,p),b]:[a,Math.min(max,Math.max(p,a+min))]}
+ if(side<0){const p=a+d;return p>b&&b<max?[a,Math.min(max,p)]:[Math.max(0,Math.min(p,b-min)),b]}
+ return[a,b]}
+const HANDLES={n:[0,-1],s:[0,1],w:[-1,0],e:[1,0],nw:[-1,-1],ne:[1,-1],sw:[-1,1],se:[1,1]};
+function renderGrid(){stage.style.overflow='auto';const els={},land=document.createElement('div');land.id='land';stage.append(land);
+ for(const k in grid){const el=document.createElement('section');el.className='gmod';place(el,grid[k]);
+  el.innerHTML=`<div class="pane"><div class="bar grab"><div class="tab" aria-selected="true">${ico(M[k][1],15)}<span>${M[k][0]}</span></div></div><div class="body">${M[k][2]()}</div></div>${Object.keys(HANDLES).map(h=>`<div class="h h-${h}" data-h="${h}"></div>`).join('')}`;
+  els[k]=el;stage.append(el);
+  const start=(h,dir)=>h.onpointerdown=e=>{if(e.button||e.target.closest('button'))return;h.setPointerCapture(e.pointerId);
+   const before=JSON.stringify([tree,grid]),s=JSON.parse(JSON.stringify(grid)),g=s[k],cw=stage.clientWidth/COLS,W=stage.clientWidth,sc0=stage.scrollTop;
+   const r=[g[0]*cw,g[1]*RH,(g[0]+g[2])*cw,(g[1]+g[3])*RH];let moved=false;
+   const move=m=>{const dx=m.clientX-e.clientX,dy=m.clientY-e.clientY+stage.scrollTop-sc0;if(!moved&&Math.hypot(dx,dy)<4)return;moved=true;el.classList.add('live');
+    let x1,x2,y1,y2;
+    if(dir){[x1,x2]=span(dir[0],r[0],r[2],dx,MINW*cw,W);[y1,y2]=span(dir[1],r[1],r[3],dy,MINH*RH,1e6)}
+    else{x1=Math.max(0,Math.min(W-(r[2]-r[0]),r[0]+dx));x2=x1+r[2]-r[0];y1=Math.max(0,r[1]+dy);y2=y1+r[3]-r[1]}
+    el.style.cssText=`left:${x1+GAP/2}px;top:${y1+GAP/2}px;width:${x2-x1-GAP}px;height:${y2-y1-GAP}px`;
+    const cx=Math.round(x1/cw),cy=Math.round(y1/RH),c=dir?[cx,cy,Math.max(MINW,Math.round(x2/cw)-cx),Math.max(MINH,Math.round(y2/RH)-cy)]:[cx,cy,g[2],g[3]];
+    grid=JSON.parse(JSON.stringify(s));
+    const q=stage.getBoundingClientRect(),px=m.clientX-q.left,py=m.clientY-q.top+stage.scrollTop;
+    const other=!dir&&Object.keys(s).find(o=>o!=k&&px>=s[o][0]*cw&&px<(s[o][0]+s[o][2])*cw&&py>=s[o][1]*RH&&py<s[o][1]*RH+36);
+    if(other){c.splice(0,4,...s[other]);grid[k]=c;grid[other]=[...g]}else{grid[k]=c;push(k)}place(land,c);land.style.display='block';for(const j in els)if(j!=k)place(els[j],grid[j])};
+   const end=keep=>{h.onpointermove=h.onpointerup=h.onpointercancel=null;removeEventListener('keydown',esc);el.classList.remove('live');land.style.display='none';
+    if(!keep)grid=s;else if(moved){hist.push(before);undo.disabled=false}for(const j in els)place(els[j],grid[j])};
+   const esc=v=>{if(v.key=='Escape')end(false)};
+   h.onpointermove=move;h.onpointerup=()=>end(true);h.onpointercancel=()=>end(false);addEventListener('keydown',esc)};
+  start(el.querySelector('.bar'));el.querySelectorAll('.h').forEach(h=>start(h,HANDLES[h.dataset.h]))}}
+const undo=document.getElementById('undo'),reset=document.getElementById('reset');undo.innerHTML=ico('undo');reset.innerHTML=ico('reset');undo.disabled=true;
+const tidy=document.getElementById('tidy');tidy.innerHTML=ico('tidy');tidy.onclick=()=>{if(mode!='snap')return;snap();push(null,true);render()};
+undo.onclick=()=>{if(hist.length)[tree,grid]=JSON.parse(hist.pop());undo.disabled=!hist.length;render()};reset.onclick=()=>{snap();fresh();render()};
+document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{mode=b.dataset.g;stage.style.overflow='hidden';render()});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{state=b.dataset.s;render()});
+// First tooltip waits; the next is instant while the pointer is still browsing.
+const T=document.getElementById('tip');let timer,last=0,cur;
+const show=el=>{cur=el;T.textContent=el.dataset.tip;T.style.display='block';const r=el.getBoundingClientRect(),w=T.offsetWidth,h=T.offsetHeight;T.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left+r.width/2-w/2))+'px';T.style.top=(r.bottom+h+10>innerHeight?r.top-h-6:r.bottom+6)+'px'};
+const hide=()=>{clearTimeout(timer);if(cur)last=Date.now();cur=null;T.style.display='none'};
+addEventListener('pointerover',e=>{const el=e.target.closest?.('[data-tip]');if(el==cur&&el)return;hide();if(el)timer=setTimeout(()=>show(el),Date.now()-last<400?0:400)});
+addEventListener('focusin',e=>{const el=e.target.closest('[data-tip]');hide();if(el&&el.matches(':focus-visible'))show(el)});addEventListener('focusout',hide);addEventListener('pointerdown',hide);
+addEventListener('keydown',e=>{if(e.key=='Escape')hide()});
+render();
+</script>
+</body>
+</html>
