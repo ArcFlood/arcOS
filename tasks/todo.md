@@ -49,9 +49,9 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 5: Tooltips and icon buttons (M)
 
-- [ ] Opens on hover and keyboard focus, and is never clipped by a module
-- [ ] One Escape closes one thing: unsaved Settings edits survive it
-- [ ] A disabled button can be focused and says why it is disabled
+- [x] Opens on hover and keyboard focus, and is never clipped by a module
+- [x] One Escape closes one thing: unsaved Settings edits survive it
+- [x] A disabled button can be focused and says why it is disabled
 - Verify: Component tests; try it by mouse and keyboard
 - Files: `src/renderer/components/visual/Tooltip.tsx`, `src/renderer/components/visual/IconButton.tsx`, `src/renderer/components/visual/escapeOrder.ts`, `src/renderer/components/Layout.tsx`, `src/renderer/components/visual/Tooltip.test.tsx`
 - Depends on: Task 4
