@@ -1,14 +1,15 @@
 import { EventEmitter } from 'events'
 import { PassThrough } from 'stream'
 import type { IpcMain } from 'electron'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const settings = new Map([['claude-api-key', 'enc:abc'], ['app-settings', '{}']])
 vi.mock('../database/operations', () => ({
   getSetting: (key: string) => settings.get(key) ?? null,
   setSetting: (key: string, value: string) => { settings.set(key, value) },
 }))
-vi.mock('electron', () => ({ safeStorage: {}, shell: {} }))
+const openPath = vi.hoisted(() => vi.fn(async () => ''))
+vi.mock('electron', () => ({ app: { getAppPath: () => '/app', getPath: () => '/app' }, safeStorage: {}, shell: { openPath } }))
 const spawn = vi.hoisted(() => vi.fn())
 vi.mock('child_process', async (original) => ({ ...await original<object>(), spawn }))
 vi.mock('../logger', () => ({ log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }))
@@ -19,6 +20,9 @@ import { registerDatabaseIpc } from './databaseIpc'
 import { registerFabricIpc } from './fabricIpc'
 import { registerHistoryIpc } from './historyIpc'
 import { registerModelStreamingIpc } from './modelStreamingIpc'
+import { registerRuntimeStatusIpc } from './runtimeStatusIpc'
+import { getRegisteredHooks } from '../hooks/hookRegistry'
+import { getOpenClawServiceInfo } from '../integrations/openclaw/runtime'
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 function collect(register: (ipcMain: IpcMain) => void): Map<string, Handler> {
@@ -115,5 +119,48 @@ describe('fabric-run-pattern', () => {
     const events = send.mock.calls.map(([, data]) => data as { type: string })
     expect(events.at(-1)).toMatchObject({ type: 'error', error: expect.stringContaining('no vendor') })
     expect(events.some((event) => event.type === 'done')).toBe(false)
+  })
+})
+
+describe('open-path', () => {
+  // Finding the active repository runs the real git.
+  beforeEach(async () => {
+    spawn.mockImplementation((await vi.importActual<typeof import('child_process')>('child_process')).spawn)
+  })
+  const info = getOpenClawServiceInfo()
+  const open = (target: unknown, denied: unknown = null) => {
+    openPath.mockClear()
+    const handlers = collect((ipcMain) => registerRuntimeStatusIpc(ipcMain, {
+      appPath: process.cwd(),
+      getCodingRuntimePaths: () => ({
+        appPath: process.cwd(), dirname: process.cwd(), cwd: process.cwd(), environment: 'development',
+      }),
+      findOpenClawRuntime: () => { throw new Error('unused') },
+      enforceExecutePermission: () => denied,
+    }))
+    return handlers.get('open-path')!({}, target)
+  }
+
+  it.each([info.workspacePath, info.logsPath, info.configPath, process.cwd(), getRegisteredHooks()[0].sourceFile!])(
+    'opens %s, which the app shows as a link', async (target) => {
+      expect(await open(target)).toMatchObject({ success: true })
+      expect(openPath).toHaveBeenCalledWith(target)
+    })
+
+  it.each(['/System/Applications/Calculator.app', `${info.workspacePath}/evil.command`, `${info.workspacePath}/../..`, 42])(
+    'refuses %s', async (target) => {
+      expect(await open(target)).toMatchObject({ success: false })
+      expect(openPath).not.toHaveBeenCalled()
+    })
+
+  it('reports the error when the system cannot open the path', async () => {
+    openPath.mockResolvedValueOnce('No such file')
+    expect(await open(info.logsPath)).toEqual({ success: false, error: 'No such file' })
+  })
+
+  it('obeys the permission policy', async () => {
+    const denied = { success: false, permissionDenied: true }
+    expect(await open(info.logsPath, denied)).toEqual(denied)
+    expect(openPath).not.toHaveBeenCalled()
   })
 })
