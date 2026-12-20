@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import WorkspaceTopBar from './WorkspaceTopBar'
@@ -115,5 +115,81 @@ describe('Undo button', () => {
     render(<WorkspaceTopBar onOpenSettings={() => {}} />)
     act(() => menuUndo())
     expect(useWorkspaceStore.getState().layout.modules[0].x).toBe(0)
+  })
+})
+
+describe('Add', () => {
+  const tools = { id: 'tools-1', panelId: 'tools' as const, x: 0, y: 0, w: 6, h: 11 }
+  const terminal = { id: 'chat-1', panelId: 'chat' as const, x: 0, y: 11, w: 6, h: 11 }
+  const openAdd = (modules: (typeof tools | typeof terminal)[] = [tools]) => {
+    useWorkspaceStore.getState().createPage()
+    useWorkspaceStore.setState({ layout: { modules } })
+    render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  }
+  const offered = () => within(screen.getByRole('list', { name: 'Modules' })).queryAllByRole('button').map((button) => button.textContent)
+
+  it('lists the modules this page can still add, with the search box focused', () => {
+    openAdd()
+    expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search modules' }))
+    expect(offered()).toContain('Terminal')
+    expect(offered()).toContain('Routing')
+    expect(offered()).not.toContain('Tools')
+  })
+
+  it('still offers Terminal when the page has one', () => {
+    openAdd([tools, terminal])
+    expect(offered()).toContain('Terminal')
+  })
+
+  it('finds modules by name or description', () => {
+    openAdd()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'budget' } })
+    expect(offered()).toEqual(['Analytics'])
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } })
+    expect(offered()).toEqual([])
+    expect(screen.getByRole('status').textContent).toBe('No module matches "zzz"')
+  })
+
+  it('adds the picked module in the first gap and closes the list, and undo takes it back', () => {
+    openAdd()
+    fireEvent.click(screen.getByRole('button', { name: 'Routing' }))
+    expect(useWorkspaceStore.getState().layout.modules[1]).toMatchObject({ panelId: 'routing', x: 6, y: 0 })
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo layout change' }))
+    expect(useWorkspaceStore.getState().layout.modules).toEqual([tools])
+  })
+
+  it('adds the first match on Enter', () => {
+    openAdd()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'hestia' } })
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' })
+    expect(useWorkspaceStore.getState().layout.modules.map((module) => module.panelId)).toEqual(['tools', 'hestia'])
+  })
+})
+
+describe('Tidy', () => {
+  const tidyButton = () => screen.getByRole('button', { name: 'Tidy' })
+  const showPage = (...ys: number[]) => {
+    useWorkspaceStore.getState().createPage()
+    useWorkspaceStore.setState({ layout: { modules: ys.map((y, i) => ({ id: `m${i}`, panelId: (['tools', 'routing'] as const)[i], x: 0, y, w: 6, h: 11 })) } })
+    render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+  }
+  const tops = () => useWorkspaceStore.getState().layout.modules.map((module) => module.y)
+
+  it('closes the gaps by moving modules up, and undo puts them back', () => {
+    showPage(4, 20)
+    fireEvent.click(tidyButton())
+    expect(tops()).toEqual([0, 11])
+    fireEvent.click(screen.getByRole('button', { name: 'Undo layout change' }))
+    expect(tops()).toEqual([4, 20])
+  })
+
+  it('says why it does nothing when there are no gaps', () => {
+    showPage(0, 11)
+    expect(tidyButton().getAttribute('aria-disabled')).toBe('true')
+    expect(tidyButton().getAttribute('aria-description')).toBe('No gaps to close on this page')
+    fireEvent.click(tidyButton())
+    expect(useWorkspaceStore.getState().undoSteps[useWorkspaceStore.getState().activePageId!]).toBeUndefined()
   })
 })

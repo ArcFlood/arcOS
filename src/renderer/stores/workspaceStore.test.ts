@@ -139,6 +139,15 @@ describe('adding a module', () => {
     expect(useConversationStore.getState().activeConversationId).toBe(modules[1].conversationId)
   })
 
+  it('puts a module added on empty space there, moves a module in the way down, and one undo takes both back', () => {
+    page(box('t', 'tools', 16, 4, 6, 11))
+    store().showPanel('routing', { x: 22, y: 0 })
+    const id = store().layout.modules[1].id
+    expect(places()).toEqual({ t: [16, 11, 6, 11], [id]: [18, 0, 6, 11] })
+    store().undo()
+    expect(places()).toEqual({ t: [16, 4, 6, 11] })
+  })
+
   it('ignores the space of a detached module', () => {
     page(box('away', 'tools', 0, 0, 24, 32, { detached: true }))
     store().showPanel('routing')

@@ -232,8 +232,8 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 22: Add and Tidy (M)
 
-- [ ] One searchable Add list, plus "+" on empty space
-- [ ] Tidy closes gaps
+- [x] One searchable Add list, plus "+" on empty space
+- [x] Tidy closes gaps
 - Verify: Add, tidy and undo in the demo
 - Files: `src/renderer/components/workspace/AddModuleMenu.tsx`, `src/renderer/components/workspace/WorkspaceTopBar.tsx`, `src/renderer/components/workspace/WorkspaceShell.tsx`
 - Depends on: Task 5, Task 20

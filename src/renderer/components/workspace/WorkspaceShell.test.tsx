@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('./WorkspacePanelContent', () => ({ default: () => null }))
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+// Layout changes tell detached windows; that does not matter here.
+Object.assign(window, { electron: {} })
 const { default: WorkspaceShell } = await import('./WorkspaceShell')
 const { useWorkspaceStore } = await import('../../stores/workspaceStore')
 
@@ -15,4 +18,58 @@ it('shows the recovery screen instead of the grid while the saved pages cannot b
   expect(screen.queryByRole('alert')).toBeNull()
   expect(document.activeElement).not.toBe(document.body)
   expect(document.activeElement?.contains(container.querySelector('[data-arcos-grid-shell]'))).toBe(true)
+})
+
+describe('adding on empty space', () => {
+  // 24 columns by 32 rows of 10 px each.
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const size = (this as HTMLElement).dataset.arcosGridShell ? { width: 240, height: 320 } : { width: 0, height: 0 }
+      return { left: 0, top: 0, x: 0, y: 0, right: size.width, bottom: size.height, ...size, toJSON: () => ({}) }
+    })
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  const show = () => {
+    useWorkspaceStore.setState({ unreadable: null, layout: { modules: [{ id: 'a', panelId: 'tools', x: 0, y: 0, w: 6, h: 11 }] } })
+    const open = () => {}
+    const { container } = render(<WorkspaceShell onOpenHistory={open} onOpenMemory={open} onOpenLog={open} onOpenSettings={open} />)
+    return container.querySelector('[data-arcos-grid-shell]')!
+  }
+  const plus = () => screen.queryByRole('button', { name: 'Add a module here' })
+
+  it('shows "+" under the pointer on empty space only', () => {
+    const grid = show()
+    fireEvent.mouseMove(grid, { clientX: 105, clientY: 25 })
+    expect((plus() as HTMLElement).style.gridColumn).toBe('11 / span 1')
+    expect((plus() as HTMLElement).style.gridRow).toBe('3 / span 1')
+    fireEvent.mouseMove(grid, { clientX: 5, clientY: 5 })
+    expect(plus()).toBeNull()
+    fireEvent.mouseMove(grid, { clientX: 105, clientY: 25 })
+    fireEvent.mouseLeave(grid)
+    expect(plus()).toBeNull()
+  })
+
+  it('places the module picked from "+" there', () => {
+    const grid = show()
+    fireEvent.mouseMove(grid, { clientX: 105, clientY: 25 })
+    fireEvent.click(plus()!)
+    expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search modules' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Routing' }))
+    expect(useWorkspaceStore.getState().layout.modules[1]).toMatchObject({ panelId: 'routing', x: 10, y: 2, w: 6, h: 11 })
+    expect(screen.queryByRole('searchbox')).toBeNull()
+  })
+
+  it('closes the list on Escape and puts focus back on the grid, leaving other panels open', () => {
+    const grid = show()
+    const appEscape = vi.fn()
+    window.addEventListener('keydown', appEscape)
+    fireEvent.mouseMove(grid, { clientX: 105, clientY: 25 })
+    fireEvent.click(plus()!)
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+    window.removeEventListener('keydown', appEscape)
+    expect(appEscape).not.toHaveBeenCalled()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByLabelText('Workspace grid'))
+  })
 })

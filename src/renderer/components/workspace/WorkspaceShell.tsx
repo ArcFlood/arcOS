@@ -1,9 +1,11 @@
 import StatusMark from '../visual/StatusMark'
-import { useEffect, useRef } from 'react'
+import Tooltip from '../visual/Tooltip'
+import { MouseEvent, useEffect, useRef, useState } from 'react'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import { COLUMNS } from '../../workspace/gridGeometry'
 import { useGridGesture } from '../../hooks/useGridGesture'
 import { confirmResetWorkspace } from '../../workspace/confirmReset'
+import AddModuleMenu from './AddModuleMenu'
 import GridModule from './GridModule'
 import LayoutRecovery from './LayoutRecovery'
 
@@ -62,6 +64,11 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
     wasUnreadable.current = unreadable
   }, [unreadable])
   const { preview, start } = useGridGesture()
+  const showPanel = useWorkspaceStore((s) => s.showPanel)
+  /** The empty cell under the pointer, which shows "+". */
+  const [hover, setHover] = useState<{ x: number; y: number } | null>(null)
+  /** The cell whose Add list is open. */
+  const [adding, setAdding] = useState<{ x: number; y: number } | null>(null)
   const docked = modules.filter((entry) => !entry.detached)
   // While dragging, others are drawn where the preview pushes them; the dragged one stays in its start cells and follows the pointer.
   const placed = new Map(preview?.modules.filter((box) => box.id !== preview.id).map((box) => [box.id, box]))
@@ -69,6 +76,19 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
   const bottom = Math.max(...(preview?.modules ?? docked).map((module) => module.y + module.h))
   // A drag gets a screen of room below the last module, so it can scroll on down.
   const rows = Math.max(VISIBLE_ROWS, bottom + (preview ? VISIBLE_ROWS : 0))
+
+  const trackEmptyCell = (event: MouseEvent<HTMLDivElement>) => {
+    const grid = event.currentTarget.getBoundingClientRect()
+    const x = Math.floor((event.clientX - grid.left) * COLUMNS / grid.width)
+    const y = Math.floor((event.clientY - grid.top) * rows / grid.height)
+    const empty = x >= 0 && x < COLUMNS && y >= 0 && !docked.some((m) => x >= m.x && x < m.x + m.w && y >= m.y && y < m.y + m.h)
+    // Only a new cell re-renders the grid, so moving the pointer stays cheap.
+    setHover((cell) => (!empty ? null : cell?.x === x && cell.y === y ? cell : { x, y }))
+  }
+  const closeAdding = () => {
+    setAdding(null)
+    gridRef.current?.focus()
+  }
 
   return (
     <div className="arcos-shell flex flex-1 flex-col overflow-hidden">
@@ -80,6 +100,8 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
           <div
             data-arcos-grid-shell="true"
             className="relative grid gap-px bg-[#12161b]"
+            onMouseMove={preview ? undefined : trackEmptyCell}
+            onMouseLeave={() => setHover(null)}
             style={{
               gridTemplateColumns: `repeat(${COLUMNS}, minmax(0, 1fr))`,
               gridTemplateRows: `repeat(${rows}, max(${MIN_ROW_PX}px, calc((100cqh - ${VISIBLE_ROWS - 1}px) / ${VISIBLE_ROWS})))`,
@@ -89,6 +111,44 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
               const { x, y, w, h } = placed.get(module.id) ?? module
               return <GridModule key={module.id} moduleId={module.id} panelId={module.panelId} x={x} y={y} w={w} h={h} onDragStart={start} {...props} />
             })}
+            {hover && !adding && !preview && (
+              <Tooltip text="Add a module here">
+                <button
+                  type="button"
+                  aria-label="Add a module here"
+                  onClick={() => setAdding(hover)}
+                  className="arcos-action flex items-center justify-center rounded-md text-sm leading-none"
+                  style={{ gridColumn: `${hover.x + 1} / span 1`, gridRow: `${hover.y + 1} / span 1` }}
+                >
+                  +
+                </button>
+              </Tooltip>
+            )}
+            {adding && (
+              <div
+                className="relative"
+                style={{ gridColumn: `${adding.x + 1} / span 1`, gridRow: `${adding.y + 1} / span 1` }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape') return
+                  event.stopPropagation()
+                  closeAdding()
+                }}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setAdding(null)
+                }}
+              >
+                {/* Opens away from the nearer side, so it stays inside the grid. */}
+                <div className={`absolute top-0 z-50 max-h-80 w-[280px] overflow-y-auto rounded-xl border border-border bg-[#0f1318] p-2 shadow-xl ${adding.x < COLUMNS / 2 ? 'left-0' : 'right-0'}`}>
+                  <AddModuleMenu
+                    onPick={(panelId) => {
+                      // The new module takes focus, so focus does not go back to the grid.
+                      setAdding(null)
+                      showPanel(panelId, adding)
+                    }}
+                  />
+                </div>
+              </div>
+            )}
             {landing && (
               <div
                 data-grid-outline

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { useConversationStore } from './conversationStore'
 import { DEFAULT_WORKSPACE_LAYOUT, WORKSPACE_PANELS } from '../workspace/presets'
-import { firstGap, fits, type Box } from '../workspace/gridGeometry'
+import { COLUMNS, firstGap, fits, push, type Box } from '../workspace/gridGeometry'
 import { loadWorkspace, readLayoutFile, saveWorkspace, startSize } from '../workspace/layoutStorage'
 import { addStep, undoLayout, undoStep, type UndoStep } from '../workspace/undo'
 import {
@@ -40,7 +40,8 @@ interface WorkspaceStore {
   createTerminal: () => string
   renameModule: (moduleId: string, title: string) => void
   setModuleConversation: (moduleId: string, conversationId: string | null) => void
-  showPanel: (panelId: WorkspacePanelId) => void
+  /** Adds a module in the first gap, or at `at` on empty space, moving any module in the way down. */
+  showPanel: (panelId: WorkspacePanelId, at?: { x: number; y: number }) => void
   hidePanel: (panelId: WorkspacePanelId) => void
   removeModule: (moduleId: string) => void
   /** Gives modules the places and sizes of the boxes with the same id, as computed by gridGeometry. */
@@ -113,14 +114,17 @@ function nextTerminalTitle(layout: WorkspaceLayout): string {
   return `Terminal ${next}`
 }
 
-/** Adds a module at its starting size in the first gap that fits, otherwise at the bottom. Never fails. */
-function addModule(layout: WorkspaceLayout, panelId: WorkspacePanelId): WorkspaceLayout {
+/** Adds a module at its starting size at `at`, moving any module in the way down, or else in the first gap that fits, otherwise at the bottom. Never fails. */
+function addModule(layout: WorkspaceLayout, panelId: WorkspacePanelId, at?: { x: number; y: number }): WorkspaceLayout {
   const title = panelId === 'chat' ? nextTerminalTitle(layout) : undefined
   const conversationId = title ? useConversationStore.getState().createConversation(title) : undefined
   if (conversationId) useConversationStore.getState().setActiveConversation(conversationId)
   const { w, h } = startSize(panelId)
-  const place = firstGap(dockedModules(layout), w, h)
-  return { modules: [...cloneLayout(layout).modules, { id: crypto.randomUUID(), panelId, title, conversationId, detached: false, ...place, w, h }] }
+  const place = at ? { x: Math.min(Math.max(at.x, 0), COLUMNS - w), y: Math.max(at.y, 0) } : firstGap(dockedModules(layout), w, h)
+  const module: WorkspaceGridModule = { id: crypto.randomUUID(), panelId, title, conversationId, detached: false, ...place, w, h }
+  const modules = [...cloneLayout(layout).modules, module]
+  const moved = new Map(push(modules.filter((entry) => !entry.detached), module).map((entry) => [entry.id, entry]))
+  return { modules: modules.map((entry) => moved.get(entry.id) ?? entry) }
 }
 
 /** Docks a module in its old place if free, otherwise the first gap, otherwise the bottom. Never moves another module. */
@@ -176,8 +180,8 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     const step = undoStep(get().layout, after)
     return step ? setSteps(addStep(get().undoSteps[get().activePageId ?? ''] ?? [], step)) : {}
   }
-  const add = (panelId: WorkspacePanelId) => {
-    const layout = addModule(get().layout, panelId)
+  const add = (panelId: WorkspacePanelId, at?: { x: number; y: number }) => {
+    const layout = addModule(get().layout, panelId, at)
     const id = layout.modules[layout.modules.length - 1].id
     saveLayout(layout, { revealModuleId: id, ...remember(layout) })
     syncDetached(layout)
@@ -262,10 +266,10 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
       saveLayout(layout)
     },
 
-    showPanel: (panelId) => {
+    showPanel: (panelId, at) => {
       // Every module but a Terminal is allowed once per page.
       if (panelId !== 'chat' && get().layout.modules.some((module) => module.panelId === panelId)) return
-      add(panelId)
+      add(panelId, at)
     },
 
     hidePanel: (panelId) => {

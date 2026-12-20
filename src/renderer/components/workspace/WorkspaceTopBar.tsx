@@ -2,15 +2,18 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
 import { confirmImportLayout, confirmOpenLayout, confirmResetWorkspace } from '../../workspace/confirmReset'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
+import { tidy } from '../../workspace/gridGeometry'
 import IconButton from '../visual/IconButton'
 import { Undo2 } from '../visual/icons'
+import Tooltip from '../visual/Tooltip'
+import AddModuleMenu from './AddModuleMenu'
 
 interface WorkspaceTopBarProps {
   onOpenSettings: () => void
 }
 
 export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps) {
-  const [openMenu, setOpenMenu] = useState<'pages' | 'layouts' | 'workspace' | null>(null)
+  const [openMenu, setOpenMenu] = useState<'add' | 'pages' | 'layouts' | 'workspace' | null>(null)
   // The page or layout being named: its id, or 'new-layout'.
   const [naming, setNaming] = useState<string | null>(null)
   const menuRootRef = useRef<HTMLDivElement | null>(null)
@@ -32,6 +35,11 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
   const redockAllPanels = useWorkspaceStore((s) => s.redockAllPanels)
   const undo = useWorkspaceStore((s) => s.undo)
   const canUndo = useWorkspaceStore((s) => (s.undoSteps[s.activePageId ?? '']?.length ?? 0) > 0)
+  const showPanel = useWorkspaceStore((s) => s.showPanel)
+  const arrangeModules = useWorkspaceStore((s) => s.arrangeModules)
+  const docked = useMemo(() => layout.modules.filter((module) => !module.detached), [layout.modules])
+  const tidied = useMemo(() => tidy(docked), [docked])
+  const canTidy = tidied.some((box, index) => box.y !== docked[index].y)
 
   const detachedModules = useMemo(() => layout.modules.filter((module) => module.detached), [layout.modules])
   const detachedPanelDefs = useMemo(() => detachedModules.map((module) => ({
@@ -53,7 +61,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
     setNaming(null)
   }
 
-  const toggleMenu = (menu: 'pages' | 'layouts' | 'workspace') => {
+  const toggleMenu = (menu: 'add' | 'pages' | 'layouts' | 'workspace') => {
     setNaming(null)
     setOpenMenu((current) => current === menu ? null : menu)
   }
@@ -98,6 +106,28 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
             undo()
           }}
         />
+        <Tooltip text={canTidy ? 'Close the gaps by moving modules up' : 'No gaps to close on this page'}>
+          <button
+            type="button"
+            aria-disabled={canTidy ? undefined : true}
+            onClick={canTidy ? () => {
+              setOpenMenu(null)
+              arrangeModules(tidied)
+            } : undefined}
+            className={`arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors ${canTidy ? '' : 'cursor-not-allowed opacity-50'}`}
+          >
+            Tidy
+          </button>
+        </Tooltip>
+        <MenuButton label="Add" tooltip="Add a module to this page" open={openMenu === 'add'} onClick={() => toggleMenu('add')}>
+          <AddModuleMenu
+            onPick={(panelId) => {
+              // The new module takes focus, so focus does not go back to this button.
+              setOpenMenu(null)
+              showPanel(panelId)
+            }}
+          />
+        </MenuButton>
         <MenuButton label={`Pages: ${activePage?.label ?? 'Page 1'}`} open={openMenu === 'pages'} onClick={() => toggleMenu('pages')}>
           <MenuItem
             label="New Page"
@@ -272,24 +302,29 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
 
 function MenuButton({
   label,
+  tooltip,
   open,
   onClick,
   children,
 }: {
   label: string
+  tooltip?: string
   open: boolean
   onClick: () => void
   children: ReactNode
 }) {
+  const trigger = (
+    <button
+      onClick={onClick}
+      aria-expanded={open}
+      className="arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors"
+    >
+      {label}
+    </button>
+  )
   return (
     <div className="relative">
-      <button
-        onClick={onClick}
-        aria-expanded={open}
-        className="arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors"
-      >
-        {label}
-      </button>
+      {tooltip ? <Tooltip text={tooltip}>{trigger}</Tooltip> : trigger}
       {open && (
         <div className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100vh-4.5rem)] w-[280px] overflow-y-auto rounded-xl border border-border bg-[#0f1318] p-2 shadow-xl">
           {children}
