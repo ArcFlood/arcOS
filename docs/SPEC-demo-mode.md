@@ -1,6 +1,6 @@
 # Spec: Demo Mode — V1
 
-Status: approved
+Status: implemented
 
 ## Objective
 

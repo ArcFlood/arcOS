@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { beforeEach, test } from 'node:test'
 import { fakeElectron, seedWorkspace } from './fakeElectron.ts'
 
@@ -44,9 +45,9 @@ test('a first visit opens Terminal, Routing and Transparency', () => {
 })
 
 test('a rearranged workspace is kept', () => {
-  storage.set(LAYOUT_KEY, '{"layout":{"rows":2,"columns":2,"modules":[]}}')
+  storage.set(LAYOUT_KEY, '{"layout":{"rows":3,"columns":2,"modules":[]}}')
   seedWorkspace()
-  assert.equal(JSON.parse(storage.get(LAYOUT_KEY)!).layout.rows, 2)
+  assert.equal(JSON.parse(storage.get(LAYOUT_KEY)!).layout.rows, 3)
 })
 
 test('every Terminal in the saved workspace has a conversation after a reload', async () => {
@@ -131,4 +132,27 @@ test('stopping a stream ends its events', async () => {
 test('pulling a model reports an error instead of waiting forever', async () => {
   const events = await collect('pull', () => fakeElectron.ollamaPullModel({ streamId: 'pull', modelName: 'any' }))
   assert.equal(last(events).type, 'error')
+})
+
+test('a normal prompt has every service and step it needs to avoid a degraded path', async () => {
+  for (const service of ['ollama', 'openclaw', 'fabric'] as const) {
+    assert.equal((await fakeElectron.serviceStatus(service)).running, true, service)
+  }
+  assert.equal((await fakeElectron.openClawContext()).success, true)
+  const vaultWrite = fakeElectron.memoryVaultWrite as () => Promise<{ success: boolean }>
+  assert.equal((await vaultWrite()).success, true)
+})
+
+test('the chain still uses the heading that ends the new prompt', () => {
+  const chain = readFileSync(new URL('../services/canonicalChainService.ts', import.meta.url), 'utf8')
+  assert.ok(chain.includes("'## Per-Message Chain Context'"))
+})
+
+test('a reply still finishes when a hidden tab slows its timers', async (t) => {
+  const realSetTimeout = globalThis.setTimeout
+  t.after(() => void (globalThis.setTimeout = realSetTimeout))
+  globalThis.setTimeout = ((run: () => void) => realSetTimeout(run, 1000)) as typeof setTimeout
+  const started = Date.now()
+  assert.equal(last(await chat('hidden-tab', 'Summarize my week')).type, 'done')
+  assert.ok(Date.now() - started < 4000)
 })

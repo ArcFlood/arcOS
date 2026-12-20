@@ -15,6 +15,8 @@ const demo: Plugin = {
 export default defineConfig(({ mode }) => ({
   // file:// protocol requires relative asset paths for packaged Electron app
   base: './',
+  // Electron always loads port 5173 in development, so demo mode must never take it.
+  server: mode === 'demo' ? { port: 5273, strictPort: true } : undefined,
   plugins: [
     react(),
     ...(mode === 'demo'

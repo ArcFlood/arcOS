@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "demo": "vite --mode demo --open",
-    "test:demo": "node --test src/renderer/demo/fakeElectron.check.ts",
+    "test:demo": "node --test --test-timeout=5000 src/renderer/demo/fakeElectron.check.ts",
     "build": "tsc && vite build && electron-builder",
     "build:mac": "tsc && vite build && electron-builder --mac",
     "build:dir": "tsc && vite build && electron-builder --dir",

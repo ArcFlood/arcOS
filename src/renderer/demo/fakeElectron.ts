@@ -44,10 +44,15 @@ const unavailable = async () => ({ success: false, error: 'Not available in demo
 const noEvents = () => () => {}
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Sends events one at a time. Stops when nothing listens, which is also how an abort works. */
+/**
+ * Sends one event every 15 ms. Stops when nothing listens, which is also how an abort works.
+ * Browsers slow timers in a hidden tab, so late events go out together instead of timing out the reply.
+ */
 async function play(streamId: string, events: StreamEvent[]): Promise<void> {
+  let due = Date.now()
   for (const event of events) {
-    await wait(15)
+    due += 15
+    if (due > Date.now()) await wait(due - Date.now())
     const listener = listeners.get(streamId)
     if (!listener) return
     listener(event)
