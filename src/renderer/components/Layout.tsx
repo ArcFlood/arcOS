@@ -105,6 +105,7 @@ export default function Layout() {
   const closeSettings = useSettingsStore((s) => s.closeSettingsPanel)
   const conversations = useConversationStore((s) => s.conversations)
   const deleteConversation = useConversationStore((s) => s.deleteConversation)
+  const closeConversation = useConversationStore((s) => s.closeConversation)
   const hydrateWorkspace = useWorkspaceStore((s) => s.hydrate)
   const detachedModules = useWorkspaceStore((s) => s.layout.modules.filter((module) => module.detached).map((module) => ({
     moduleId: module.id,
@@ -325,12 +326,14 @@ export default function Layout() {
               return
             }
             setModuleConversation(entry.moduleId, null)
-            deleteConversation(entry.conversation.id)
+            // ARCOS is quitting either way. A refused delete keeps the chat in history but must not reopen it.
+            if (!(await deleteConversation(entry.conversation.id)).success) closeConversation(entry.conversation.id)
           }
         } else if (action === 'discard') {
           for (const entry of terminalSessions) {
             setModuleConversation(entry.moduleId, null)
-            deleteConversation(entry.conversation.id)
+            // ARCOS is quitting either way. A refused delete keeps the chat in history but must not reopen it.
+            if (!(await deleteConversation(entry.conversation.id)).success) closeConversation(entry.conversation.id)
           }
         }
 
@@ -342,7 +345,7 @@ export default function Layout() {
       })
     })
     return () => cleanup?.()
-  }, [conversations, deleteConversation, layout.modules, setModuleConversation])
+  }, [closeConversation, conversations, deleteConversation, layout.modules, setModuleConversation])
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-text">

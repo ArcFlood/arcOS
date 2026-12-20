@@ -5,7 +5,8 @@ interface CostStore {
   records: SpendingRecord[]
   getSummary: () => CostSummary
   addRecord: (record: Omit<SpendingRecord, 'date'>) => void
-  clearRecords: () => void
+  /** Clears the records on screen only after the main process deleted them. */
+  clearRecords: () => Promise<{ success: boolean; error?: string }>
   loadFromDb: () => Promise<void>
   getRecordsByDay: (days: number) => Array<{ date: string; amount: number }>
   getRecordsByTier: () => Record<ModelTier, number>
@@ -70,9 +71,10 @@ export const useCostStore = create<CostStore>((set, get) => ({
     }).catch(console.error)
   },
 
-  clearRecords: () => {
-    set({ records: [] })
-    window.electron.db.spending.clear().catch(console.error)
+  clearRecords: async () => {
+    const result = await window.electron.db.spending.clear()
+    if (result.success) set({ records: [] })
+    return result
   },
 
   getRecordsByDay: (days) => {
