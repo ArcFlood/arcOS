@@ -1,10 +1,12 @@
 import type React from 'react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { swap } from '../../workspace/gridGeometry'
 import type { WorkspaceGridModule } from '../../workspace/types'
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { startDrag } = await import('./startDrag')
+const { default: WorkspaceShell } = await import('./WorkspaceShell')
 const { useWorkspaceStore } = await import('../../stores/workspaceStore')
 
 it('shows a swap while dragging a title bar onto another, and drops what it showed', () => {
@@ -27,4 +29,17 @@ it('shows a swap while dragging a title bar onto another, and drops what it show
   expect(useWorkspaceStore.getState().layout.modules).toEqual(swapped)
   window.dispatchEvent(new MouseEvent('mouseup', { clientX: 5, clientY: 115 }))
   expect(useWorkspaceStore.getState().layout.modules).toEqual(swapped)
+})
+
+it('shows the recovery screen instead of the grid while the saved pages cannot be read, then puts focus on the grid', () => {
+  vi.restoreAllMocks()
+  useWorkspaceStore.setState({ unreadable: 'Unexpected token n in JSON', layout: { modules: [] } })
+  const open = () => {}
+  const { container } = render(<WorkspaceShell onOpenHistory={open} onOpenMemory={open} onOpenLog={open} onOpenSettings={open} />)
+  expect(screen.getByRole('alert').textContent).toContain('could not read your saved pages')
+  expect(container.querySelector('[data-arcos-grid-shell]')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Start empty' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(document.activeElement).not.toBe(document.body)
+  expect(document.activeElement?.contains(container.querySelector('[data-arcos-grid-shell]'))).toBe(true)
 })

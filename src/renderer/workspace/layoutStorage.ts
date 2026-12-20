@@ -77,6 +77,21 @@ export function saveWorkspace(storage: Pick<Storage, 'setItem'>, workspace: Save
   storage.setItem(WORKSPACE_KEY, JSON.stringify(workspace))
 }
 
+export type LayoutFileResult =
+  | { status: 'unreadable'; reason: string }
+  | { status: 'ok'; layout: { modules: DockModule[] }; skipped: string[]; repaired: string[] }
+
+/** Reads an exported layout file. Version 1 files hold the old grid and are converted; version 2 files hold the new one. */
+export function readLayoutFile(file: { label: string; layout?: unknown; version?: unknown }): LayoutFileResult {
+  if (typeof file.version !== 'number') return { status: 'unreadable', reason: 'This is not an ARCOS layout file.' }
+  if (file.version !== 1 && file.version !== 2) return { status: 'unreadable', reason: `Unknown layout file version ${String(file.version)}.` }
+  const layout = isObject(file.layout) ? file.layout : {}
+  if (!Array.isArray(layout.modules)) return { status: 'unreadable', reason: 'The file holds no list of modules.' }
+  const notes: Notes = { skipped: [], repaired: [] }
+  const toPlace = file.version === 1 ? oldPlace(layout) : newPlace()
+  return { status: 'ok', layout: { modules: readModules(layout.modules, toPlace, `Layout file "${file.label}"`, notes) }, ...notes }
+}
+
 function read(root: unknown, old: boolean): LoadResult {
   if (!isObject(root)) return { status: 'unreadable', reason: 'The saved workspace is not an object.' }
   if (!old && root.version !== 3) return { status: 'unreadable', reason: `Unknown workspace version ${String(root.version)}.` }

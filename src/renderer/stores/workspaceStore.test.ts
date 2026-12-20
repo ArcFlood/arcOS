@@ -22,6 +22,7 @@ beforeEach(() => {
   storage.clear()
   useConversationStore.setState({ conversations: [] })
   page()
+  useWorkspaceStore.setState({ unreadable: null })
   store().clearNotices()
 })
 
@@ -54,6 +55,58 @@ describe('opening saved pages', () => {
     expect(places()).toEqual({ a: [3, 40, 5, 7] })
     expect(store().pages[0].label).toBe('Lab')
     expect(setItem).not.toHaveBeenCalled()
+  })
+})
+
+describe('when nothing saved can be read', () => {
+  const damaged = '{not json'
+  const unreadable = () => {
+    storage.set('arcos-workspace-v3', damaged)
+    store().hydrate()
+  }
+
+  it('says why, and changes or saves nothing until the person picks Try again or Start empty', async () => {
+    unreadable()
+    expect(store().unreadable).toMatch(/JSON/)
+    store().createTerminal()
+    store().createPage('Lab')
+    Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: { label: 'Mine', version: 2, layout: { modules: [box('a', 'tools', 0, 0, 6, 11)] } } }) })
+    expect(await store().importLayout()).toBe(false)
+    expect(store().pages).toHaveLength(1)
+    expect(store().layout.modules).toEqual([])
+    expect(storage.get('arcos-workspace-v3')).toBe(damaged)
+  })
+
+  it('leaves the recovery screen on Try again once the saved data is gone', () => {
+    unreadable()
+    storage.delete('arcos-workspace-v3')
+    store().hydrate()
+    expect(store().unreadable).toBeNull()
+  })
+
+  it('opens the data on Try again once it can be read', () => {
+    unreadable()
+    storage.set('arcos-workspace-v3', JSON.stringify({ version: 3, activePageId: 'p', activeLayoutId: null, savedLayouts: [], pages: [{ id: 'p', label: 'Lab', createdAt: 1, layout: { modules: [box('a', 'tools', 3, 4, 6, 11)] } }] }))
+    store().hydrate()
+    expect(store().unreadable).toBeNull()
+    expect(places()).toEqual({ a: [3, 4, 6, 11] })
+  })
+
+  it('keeps asking on Try again while it still cannot be read', () => {
+    unreadable()
+    store().hydrate()
+    expect(store().unreadable).not.toBeNull()
+    expect(storage.get('arcos-workspace-v3')).toBe(damaged)
+  })
+
+  it('replaces the data with one empty page on Start empty', () => {
+    unreadable()
+    store().startEmpty()
+    expect(store().unreadable).toBeNull()
+    const saved = JSON.parse(storage.get('arcos-workspace-v3')!)
+    expect(saved.pages).toHaveLength(1)
+    expect(saved.pages[0].layout.modules).toEqual([])
+    expect(saved.savedLayouts).toEqual([])
   })
 })
 
@@ -130,6 +183,25 @@ describe('importing a layout file', () => {
     expect(places()).toEqual({ a: [3, 4, 5, 6] })
     expect(store().savedLayouts.map((layout) => layout.label)).toContain('Mine')
   })
+
+  it('names what it left out of a file', async () => {
+    await importFile(2, { modules: [{ panelId: 'gone' }, box('a', 'tools', 3, 4, 5, 6)] })
+    expect(store().notices.map((notice) => notice.text)).toContain('Layout file "Mine": left out a module of unknown type "gone".')
+  })
+
+  it('refuses a file that holds nothing, saying it is not a layout file', async () => {
+    Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: null }) })
+    expect(await store().importLayout()).toBe(false)
+    expect(store().notices).toEqual([{ level: 'error', text: 'Layout "Imported Layout" could not be read: This is not an ARCOS layout file.' }])
+  })
+
+  it('refuses a file of any other version, with the reason', async () => {
+    page(box('keep', 'tools', 0, 0, 6, 11))
+    Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: { label: 'Mine', layout: { modules: [] }, version: 3 } }) })
+    expect(await store().importLayout()).toBe(false)
+    expect(places()).toEqual({ keep: [0, 0, 6, 11] })
+    expect(store().notices).toEqual([{ level: 'error', text: 'Layout "Mine" could not be read: Unknown layout file version 3.' }])
+  })
 })
 
 describe('re-docking', () => {
@@ -186,13 +258,6 @@ describe('notices', () => {
     store().recordPanelFailure('routing')
     store().clearNotices()
     expect(store().notices).toEqual([])
-  })
-
-  it('treats an unreadable saved workspace as an error, and saves nothing', () => {
-    storage.set('arcos-workspace-v3', '{not json')
-    store().hydrate()
-    expect(store().notices.map((notice) => notice.level)).toEqual(['error'])
-    expect(storage.get('arcos-workspace-v3')).toBe('{not json')
   })
 
   it('names what was left out or moved as warnings, once each', () => {

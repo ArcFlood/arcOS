@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { COLUMNS, MIN_H, MIN_W, fits, type Box } from './gridGeometry'
-import { loadWorkspace, saveWorkspace, startSize, type DockModule, type LoadResult } from './layoutStorage'
+import { loadWorkspace, readLayoutFile, saveWorkspace, startSize, type DockModule, type LoadResult } from './layoutStorage'
 
 const OLD_KEY = 'arcos-workspace-v2'
 const NEW_KEY = 'arcos-workspace-v3'
@@ -471,5 +471,13 @@ describe('starting sizes', () => {
     expect(startSize('chat')).toEqual({ w: 6, h: 21 })
     expect(startSize('hestia')).toEqual({ w: 12, h: 21 })
     expect(startSize('memory')).toEqual({ w: 6, h: 11 })
+  })
+})
+
+describe('layout files', () => {
+  it('refuses a file of an unknown version or without a list of modules, with the reason', () => {
+    expect(readLayoutFile({ label: 'Mine', version: 3, layout: { modules: [] } })).toEqual({ status: 'unreadable', reason: 'Unknown layout file version 3.' })
+    expect(readLayoutFile({ label: 'Mine', version: undefined, layout: undefined })).toEqual({ status: 'unreadable', reason: 'This is not an ARCOS layout file.' })
+    expect(readLayoutFile({ label: 'Mine', version: 2, layout: 'x' })).toEqual({ status: 'unreadable', reason: 'The file holds no list of modules.' })
   })
 })

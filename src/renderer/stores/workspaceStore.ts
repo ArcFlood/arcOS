@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { useConversationStore } from './conversationStore'
 import { DEFAULT_WORKSPACE_LAYOUT, WORKSPACE_PANELS } from '../workspace/presets'
 import { firstGap, fits, type Box } from '../workspace/gridGeometry'
-import { WORKSPACE_KEY, loadWorkspace, saveWorkspace, startSize, type LoadResult } from '../workspace/layoutStorage'
+import { loadWorkspace, readLayoutFile, saveWorkspace, startSize } from '../workspace/layoutStorage'
 import {
   WorkspaceGridModule,
   WorkspaceLayout,
@@ -25,7 +25,12 @@ interface WorkspaceStore {
   /** The module just added, which the page scrolls to. */
   revealModuleId: string | null
   notices: WorkspaceNotice[]
+  /** Why the saved workspace could not be read. Nothing is saved while this is set. */
+  unreadable: string | null
+  /** Reads the saved workspace; also the Try again of an unreadable one. */
   hydrate: () => void
+  /** Replaces an unreadable saved workspace with one empty page. */
+  startEmpty: () => void
   /** Adds a Terminal in the first gap that fits, otherwise at the bottom, and returns its module id. */
   createTerminal: () => string
   renameModule: (moduleId: string, title: string) => void
@@ -121,16 +126,6 @@ function dockModule(layout: WorkspaceLayout, moduleId: string): WorkspaceLayout 
   return { modules: layout.modules.map((entry) => (entry.id === moduleId ? { ...entry, ...place, detached: false } : entry)) }
 }
 
-/**
- * shortcut: reads a layout file through the saved-workspace reader, as one page; version 1 files hold the old grid.
- * Task 17 gives files their own check.
- */
-function readLayoutFile(payload: { label: string; layout: unknown; version: number }): LoadResult {
-  const newGrid = payload.version === 2
-  const text = JSON.stringify(newGrid ? { version: 3, pages: [{ label: payload.label, layout: payload.layout }] } : { layout: payload.layout })
-  return loadWorkspace({ getItem: (key) => (key === WORKSPACE_KEY && !newGrid ? null : text) })
-}
-
 function getDetachedModules(layout: WorkspaceLayout): WorkspaceGridModule[] {
   return layout.modules.filter((module) => module.detached)
 }
@@ -154,6 +149,8 @@ const DEFAULT_WORKSPACE_PAGE = createWorkspacePage('Page 1', DEFAULT_WORKSPACE_L
 export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
   /** Applies a change and writes the whole workspace. */
   const save = (patch: Partial<WorkspaceStore>) => {
+    // While the saved workspace is unreadable, only Start empty may change it, so no edit is silently lost.
+    if (get().unreadable !== null && patch.unreadable !== null) return
     set(patch)
     const { activeLayoutId, activePageId, pages, savedLayouts } = get()
     saveWorkspace(localStorage, { version: 3, activeLayoutId, activePageId, pages, savedLayouts })
@@ -179,25 +176,30 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     savedLayouts: [],
     revealModuleId: null,
     notices: [],
+    unreadable: null,
 
     hydrate: () => {
       const result = loadWorkspace(localStorage)
-      if (result.status === 'empty') return
+      if (result.status === 'empty') {
+        set({ unreadable: null })
+        return
+      }
       if (result.status === 'unreadable') {
         const page = createWorkspacePage('Page 1', DEFAULT_WORKSPACE_LAYOUT)
         set({
+          unreadable: result.reason,
           activeLayoutId: null,
           layout: cloneLayout(DEFAULT_WORKSPACE_LAYOUT),
           pages: [page],
           activePageId: page.id,
           savedLayouts: [],
-          notices: withNotices([], 'error', 'Workspace state was unreadable and has been reset to an empty grid.'),
         })
         return
       }
       const { workspace, converted, skipped, repaired } = result
       const layout = cloneLayout(workspace.pages.find((page) => page.id === workspace.activePageId)?.layout ?? DEFAULT_WORKSPACE_LAYOUT)
       set({
+        unreadable: null,
         activeLayoutId: workspace.activeLayoutId,
         layout,
         pages: workspace.pages,
@@ -208,6 +210,11 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
       // Converting once: later starts read the new key. The old key is never written.
       if (converted) saveWorkspace(localStorage, workspace)
       syncDetached(layout)
+    },
+
+    startEmpty: () => {
+      const page = createWorkspacePage('Page 1', DEFAULT_WORKSPACE_LAYOUT)
+      save({ unreadable: null, activeLayoutId: null, layout: cloneLayout(page.layout), pages: [page], activePageId: page.id, savedLayouts: [] })
     },
 
     createTerminal: () => add('chat'),
@@ -382,8 +389,9 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     },
 
     importLayout: async () => {
+      if (get().unreadable !== null) return false
       const result = await window.electron.layoutImport()
-      if (!result.success || !result.payload) {
+      if (!result.success) {
         const error = result.error
         if (error) {
           set((state) => ({
@@ -393,13 +401,13 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
         return false
       }
 
-      const label = result.payload.label?.trim() || 'Imported Layout'
+      const label = result.payload?.label?.trim() || 'Imported Layout'
       const read = readLayoutFile({ ...result.payload, label })
       if (read.status !== 'ok') {
-        set((state) => ({ notices: withNotices(state.notices, 'error', `Layout "${label}" could not be read.`) }))
+        set((state) => ({ notices: withNotices(state.notices, 'error', `Layout "${label}" could not be read: ${read.reason}`) }))
         return false
       }
-      const layout = cloneLayout(read.workspace.pages[0].layout)
+      const layout = cloneLayout(read.layout)
       const savedLayout: WorkspaceSavedLayout = { id: `layout-${crypto.randomUUID()}`, label, layout: cloneLayout(layout), createdAt: Date.now() }
       saveLayout(layout, {
         activeLayoutId: savedLayout.id,

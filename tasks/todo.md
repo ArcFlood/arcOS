@@ -174,9 +174,9 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 17: Unreadable data and layout files (M)
 
-- [ ] If nothing can be read, ARCOS offers Try again or Start empty, and saves nothing before that
-- [ ] Skipped entries are named
-- [ ] Exports are version 2; version 1 files are converted on import
+- [x] If nothing can be read, ARCOS offers Try again or Start empty, and saves nothing before that
+- [x] Skipped entries are named
+- [x] Exports are version 2; version 1 files are converted on import
 - Verify: Tests with damaged data and with both file versions
 - Files: `src/renderer/stores/workspaceStore.ts`, `src/renderer/stores/workspaceStore.test.ts`, `src/renderer/workspace/layoutStorage.ts`, `src/renderer/components/workspace/LayoutRecovery.tsx`, `src/renderer/components/workspace/WorkspaceShell.tsx`
 - Depends on: Task 16
