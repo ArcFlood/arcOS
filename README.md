@@ -28,7 +28,7 @@ ARCOS currently includes:
 - local Ollama execution with request token tracking
 - ElevenLabs playback inside ARCOS
 - startup overlay and bundled greeting audio
-- a 4-mode permission policy (`readonly` / `workspace-only` / `ask` / `unrestricted`) gating write/execute IPC
+- a 4-mode permission policy (`readonly` / `workspace-only` / `ask` / `unrestricted`) gating write/execute IPC; loosening it needs a yes in a native dialog
 - Electron hardening in place: `contextIsolation`, `sandbox`, `nodeIntegration: false`, `webSecurity`, allowlisted preload, validated IPC channels
 
 > Hardening backlog (none structural) is tracked in
@@ -150,11 +150,18 @@ Implemented and usable:
 - service watchdog with recovery recipes; daily audit engine
 - Discord gateway integration with channel mapping
 - detached panels and multi-window workspace transfer
+- service monitor recovery obeys the permission policy; Ask mode refuses unattended starts
+- one service state per service, shared by every screen; an unchecked service shows as unknown
+- status marks that work without colour, status colour tokens readable in all eight themes, tooltips and icon buttons
+- workspace notices with a severity (information, warning, error), errors first
+- Services panel as one tile per service, with one button that checks every service
+- per-request step results (Plan, Fabric, Model, Reply), taken from what that request reported
 
 Still under active refinement:
+- visual workspace V1: new grid, layout conversion and drag behaviour ([capability map](spec/capability-map.md), [task list](tasks/todo.md))
 - Terminal edge cases and queue behavior under heavy use
 - Hestia widget polish and telemetry coverage
-- the hardening backlog in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md) (C2, the `open-path` permission check, is next)
+- the hardening backlog in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md) (C12, permission dialogs that name the action but not its content, is the highest open item)
 - MCP server expansion
 - automation workflow depth
 - Learnings / CAPTURE system
