@@ -228,6 +228,8 @@ describe('open-path', () => {
       }),
       findOpenClawRuntime: () => { throw new Error('unused') },
       enforceExecutePermission: () => denied,
+      enforceRunPermission: () => null,
+      enforceAutomaticWritePermission: () => null,
     }))
     return handlers.get('open-path')!({}, target)
   }

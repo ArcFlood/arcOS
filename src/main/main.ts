@@ -26,7 +26,9 @@ import {
 } from './integrations/openclaw/runtime'
 import {
   configurePermissionPolicy,
+  enforceAutomaticWritePermission,
   enforceExecutePermission,
+  enforceRunPermission,
   enforceWritePermission,
 } from './permissions/policy'
 import { registerApiKeyIpc } from './ipc/apiKeyIpc'
@@ -159,6 +161,8 @@ registerRuntimeStatusIpc(ipcMain, {
   getCodingRuntimePaths,
   findOpenClawRuntime,
   enforceExecutePermission,
+  enforceRunPermission,
+  enforceAutomaticWritePermission,
 })
 
 registerDatabaseIpc(ipcMain)
@@ -174,6 +178,6 @@ registerModelStreamingIpc(ipcMain, activeStreams, getApiKeyFromDb, enforceExecut
 registerPluginIpc(ipcMain, enforceWritePermission)
 registerWatchdogIpc(ipcMain)
 registerLayoutTransferIpc(ipcMain, enforceWritePermission)
-registerFabricIpc(ipcMain, activeStreams, enforceExecutePermission)
+registerFabricIpc(ipcMain, activeStreams, enforceRunPermission)
 
 registerApiKeyIpc(ipcMain)

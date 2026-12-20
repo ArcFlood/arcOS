@@ -7,7 +7,7 @@ import { optionalString, requireObject, requireString } from './validation'
 export function registerFabricIpc(
   ipcMain: IpcMain,
   activeStreams: Map<string, AbortController>,
-  enforceExecutePermission: (action: string) => { error: string } | null,
+  enforceRunPermission: (action: string) => { error: string } | null,
 ): void {
   ipcMain.handle('fabric-list-patterns', async () => {
     try {
@@ -31,11 +31,11 @@ export function registerFabricIpc(
       }
     }
 
-    const denied = enforceExecutePermission(`run Fabric pattern ${pattern}`)
+    const denied = enforceRunPermission('run Fabric')
     if (denied) {
       // The renderer reads only stream events, so without this the run would never end.
       emit({ type: 'error', error: denied.error })
-      return
+      return denied
     }
 
     const controller = new AbortController()

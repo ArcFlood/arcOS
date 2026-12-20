@@ -13,6 +13,7 @@ import {
   type DbSpendingRecord,
 } from '../database/operations'
 import { getSetting, setSetting } from '../database/operations'
+import { forgetRunAnswers, getPermissionPolicy } from '../permissions/policy'
 import { CLAUDE_API_KEY_DB } from '../services/apiKeyStore'
 import { optionalString, requireNumber, requireObject, requireString, requireStringValue } from './validation'
 
@@ -99,7 +100,12 @@ export function registerDatabaseIpc(ipcMain: IpcMain): void {
     catch (e) { return { success: false, error: String(e) } }
   })
   ipcMain.handle('db:settings:set', (_event, key: string, value: string) => {
-    try { setSetting(requireSettingsKey(key), requireStringValue(value, 'settings value', 1_000_000)); return { success: true } }
+    try {
+      const previousPolicy = getPermissionPolicy()
+      setSetting(requireSettingsKey(key), requireStringValue(value, 'settings value', 1_000_000))
+      if (getPermissionPolicy() !== previousPolicy) forgetRunAnswers()
+      return { success: true }
+    }
     catch (e) { return { success: false, error: String(e) } }
   })
 }

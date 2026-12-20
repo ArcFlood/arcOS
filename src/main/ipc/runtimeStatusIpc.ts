@@ -1,6 +1,6 @@
 import os from 'os'
 import { shell, type IpcMain } from 'electron'
-import { writeChainArtifact, type ChainArtifact } from '../chainHistory'
+import { chainArtifactPath, writeChainArtifact, type ChainArtifact } from '../chainHistory'
 import { getRegisteredHooks } from '../hooks/hookRegistry'
 import { analyzeWithOpenClaw, type OpenClawAnalysisRequest } from '../integrations/openclaw/analysis'
 import { getOpenClawServiceInfo, loadOpenClawContext, type OpenClawRuntime } from '../integrations/openclaw/runtime'
@@ -23,6 +23,8 @@ type RuntimeStatusIpcDeps = {
   }
   findOpenClawRuntime: () => OpenClawRuntime
   enforceExecutePermission: (action: string) => unknown
+  enforceRunPermission: (action: string) => unknown
+  enforceAutomaticWritePermission: (action: string, targetPath: string) => unknown
 }
 
 // The exact paths the UI links to. Not "anything inside these folders": opening a file there could run it.
@@ -69,7 +71,7 @@ export function registerRuntimeStatusIpc(ipcMain: IpcMain, deps: RuntimeStatusIp
 
   ipcMain.handle('openclaw:analyze', async (_event, request: OpenClawAnalysisRequest) => {
     try {
-      const denied = deps.enforceExecutePermission('run OpenClaw to analyze this message')
+      const denied = deps.enforceRunPermission('run OpenClaw')
       if (denied) return denied
       const result = await analyzeWithOpenClaw(request)
       return { success: true, ...result }
@@ -80,6 +82,8 @@ export function registerRuntimeStatusIpc(ipcMain: IpcMain, deps: RuntimeStatusIp
 
   ipcMain.handle('chain:capture-save', (_event, artifact: ChainArtifact) => {
     try {
+      const denied = deps.enforceAutomaticWritePermission('saving chain history', chainArtifactPath(artifact))
+      if (denied) return denied
       const filePath = writeChainArtifact(artifact)
       return { success: true, filePath }
     } catch (e) {
