@@ -22,6 +22,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - run: npm run test:demo
       - name: Build, and keep native modules outside the bundle (add them to external in vite.config.ts)
         run: npm run check:bundle
 

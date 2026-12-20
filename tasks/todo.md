@@ -118,8 +118,8 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 12: Demo can show every state (M)
 
-- [ ] `?demo=unknown`, `degraded` and `failed` work, including monitor data
-- [ ] The demo check runs before each push and in CI
+- [x] `?demo=unknown`, `degraded` and `failed` work, including monitor data
+- [x] The demo check runs before each push and in CI
 - Verify: `npm run test:demo`; open each one
 - Files: `src/renderer/demo/fakeElectron.ts`, `src/renderer/demo/fakeElectron.check.ts`, `.githooks/pre-push`, `.github/workflows/ci.yml`
 - Depends on: Task 8

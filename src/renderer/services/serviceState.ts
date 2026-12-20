@@ -1,6 +1,6 @@
 import type { StatusState } from '../components/visual/StatusMark'
 import type { WatchdogStatus } from '../electron'
-import { ServiceName, ServiceStatus } from '../stores/types'
+import type { ServiceName, ServiceStatus } from '../stores/types'
 
 export type ServiceViewId = ServiceName | 'claude' | 'voice'
 
