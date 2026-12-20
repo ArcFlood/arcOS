@@ -11,8 +11,8 @@ import {
 } from '../workspace/types'
 
 const STORAGE_KEY = 'arcos-workspace-v2'
-const MIN_GRID_SIZE = 1
-const MAX_GRID_SIZE = 8
+export const MIN_GRID_SIZE = 1
+export const MAX_GRID_SIZE = 8
 
 interface PersistedWorkspaceState {
   activeLayoutId: string | null
@@ -295,13 +295,32 @@ function firstFitForSize(layout: WorkspaceLayout, width: number, height: number)
   return null
 }
 
+function panelSize(panelId: WorkspacePanelId): { width: number; height: number } {
+  return WORKSPACE_PANELS.find((panel) => panel.id === panelId)?.defaultSize ?? { width: 1, height: 1 }
+}
+
+/** Why a panel cannot be added at a cell, in words for the user, or null when it can. */
+export function placementBlocker(
+  layout: WorkspaceLayout,
+  panelId: WorkspacePanelId,
+  column: number,
+  row: number
+): string | null {
+  if (panelId !== 'chat' && layout.modules.some((module) => module.panelId === panelId)) {
+    return 'Already on this page'
+  }
+  const { width, height } = panelSize(panelId)
+  if (!canPlaceModule(layout, { id: 'candidate', panelId, column, row, width, height })) {
+    return `Needs ${width} × ${height} free cells (columns × rows)`
+  }
+  return null
+}
+
 function addModule(layout: WorkspaceLayout, panelId: WorkspacePanelId, column: number, row: number): WorkspaceLayout {
   const base = cloneLayout(layout)
-  const existing = base.modules.find((module) => module.panelId === panelId)
-  if (existing && panelId !== 'chat') return base
-  const panelDef = WORKSPACE_PANELS.find((panel) => panel.id === panelId)
-  const width = panelDef?.defaultSize?.width ?? 1
-  const height = panelDef?.defaultSize?.height ?? 1
+  // Check before creating the conversation, so a blocked terminal leaves nothing behind.
+  if (placementBlocker(base, panelId, column, row)) return base
+  const { width, height } = panelSize(panelId)
   const nextModule: WorkspaceGridModule = {
     id: crypto.randomUUID(),
     panelId,
@@ -316,7 +335,6 @@ function addModule(layout: WorkspaceLayout, panelId: WorkspacePanelId, column: n
   if (panelId === 'chat' && nextModule.conversationId) {
     useConversationStore.getState().setActiveConversation(nextModule.conversationId)
   }
-  if (!canPlaceModule(base, nextModule)) return base
   base.modules.push({
     ...nextModule,
   })
