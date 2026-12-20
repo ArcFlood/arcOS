@@ -1,3 +1,7 @@
+// Tailwind cannot add opacity to a plain CSS variable: it silently drops classes such as bg-danger/10.
+const themeColor = (name) =>
+  `color-mix(in srgb, var(${name}) calc(<alpha-value> * 100%), transparent)`
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/renderer/**/*.{js,ts,jsx,tsx}'],
@@ -5,20 +9,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: 'var(--arcos-bg-0)',
-        surface: 'var(--arcos-bg-2)',
-        'surface-elevated': 'var(--arcos-bg-3)',
-        border: 'var(--arcos-line)',
-        text: 'var(--arcos-text)',
-        'text-muted': 'var(--arcos-text-muted)',
-        accent: 'var(--arcos-accent)',
-        'accent-hover': 'var(--arcos-accent-strong)',
-        'arc-accent': 'var(--arcos-accent-strong)',
-        'arc-hover': 'var(--arcos-accent-strong)',
-        'haiku-accent': 'var(--arcos-warning)',
-        success: 'var(--arcos-success)',
-        warning: 'var(--arcos-warning)',
-        danger: 'var(--arcos-danger)',
+        background: themeColor('--arcos-bg-0'),
+        surface: themeColor('--arcos-bg-2'),
+        'surface-elevated': themeColor('--arcos-bg-3'),
+        border: themeColor('--arcos-line'),
+        text: themeColor('--arcos-text'),
+        'text-muted': themeColor('--arcos-text-muted'),
+        accent: themeColor('--arcos-accent'),
+        'accent-hover': themeColor('--arcos-accent-strong'),
+        'arc-accent': themeColor('--arcos-accent-strong'),
+        'arc-hover': themeColor('--arcos-accent-strong'),
+        'haiku-accent': themeColor('--arcos-warning'),
+        success: themeColor('--arcos-success'),
+        warning: themeColor('--arcos-warning'),
+        danger: themeColor('--arcos-danger'),
       },
       fontFamily: {
         sans: ['var(--arcos-font-sans)'],
