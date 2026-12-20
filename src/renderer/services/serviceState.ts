@@ -32,14 +32,19 @@ function ollamaFinding({ chatModels, modelListError }: ServiceFacts): Finding {
 
 function serviceFinding(service: ServiceStatus, facts: ServiceFacts): Finding {
   if (service.action) return { state: 'busy', detail: service.action === 'starting' ? 'Starting' : 'Stopping' }
+  // A service that refused to stop still works, so it is not drawn as broken.
+  if (service.failed?.action === 'stop' && service.running) return { state: 'warning', detail: `Still running. ${service.failed.error}` }
   if (service.failed) return { state: 'failed', detail: service.failed.error }
 
   const monitor = facts.monitor?.services.find((entry) => entry.name === service.name)
   const monitorIsNewer = Boolean(monitor?.lastChecked && Date.parse(monitor.lastChecked) > (service.checkedAt ?? 0))
   let { running } = service
-  if (monitor && monitorIsNewer) {
+  // A restart lasts until the monitor reports again, and a stopped service it gave up on stays failed.
+  if (monitor && (running !== true || monitorIsNewer)) {
     if (monitor.state === 'recovering') return { state: 'busy', detail: 'ARCOS is restarting it' }
     if (monitor.state === 'failed' && monitor.recoveryAttempts > 0) return { state: 'failed', detail: `ARCOS could not restart it. ${monitor.hint}`.trim() }
+  }
+  if (monitor && monitorIsNewer) {
     if (monitor.state === 'degraded' || monitor.state === 'failed') {
       // The check finds Ollama's process. The monitor asks it for an answer, so both can be right.
       if (service.name === 'ollama' && running) return { state: 'warning', detail: 'Running, but it stopped answering' }

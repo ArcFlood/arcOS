@@ -28,7 +28,7 @@ export default function WorkspacePanelContent(props: WorkspacePanelContentProps)
     case 'chat':
       return <ChatArea moduleId={props.moduleId ?? null} />
     case 'services':
-      return <ServicePanel />
+      return <ServicePanel onOpenSettings={props.onOpenSettings} />
     case 'routing':
       return <RoutingPanel />
     case 'runtime':

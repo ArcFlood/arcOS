@@ -24,6 +24,7 @@ interface ServiceStore {
   getService: (name: ServiceName) => ServiceStatus | undefined
   setServiceStatus: (name: ServiceName, updates: Partial<ServiceStatus>) => void
   setMonitor: (monitor: WatchdogStatus) => void
+  dismissStopErrors: () => void
   checkAllServices: () => Promise<void>
   startService: (name: ServiceName) => Promise<void>
   stopService: (name: ServiceName) => Promise<void>
@@ -46,6 +47,9 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
     })),
 
   setMonitor: (monitor) => set({ monitor }),
+
+  dismissStopErrors: () =>
+    set((s) => ({ services: s.services.map((each) => (each.failed?.action === 'stop' ? { ...each, failed: undefined } : each)) })),
 
   fetchOllamaModels: async () => {
     let problem = 'no answer'

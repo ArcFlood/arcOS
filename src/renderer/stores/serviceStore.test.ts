@@ -68,4 +68,6 @@ it('does not call a refused stop stopped', async () => {
   await useServiceStore.getState().stopService('arc-memory')
   await useServiceStore.getState().checkAllServices()
   expect(memory()).toMatchObject({ running: true, failed: { action: 'stop', error: 'Not allowed in readonly mode.' } })
+  useServiceStore.getState().dismissStopErrors()
+  expect(memory().failed).toBeUndefined()
 })

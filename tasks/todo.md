@@ -126,10 +126,10 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 13: Services panel, the first real use (M)
 
-- [ ] One tile per service with mark, name, controls and monitor state
-- [ ] Words fall by half; errors and warnings stay visible
-- [ ] Lint bans `title=`, direct icon imports and window breakpoints in converted files, without switching off today's rule
-- [ ] The old dot that pulses while healthy is deleted
+- [x] One tile per service with mark, name, controls and monitor state
+- [x] Words fall by half; errors and warnings stay visible
+- [x] Lint bans `title=`, direct icon imports and window breakpoints in converted files, without switching off today's rule
+- [x] The old dot that pulses while healthy is deleted
 - Verify: All four demo states at three widths
 - Files: `src/renderer/components/workspace/ServicePanel.tsx`, `src/renderer/components/services/ServiceCard.tsx`, `.eslintrc.cjs`, `src/renderer/lintRules.test.ts`, `src/renderer/components/services/StatusIndicator.tsx`
 - Depends on: Task 5, Task 7, Task 8, Task 12

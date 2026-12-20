@@ -47,6 +47,10 @@ describe('a service ARCOS checks', () => {
     expect(view('arc-memory', checked(true, { action: 'stopping' })).state).toBe('busy')
   })
 
+  it('still works after it refused to stop, and says so', () => {
+    expect(view('arc-memory', checked(true, { failed: { action: 'stop', error: 'Not allowed.' } }))).toMatchObject({ state: 'warning', detail: 'Still running. Not allowed.' })
+  })
+
   it('keeps a failed start visible, and shows the reason', () => {
     expect(view('arc-memory', checked(false, { failed: { action: 'start', error: 'uv is missing' } }))).toMatchObject({ state: 'failed', detail: 'uv is missing' })
   })
@@ -86,6 +90,12 @@ describe('the check and the monitor', () => {
   it('is busy while the monitor restarts it, and failed once the monitor gave up', () => {
     expect(view('ollama', checked(false), monitor(monitorEntry('ollama', { ...newer, state: 'recovering', recoveryAttempts: 1 }))).state).toBe('busy')
     expect(view('ollama', checked(false), monitor(monitorEntry('ollama', { ...newer, state: 'failed', recoveryAttempts: 1, hint: 'Check PATH' })))).toMatchObject({ state: 'failed', detail: expect.stringContaining('Check PATH') })
+  })
+
+  it('stays busy and failed through a later check that finds it stopped', () => {
+    expect(view('ollama', checked(false, { checkedAt: at(40) }), monitor(monitorEntry('ollama', { ...newer, state: 'recovering', recoveryAttempts: 1 }))).state).toBe('busy')
+    expect(view('ollama', checked(false, { checkedAt: at(40) }), monitor(monitorEntry('ollama', { ...newer, state: 'failed', recoveryAttempts: 1 }))).state).toBe('failed')
+    expect(view('ollama', checked(true), monitor(monitorEntry('ollama', { ...newer, state: 'recovering', recoveryAttempts: 1 }))).state).toBe('busy')
   })
 
   it('does not stay failed after the service is seen running again', () => {
