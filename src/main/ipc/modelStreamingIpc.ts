@@ -277,21 +277,28 @@ export function registerModelStreamingIpc(
 
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
+      let buffer = ''
       let doneReading = false
       while (!doneReading) {
         const { done, value } = await reader.read()
-        if (done) {
-          doneReading = true
-          break
-        }
-        const chunk = decoder.decode(value, { stream: true })
-        for (const line of chunk.split('\n').filter(Boolean)) {
+        doneReading = done
+        // The last line may have no newline, so end it when the stream ends.
+        buffer += done ? '\n' : decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() ?? ''
+
+        for (const line of lines.filter(Boolean)) {
           try {
             const data = JSON.parse(line) as {
               status?: string
               digest?: string
               total?: number
               completed?: number
+              error?: string
+            }
+            if (data.error) {
+              emit({ type: 'error', error: data.error })
+              return
             }
             if (data.status === 'success') {
               emit({ type: 'done' })

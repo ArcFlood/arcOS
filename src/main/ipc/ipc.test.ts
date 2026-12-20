@@ -87,6 +87,47 @@ describe('ollama-stream-start', () => {
   })
 })
 
+describe('ollama-pull-model', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const pull = async (...chunks: string[]) => {
+    const body = new ReadableStream({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk))
+        controller.close()
+      },
+    })
+    vi.stubGlobal('fetch', async () => new Response(body))
+    const send = vi.fn()
+    const handlers = collect((ipcMain) => registerModelStreamingIpc(ipcMain, new Map(), () => '', () => null))
+    await handlers.get('ollama-pull-model')!(
+      { sender: { isDestroyed: () => false, send } },
+      { streamId: 's', modelName: 'missing' },
+    )
+    return send.mock.calls.map(([, data]) => data as object)
+  }
+  const failed = { type: 'error', error: 'pull model manifest: file does not exist' }
+
+  it('reports an error sent inside a successful response and stops', async () => {
+    expect(await pull('{"error":"pull model manifest: file does not exist"}\n{"status":"success"}\n')).toEqual([failed])
+  })
+
+  it('reports an error line split across chunks', async () => {
+    expect(await pull('{"error":"pull model mani', 'fest: file does not exist"}\n')).toEqual([failed])
+  })
+
+  it('reports a final error line that has no newline', async () => {
+    expect(await pull('{"error":"pull model manifest: file does not exist"}')).toEqual([failed])
+  })
+
+  it('keeps a progress line split across chunks', async () => {
+    expect(await pull('{"status":"pulling","total":10,"comp', 'leted":5}\n{"status":"success"}\n')).toEqual([
+      { type: 'progress', status: 'pulling', total: 10, completed: 5 },
+      { type: 'done' },
+    ])
+  })
+})
+
 describe('session:write-summary', () => {
   afterEach(() => vi.unstubAllGlobals())
 
