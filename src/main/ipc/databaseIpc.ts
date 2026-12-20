@@ -13,7 +13,15 @@ import {
   type DbSpendingRecord,
 } from '../database/operations'
 import { getSetting, setSetting } from '../database/operations'
+import { CLAUDE_API_KEY_DB } from '../services/apiKeyStore'
 import { optionalString, requireNumber, requireObject, requireString, requireStringValue } from './validation'
+
+// The renderer may only set or test the Claude key, through apiKeyIpc.
+function requireSettingsKey(value: unknown): string {
+  const key = requireString(value, 'settings key', 200)
+  if (key === CLAUDE_API_KEY_DB) throw new Error('This setting is not available to the renderer')
+  return key
+}
 
 function requireDbConversation(value: unknown): DbConversation {
   const obj = requireObject(value, 'conversation')
@@ -87,11 +95,11 @@ export function registerDatabaseIpc(ipcMain: IpcMain): void {
     catch (e) { return { success: false, error: String(e) } }
   })
   ipcMain.handle('db:settings:get', (_event, key: string) => {
-    try { return { success: true, value: getSetting(requireString(key, 'settings key', 200)) } }
+    try { return { success: true, value: getSetting(requireSettingsKey(key)) } }
     catch (e) { return { success: false, error: String(e) } }
   })
   ipcMain.handle('db:settings:set', (_event, key: string, value: string) => {
-    try { setSetting(requireString(key, 'settings key', 200), requireStringValue(value, 'settings value', 1_000_000)); return { success: true } }
+    try { setSetting(requireSettingsKey(key), requireStringValue(value, 'settings value', 1_000_000)); return { success: true } }
     catch (e) { return { success: false, error: String(e) } }
   })
 }
