@@ -152,16 +152,16 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 15: Convert saved layouts (M)
 
-- [ ] Every 1×1 to 8×8 layout converts with nothing lost
-- [ ] Damaged entries never affect the rest
-- [ ] The old data is never written to
+- [x] Every 1×1 to 8×8 layout converts with nothing lost
+- [x] Damaged entries never affect the rest
+- [x] The old data is never written to
 - Verify: **You review this one: it changes stored data.** Also run on a copy of your real layout
 - Files: `src/renderer/workspace/layoutStorage.ts`, `src/renderer/workspace/layoutStorage.test.ts`
 - Depends on: Task 14
 
 ## Checkpoint after Task 15
 
-- [ ] You review the layout conversion
+- [x] You review the layout conversion
 
 ## Task 16: Switch the workspace to the new grid (L)
 
