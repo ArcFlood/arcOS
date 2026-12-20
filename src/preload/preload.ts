@@ -128,7 +128,6 @@ contextBridge.exposeInMainWorld('electron', {
   watchdogStatus: () => ipcRenderer.invoke('watchdog:status'),
   watchdogSweep: () => ipcRenderer.invoke('watchdog:sweep'),
   watchdogSubscribe: () => ipcRenderer.invoke('watchdog:subscribe'),
-  watchdogUnsubscribe: () => ipcRenderer.invoke('watchdog:unsubscribe'),
   watchdogOnStatus: (callback: (status: object) => void) => {
     const handler = (_ipcEvent: Electron.IpcRendererEvent, status: object) => callback(status)
     ipcRenderer.on('watchdog:status', handler)

@@ -99,6 +99,7 @@ describe('automatic recovery follows the permission policy', () => {
     stop = watchdog.stopWatchdog
     const memory = watchdog.getWatchdogStatus().services.find((s) => s.name === 'arc-memory')!
     expect(memory.hint).toMatch(/uv run uvicorn/)
+    expect(memory).toMatchObject({ state: 'failed', recoveryAttempts: 0 })
   })
 
   it('still asks in ask mode when a person starts the action', async () => {

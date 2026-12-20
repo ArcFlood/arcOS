@@ -1,4 +1,4 @@
-import { app, ipcMain } from 'electron'
+import { app, ipcMain, type BrowserWindow } from 'electron'
 import path from 'path'
 import { closeDb } from './database/db'
 import { seedSamplePlugins } from './plugins/loader'
@@ -92,6 +92,15 @@ configureBundledAppPath()
 
 app.on('web-contents-created', (_event, contents) => guardNavigation(contents))
 
+/** Also for a main window reopened from the Dock. Closing the last one stopped the watchdog. */
+function connectMainWindow(win: BrowserWindow): void {
+  buildAppMenu(win, isDev)
+  subscribeWindow(win)
+  subscribeDiscordWindow(win)
+  subscribeWatchdogWindow(win)
+  startWatchdog()
+}
+
 app.whenReady().then(() => {
   log.info(`ARCOS starting — version ${app.getVersion()}, packaged=${app.isPackaged}`)
   // Seed sample plugins on first run
@@ -101,16 +110,8 @@ app.whenReady().then(() => {
     log.error('Failed to seed sample plugins', String(e))
   }
   const win = windowManager.createMainWindow()
-  buildAppMenu(win, isDev)
+  connectMainWindow(win)
   buildTray(win, isDev, __dirname)
-  // Subscribe main window to hook event pushes
-  subscribeWindow(win)
-  // Subscribe main window to Discord events
-  subscribeDiscordWindow(win)
-  // Subscribe main window to watchdog status broadcasts
-  subscribeWatchdogWindow(win)
-  // Start the service watchdog
-  startWatchdog()
   // Start daily audit scheduler
   startAuditScheduler()
 
@@ -118,9 +119,7 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     const alreadyHadWindow = Boolean(windowManager.getMainWindow() && !windowManager.getMainWindow()?.isDestroyed())
     const w = windowManager.showOrCreateMainWindow()
-    if (!alreadyHadWindow) {
-      buildAppMenu(w, isDev)
-    }
+    if (!alreadyHadWindow) connectMainWindow(w)
   })
 })
 

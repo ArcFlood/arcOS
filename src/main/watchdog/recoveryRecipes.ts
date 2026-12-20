@@ -65,7 +65,7 @@ export function executeRecovery(recipe: RecoveryRecipe): { launched: boolean; re
   }
 
   const denied = enforceExecutePermission(`starting service ${recipe.serviceName}`, { unattended: true })
-  if (denied) return { launched: false, refusal: `${denied.reason} Start it yourself from Services if the policy allows it.` }
+  if (denied) return { launched: false, refusal: `${denied.reason} Start it yourself outside ARCOS.` }
 
   try {
     log.info(`[watchdog] Attempting recovery for ${recipe.serviceName}: ${recipe.command}`)

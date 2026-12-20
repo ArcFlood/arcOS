@@ -109,21 +109,22 @@ async function attemptRecovery(entry: WatchdogServiceEntry): Promise<void> {
     return
   }
 
+  entry.hint = recipe.hint
+  if (!launched) return
+
   entry.state = 'recovering'
   entry.recoveryAttempts++
-  entry.hint = recipe.hint
+  broadcast()
 
-  if (launched) {
-    // Wait a moment then re-probe
-    await new Promise((r) => setTimeout(r, RECOVERY_WAIT_MS))
-    const isUp = await probeService(entry.probeUrl)
-    if (isUp) {
-      entry.state = 'healthy'
-      entry.consecutiveFailures = 0
-      entry.lastHealthy = new Date().toISOString()
-      entry.hint = ''
-      log.info(`[watchdog] ${entry.name} recovered successfully`)
-    }
+  // Wait a moment then re-probe
+  await new Promise((r) => setTimeout(r, RECOVERY_WAIT_MS))
+  const isUp = await probeService(entry.probeUrl)
+  if (isUp) {
+    entry.state = 'healthy'
+    entry.consecutiveFailures = 0
+    entry.lastHealthy = new Date().toISOString()
+    entry.hint = ''
+    log.info(`[watchdog] ${entry.name} recovered successfully`)
   }
 }
 
@@ -224,10 +225,6 @@ export function getWatchdogStatus(): WatchdogStatus {
 
 export function subscribeWatchdogWindow(win: BrowserWindow): void {
   subscribers.add(win)
-}
-
-export function unsubscribeWatchdogWindow(win: BrowserWindow): void {
-  subscribers.delete(win)
 }
 
 export function triggerSweep(): void {

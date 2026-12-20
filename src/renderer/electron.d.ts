@@ -264,7 +264,6 @@ declare global {
       watchdogStatus?: () => Promise<{ success: boolean; status?: WatchdogStatus; error?: string }>
       watchdogSweep?: () => Promise<{ success: boolean; error?: string }>
       watchdogSubscribe?: () => Promise<{ success: boolean }>
-      watchdogUnsubscribe?: () => Promise<{ success: boolean }>
       watchdogOnStatus?: (callback: (status: WatchdogStatus) => void) => () => void
 
       // Hook events (Item 5)

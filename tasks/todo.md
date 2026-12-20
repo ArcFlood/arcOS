@@ -66,8 +66,8 @@ Spec: [SPEC-status-visuals.md](../spec/SPEC-status-visuals.md)
 
 ## Task 7: Monitor updates survive closing a panel (S)
 
-- [ ] Closing Services no longer silences the rest of the window
-- [ ] A reopened window gets updates again
+- [x] Closing Services no longer silences the rest of the window
+- [x] A reopened window gets updates again
 - Verify: Failing test first
 - Files: `src/main/watchdog/serviceWatchdog.ts`, `src/main/watchdog/subscribers.test.ts`, `src/main/main.ts`
 - Depends on: none

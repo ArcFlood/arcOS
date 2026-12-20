@@ -69,7 +69,6 @@ export default function ServicePanel() {
 
     return () => {
       cleanup?.()
-      void window.electron.watchdogUnsubscribe?.()
     }
   }, [loadWatchdogStatus])
 
