@@ -1,0 +1,48 @@
+import { expect, it, vi } from 'vitest'
+
+const set = vi.fn()
+const get = vi.fn()
+vi.stubGlobal('window', { electron: { db: { settings: { get, set } } } })
+
+import { useSettingsStore } from './settingsStore'
+
+it('shows the policy that was saved when the user declines a looser one', async () => {
+  set.mockResolvedValue({ success: true, permissionPolicy: 'readonly' })
+  useSettingsStore.getState().updateSettings({ permissionPolicy: 'unrestricted', routingMode: 'auto' })
+  await vi.waitFor(() => expect(useSettingsStore.getState().settings.permissionPolicy).toBe('readonly'))
+  expect(useSettingsStore.getState().settings.routingMode).toBe('auto')
+  expect(set).toHaveBeenCalledTimes(1)
+})
+
+it('does not replace the settings object when the policy already matches', async () => {
+  set.mockResolvedValue({ success: true, permissionPolicy: 'workspace-only' })
+  useSettingsStore.getState().updateSettings({ permissionPolicy: 'workspace-only' })
+  const before = useSettingsStore.getState().settings
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(useSettingsStore.getState().settings).toBe(before)
+})
+
+it.each(['not json', 'null', '{"permissionPolicy":"admin"}'])('shows the enforced policy when the saved settings are %j', async (value) => {
+  get.mockResolvedValue({ success: true, value, permissionPolicy: 'readonly' })
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, permissionPolicy: 'workspace-only' } }))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await useSettingsStore.getState().loadFromDb()
+  expect(useSettingsStore.getState().settings.permissionPolicy).toBe('readonly')
+})
+
+it('goes back to the saved settings and logs when a save fails', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  get.mockResolvedValue({ success: true, value: '{"permissionPolicy":"unrestricted"}', permissionPolicy: 'unrestricted' })
+  set.mockResolvedValue({ success: false, error: 'disk full' })
+  useSettingsStore.getState().updateSettings({ permissionPolicy: 'readonly' })
+  await vi.waitFor(() => expect(useSettingsStore.getState().settings.permissionPolicy).toBe('unrestricted'))
+  expect(JSON.stringify(logged.mock.calls)).toContain('disk full')
+})
+
+it('keeps the chosen policy when the reply does not name one, as in demo mode', async () => {
+  set.mockResolvedValue({ success: true })
+  useSettingsStore.getState().updateSettings({ permissionPolicy: 'ask' })
+  await new Promise((resolve) => setTimeout(resolve))
+  expect(useSettingsStore.getState().settings.permissionPolicy).toBe('ask')
+})

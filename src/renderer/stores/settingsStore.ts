@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { AppSettings, RoutingMode, RoutingAggressiveness } from './types'
+import { AppSettings, PermissionPolicy, RoutingMode, RoutingAggressiveness } from './types'
 
 const DEFAULT_SETTINGS: AppSettings = {
   ollamaModel: 'qwen3:14b',          // PRD v2: Qwen 3 14B replaces llama3.1 as primary
@@ -76,9 +76,21 @@ function pickPreferredChatModel(models: string[]): string | null {
   return models[0]
 }
 
+// The main process decides the policy: the user can decline a looser one, and corrupt settings mean readonly.
+function adoptPolicy(permissionPolicy?: PermissionPolicy): void {
+  if (!permissionPolicy || permissionPolicy === useSettingsStore.getState().settings.permissionPolicy) return
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, permissionPolicy } }))
+}
+
 function persistSettings(settings: AppSettings): void {
   window.electron.db.settings
     .set(DB_KEY, JSON.stringify(settings))
+    .then(({ success, permissionPolicy, error }) => {
+      // Without these, the UI would show a policy that is not enforced.
+      if (success) return adoptPolicy(permissionPolicy)
+      console.error('[SettingsStore] Save failed:', error)
+      return useSettingsStore.getState().loadFromDb()
+    })
     .catch(console.error)
 }
 
@@ -90,6 +102,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   loadFromDb: async () => {
     try {
       const result = await window.electron.db.settings.get(DB_KEY)
+      adoptPolicy(result.permissionPolicy)
       if (result.success && result.value) {
         const saved = JSON.parse(result.value) as Partial<AppSettings>
         // Strip any legacy claudeApiKey that may have been stored in the blob.
@@ -99,6 +112,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
           settings: {
             ...DEFAULT_SETTINGS,
             ...rest,
+            permissionPolicy: result.permissionPolicy ?? rest.permissionPolicy ?? DEFAULT_SETTINGS.permissionPolicy,
             modelAssignments: {
               ...DEFAULT_SETTINGS.modelAssignments,
               ...(rest.modelAssignments ?? {}),
