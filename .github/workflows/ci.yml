@@ -22,20 +22,13 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: npx vite build
-      - name: Native modules must stay outside the bundle (add them to external in vite.config.ts)
-        run: '! grep -q "Could not dynamically require" dist-electron/main.js'
+      - name: Build, and keep native modules outside the bundle (add them to external in vite.config.ts)
+        run: npm run check:bundle
 
   memory-service:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: memory-service
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      # Only the packages the tests import; the full install pulls in torch.
-      - run: >-
-          uv run --isolated --no-project --python 3.12
-          --with pytest,python-frontmatter,fastapi,python-dotenv,httpx,lancedb,pyarrow,watchdog,tqdm
-          python -m pytest -q tests
+      # The script lists only the packages the tests import; the full install pulls in torch.
+      - run: npm run test:memory

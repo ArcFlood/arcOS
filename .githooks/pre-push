@@ -1,0 +1,9 @@
+#!/bin/sh
+# shortcut: checks the files on disk, not the commits being pushed. Upgrade if uncommitted edits hide a broken push.
+set -e
+# Git exports GIT_DIR and similar to hooks; clear them so git commands in the checks see the right repository.
+unset $(git rev-parse --local-env-vars)
+npm run precommit
+# All worktrees share this hook, and older branches do not have these scripts.
+npm run --if-present check:bundle
+npm run --if-present test:memory
