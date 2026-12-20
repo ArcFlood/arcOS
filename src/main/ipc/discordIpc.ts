@@ -54,8 +54,8 @@ export function registerDiscordIpc(ipcMain: IpcMain): void {
   ipcMain.handle('discord:send', async (_event, channelId: string, content: string) => {
     try {
       const channel = requireDiscordId(channelId, 'Discord channel id')
-      const message = requireString(content, 'Discord message content', 4000)
-      const denied = enforceExecutePermission('send a Discord message')
+      const message = requireString(content, 'Discord message content', 2000)
+      const denied = enforceExecutePermission('send a Discord message', { content: `Channel: ${channel}\n\n${message}` })
       if (denied) return denied
       return { success: await discordSendMessage(channel, message) }
     } catch (e) {
@@ -72,7 +72,9 @@ export function registerDiscordIpc(ipcMain: IpcMain): void {
         .map((id) => requireDiscordId(id, 'Discord monitored channel id'))
       for (const id of Object.keys(mapping)) requireDiscordId(id, 'Discord mapped channel id')
       const autoRespond = requireBoolean(obj.autoRespond, 'Discord auto-respond flag')
-      const denied = enforceWritePermission('change the Discord settings')
+      const denied = enforceWritePermission('change the Discord settings', undefined, {
+        content: JSON.stringify({ autoRespond, monitoredChannels: monitored, projectMapping: mapping }, null, 2),
+      })
       if (denied) return denied
       setProjectMapping(mapping)
       setMonitoredChannels(monitored)

@@ -2,6 +2,7 @@ import type { IpcMain } from 'electron'
 import {
   clearSpending,
   deleteConversation,
+  getConversationTitle,
   insertSpending,
   listConversations,
   listMessages,
@@ -74,7 +75,10 @@ export function registerDatabaseIpc(ipcMain: IpcMain): void {
   ipcMain.handle('db:conversations:delete', (_event, id: string) => {
     try {
       const conversationId = requireString(id, 'conversation id', 200)
-      const denied = enforceWritePermission('permanently delete a conversation')
+      const title = getConversationTitle(conversationId)
+      const denied = enforceWritePermission('permanently delete a conversation', undefined, {
+        content: title === null ? `Conversation id ${conversationId} (not found)` : `Conversation: ${title}`,
+      })
       if (denied) return denied
       deleteConversation(conversationId)
       return { success: true }
@@ -99,7 +103,9 @@ export function registerDatabaseIpc(ipcMain: IpcMain): void {
   })
   ipcMain.handle('db:spending:clear', () => {
     try {
-      const denied = enforceWritePermission('permanently delete all spending records')
+      const denied = enforceWritePermission('permanently delete all spending records', undefined, {
+        content: `${listSpending().length} spending records`,
+      })
       if (denied) return denied
       clearSpending()
       return { success: true }

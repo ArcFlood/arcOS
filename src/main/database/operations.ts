@@ -52,6 +52,11 @@ export function upsertConversation(c: DbConversation): void {
     .run(c)
 }
 
+export function getConversationTitle(id: string): string | null {
+  const row = getDb().prepare('SELECT title FROM conversations WHERE id = ?').get(id) as { title: string } | undefined
+  return row?.title ?? null
+}
+
 export function deleteConversation(id: string): void {
   // ON DELETE CASCADE will remove messages automatically
   getDb().prepare('DELETE FROM conversations WHERE id = ?').run(id)

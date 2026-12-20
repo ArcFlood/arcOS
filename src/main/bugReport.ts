@@ -290,7 +290,9 @@ async function submitToGitHub(report: BugReport): Promise<BugReportSubmitResult>
     }
   }
 
-  const denied = enforceExecutePermission('post this bug report to GitHub')
+  const denied = enforceExecutePermission('post this bug report to GitHub', {
+    content: `Issue title: ${report.title}\nLabels: ${labels}\n\n${body}`,
+  })
   if (denied) return { success: false, method: 'github', error: denied.error }
 
   const result = await runCommand(
