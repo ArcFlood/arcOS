@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { drag, swap } from '../workspace/gridGeometry'
 import type { WorkspaceGridModule } from '../workspace/types'
@@ -379,7 +379,7 @@ describe('cancelling a drag', () => {
 })
 
 describe('arranging by keyboard', () => {
-  const moveButton = (name = 'Tools') => screen.getByRole('button', { name: `Move ${name}` })
+  const moveButton = (name = 'Tools') => screen.getByRole('button', { name })
   const key = (name: string, shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key: name, shiftKey })
   const status = (id = 'a') => section(id).querySelector('[role="status"]')!.textContent
   const begin = () => {
@@ -426,7 +426,43 @@ describe('arranging by keyboard', () => {
     for (let i = 0; i < 5; i++) key('ArrowLeft', true)
     for (let i = 0; i < 10; i++) key('ArrowUp', true)
     expect(cells(outline()!)).toEqual([0, 0, 3, 5])
-    expect(status()).toBe('Tools cannot go further')
+    expect(status()).toMatch(/^Tools cannot go further/)
+  })
+
+  it('says "cannot go further" again on each key that changes nothing, so a screen reader reads it again', () => {
+    show(a)
+    begin()
+    key('ArrowLeft')
+    const first = status()
+    key('ArrowLeft')
+    expect(status()).not.toBe(first)
+    expect([first, status()].every((text) => text.startsWith('Tools cannot go further'))).toBe(true)
+  })
+
+  it('names the move button by its module, so headings read the title, and describes how to move it', () => {
+    show(a)
+    expect(screen.getByRole('heading', { name: 'Tools' })).toBeTruthy()
+    expect(moveButton().getAttribute('aria-description')).toMatch(/move/i)
+  })
+
+  it('keeps the move button\'s focus ring visible: its heading does not clip it', () => {
+    show(a)
+    expect(moveButton().closest('h2')!.className).not.toMatch(/truncate|overflow/)
+  })
+
+  it('gives the move and remove buttons targets of at least 24px, clear of the resize handles', () => {
+    show(a)
+    for (const button of [moveButton(), screen.getByRole('button', { name: 'Remove module' })]) {
+      expect(button.className).toMatch(/\bmin-h-6\b/)
+      expect(button.className).toMatch(/\bmin-w-6\b/)
+    }
+  })
+
+  it('draws the bottom-right grip solid, at 3:1 or more against the module', () => {
+    show(a)
+    const grip = section('a').querySelector('[data-resize="bottom_right"]')!.className
+    expect(grip).toContain('border-[#8fa1b3]')
+    expect(grip).not.toMatch(/border-\[#[0-9a-f]+\]\//)
   })
 
   it('cancels on Escape, and nothing behind it hears the keys it uses', () => {
@@ -543,11 +579,140 @@ describe('arranging by keyboard', () => {
   })
 })
 
+describe('arranging by click', () => {
+  const moveButton = (name = 'Tools') => screen.getByRole('button', { name })
+  const tool = (name: string) => within(screen.getByRole('group', { name: 'Arrange Tools' })).getByRole('button', { name })
+  const status = (id = 'a') => section(id).querySelector('[role="status"]')!.textContent
+  const begin = () => {
+    act(() => moveButton().focus())
+    fireEvent.click(moveButton())
+  }
+
+  it('starts arranging on a click and offers buttons that move, resize and keep, as the keys do', () => {
+    show(a, b)
+    begin()
+    expect(status()).toMatch(/^Arranging Tools/)
+    const names = within(screen.getByRole('group', { name: 'Arrange Tools' })).getAllByRole('button').map((button) => button.getAttribute('aria-label'))
+    expect(names).toEqual(['Move left', 'Move up', 'Move right', 'Move down', 'Wider', 'Narrower', 'Taller', 'Shorter', 'Done', 'Cancel'])
+    fireEvent.click(tool('Move down'))
+    fireEvent.click(tool('Move down'))
+    fireEvent.click(tool('Wider'))
+    expect(cells(outline()!)).toEqual([0, 2, 7, 11])
+    expect(status()).toBe('Tools: column 1, row 3, 7 by 11')
+    expect(modules()).toEqual([a, b])
+    fireEvent.click(tool('Done'))
+    expect(modules()).toEqual([{ ...a, y: 2, w: 7 }, { ...b, y: 13 }])
+    expect(screen.queryByRole('group')).toBeNull()
+    expect(status()).toBe('Tools placed')
+    expect(document.activeElement).toBe(moveButton())
+  })
+
+  it('focuses the move button when a click from elsewhere starts arranging', () => {
+    show(a, b)
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    fireEvent.click(moveButton())
+    expect(document.activeElement).toBe(moveButton())
+  })
+
+  it('lets Enter on one of its buttons click that button, not place the module', () => {
+    show(a, b)
+    begin()
+    act(() => tool('Move down').focus())
+    fireEvent.keyDown(tool('Move down'), { key: 'Enter' })
+    expect(screen.getByRole('group', { name: 'Arrange Tools' })).toBeTruthy()
+    expect(modules()).toEqual([a, b])
+  })
+
+  it('cancels from its Cancel button, puts focus back on the move button, and one undo step covers a kept arrangement', () => {
+    show(a, b)
+    const layout = useWorkspaceStore.getState().layout
+    begin()
+    fireEvent.click(tool('Narrower'))
+    act(() => tool('Cancel').focus())
+    fireEvent.click(tool('Cancel'))
+    expect(useWorkspaceStore.getState().layout).toBe(layout)
+    expect(status()).toBe('Tools move cancelled')
+    expect(document.activeElement).toBe(moveButton())
+    begin()
+    fireEvent.click(tool('Move right'))
+    fireEvent.click(tool('Taller'))
+    fireEvent.click(tool('Done'))
+    act(() => useWorkspaceStore.getState().undo())
+    expect(modules()).toEqual([a, b])
+  })
+
+  it('keeps arranging while focus is on its buttons, and cancels once focus leaves them', () => {
+    show(a, b)
+    begin()
+    fireEvent.click(tool('Move down'))
+    act(() => tool('Wider').focus())
+    expect(outline()).not.toBeNull()
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+    expect(status()).toBe('Tools: column 1, row 3, 6 by 11')
+    act(() => moveButton('Routing').focus())
+    expect(outline()).toBeNull()
+    expect(screen.queryByRole('group')).toBeNull()
+    expect(status()).toBe('Tools move cancelled')
+  })
+
+  it('says "cannot go further" from a button that changes nothing', () => {
+    show(a)
+    begin()
+    fireEvent.click(tool('Move left'))
+    expect(status()).toMatch(/^Tools cannot go further/)
+  })
+
+  it('shows no buttons when Enter starts arranging', () => {
+    show(a)
+    act(() => moveButton().focus())
+    fireEvent.keyDown(moveButton(), { key: 'Enter' })
+    expect(outline()).not.toBeNull()
+    expect(screen.queryByRole('group')).toBeNull()
+  })
+
+  it('shows no buttons after a drag from the move button, only after a click', () => {
+    show(a, b)
+    press(moveButton(), 5, 5)
+    moveTo(68, 35)
+    drop(68, 35)
+    fireEvent.click(moveButton())
+    expect(screen.queryByRole('group')).toBeNull()
+    expect(modules()[0]).toMatchObject({ x: 6, y: 3 })
+    press(moveButton(), 70, 40)
+    drop(71, 40)
+    fireEvent.click(moveButton())
+    expect(screen.getByRole('group', { name: 'Arrange Tools' })).toBeTruthy()
+  })
+
+  it('starts no drag when one of its buttons is pressed', () => {
+    show(a, b)
+    begin()
+    press(tool('Move down'), 5, 5)
+    moveTo(68, 35)
+    expect(section('a').style.left).toBe('')
+  })
+})
+
+describe('closing a Terminal', () => {
+  it('closes its Save, Archive and Don\'t Save choices on Escape and puts focus back on its close button', () => {
+    useConversationStore.setState({
+      conversations: [{ id: 'c1', title: 'Chat', status: 'idle', messages: [{ id: 'm1', role: 'user', content: 'hi', timestamp: 0 }] }] as never,
+    })
+    show({ ...a, panelId: 'chat', conversationId: 'c1' })
+    const close = screen.getByRole('button', { name: 'Close terminal' })
+    fireEvent.click(close)
+    expect(screen.getByRole('button', { name: /^Save/ })).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull()
+    expect(document.activeElement).toBe(close)
+  })
+})
+
 describe('keeping focus', () => {
   it('focuses a module when it is added', () => {
     show(a, b)
     act(() => useWorkspaceStore.getState().showPanel('memory'))
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Memory Search' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Memory Search' }))
   })
 
   it('leaves focus in a new module\'s content when that content takes it, as a Terminal\'s draft does', () => {
@@ -562,7 +727,7 @@ describe('keeping focus', () => {
     const remove = section('b').querySelector<HTMLButtonElement>('[aria-label="Remove module"]')!
     act(() => remove.focus())
     fireEvent.click(remove)
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Tools' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Tools' }))
   })
 
   it('focuses the nearest module left when the focused one is detached', () => {
@@ -571,6 +736,6 @@ describe('keeping focus', () => {
     const detach = section('c').querySelector<HTMLButtonElement>('[aria-label="Detach module"]')!
     act(() => detach.focus())
     fireEvent.click(detach)
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Routing' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Routing' }))
   })
 })

@@ -1,8 +1,9 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Box } from '../../workspace/gridGeometry'
 import { drag, swap, type Side } from '../../workspace/gridGeometry'
-import { ARROW_STEPS, DRAG_AFTER_PX, RESIZE_HANDLES, type Handle } from '../../hooks/useGridGesture'
+import { ARROW_STEPS, DRAG_AFTER_PX, reannounce, RESIZE_HANDLES, type Handle } from '../../hooks/useGridGesture'
 import Tooltip from '../visual/Tooltip'
+import ArrangeToolbar from './ArrangeToolbar'
 import {
   HESTIA_COLUMNS,
   HESTIA_GRID,
@@ -44,6 +45,11 @@ export default function HestiaPanel() {
   const stopGesture = useRef<() => void>()
   const keyMove = useRef<{ id: HestiaWidgetId; start: Box[] } | null>(null)
   const [announcement, setAnnouncement] = useState('')
+  /** The widget showing arrange buttons, after a click on its move button. */
+  const [buttonsFor, setButtonsFor] = useState<HestiaWidgetId | null>(null)
+  /** The last press became a drag, so the click that follows it must not start arranging. */
+  const dragged = useRef(false)
+  const say = (text: string) => setAnnouncement((previous) => reannounce(previous, text))
   const [sensorConfigOpen, setSensorConfigOpen] = useState(false)
   const previousNetworkTotalRef = useRef<number | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
@@ -306,10 +312,12 @@ export default function HestiaPanel() {
   // widget's title, as it was at the start, swaps the two. Escape or losing the window cancels it.
   const startGesture = (event: React.MouseEvent<HTMLElement>, id: HestiaWidgetId, sideX: Side, sideY: Side) => {
     const grid = gridRef.current
+    dragged.current = false
     if (event.button !== 0 || !grid || (event.target as HTMLElement).closest('button:not([data-move]), input')) return
     event.preventDefault()
     stopGesture.current?.()
     keyMove.current = null
+    setButtonsFor(null)
     const start = visibleBoxes(settings)
     const head = event.currentTarget.closest('section')?.querySelector('header')?.getBoundingClientRect().height ?? 0
     // The grid does not move or resize during a drag, so it is read once.
@@ -339,7 +347,8 @@ export default function HestiaPanel() {
     }
     const onMove = (pointer: MouseEvent) => (!(pointer.buttons & 1) ? end() : moved(pointer) && show(result(pointer)))
     const onUp = (pointer: MouseEvent) => {
-      const next = moved(pointer) ? result(pointer) : start
+      dragged.current = moved(pointer)
+      const next = dragged.current ? result(pointer) : start
       end()
       keep(start, next)
     }
@@ -369,49 +378,55 @@ export default function HestiaPanel() {
     if (JSON.stringify(next) !== JSON.stringify(start)) setSettings((current) => withBoxes(current, next))
   }
 
-  // The title's move button: Enter starts and keeps, arrows move, Shift+arrows resize, Escape or leaving it cancels.
-  const arrangeByKey = (event: React.KeyboardEvent, id: HestiaWidgetId, title: string) => {
+  // The title's move button: Enter or a click starts, Enter keeps, arrows move, Shift+arrows resize, Escape or leaving
+  // it cancels. The arrange buttons press the same keys. Returns whether the key did something.
+  const arrangeByKey = (key: string, shift: boolean, id: HestiaWidgetId, title: string) => {
     const arranging = keyMove.current?.id === id ? keyMove.current : null
     const current = preview ?? visibleBoxes(settings)
     const stop = (message: string) => {
       keyMove.current = null
       setPreview(null)
-      setAnnouncement(message)
+      setButtonsFor(null)
+      say(message)
     }
-    if (event.key === 'Enter') {
-      event.preventDefault()
+    if (key === 'Enter') {
       if (arranging) {
         keep(arranging.start, current)
-        return stop(`${title} placed`)
-      }
-      stopGesture.current?.()
-      keyMove.current = { id, start: current }
-      return setAnnouncement(`Arranging ${title}. Arrows move, Shift+arrows resize, Enter keeps, Escape cancels.`)
+        stop(`${title} placed`)
+      } else startArranging(id, title, false)
+      return true
     }
-    if (!arranging) return
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      return stop(`${title} move cancelled`)
+    if (!arranging) return false
+    if (key === 'Escape') {
+      stop(`${title} move cancelled`)
+      return true
     }
-    const step = ARROW_STEPS[event.key]
-    if (!step) return
-    // Arrows also move focus app-wide; not while arranging.
-    event.preventDefault()
-    event.stopPropagation()
-    const side = event.shiftKey ? 1 : 0
+    const step = ARROW_STEPS[key]
+    if (!step) return false
+    const side = shift ? 1 : 0
     const box = current.find((b) => b.id === id)!
     // From the start layout with only this widget changed, so widgets it no longer covers go back.
     const next = drag(arranging.start.map((b) => (b.id === id ? box : b)), id, side, side, step[0], step[1], HESTIA_GRID)
     const placed = next.find((b) => b.id === id)!
-    setPreview(next)
-    setAnnouncement(`${title}: column ${placed.x + 1}, row ${placed.y + 1}, ${placed.w} by ${placed.h}`)
+    if (placed.x === box.x && placed.y === box.y && placed.w === box.w && placed.h === box.h) say(`${title} cannot go further`)
+    else {
+      setPreview(next)
+      say(`${title}: column ${placed.x + 1}, row ${placed.y + 1}, ${placed.w} by ${placed.h}`)
+    }
+    return true
+  }
+  const startArranging = (id: HestiaWidgetId, title: string, withButtons: boolean) => {
+    stopGesture.current?.()
+    keyMove.current = { id, start: preview ?? visibleBoxes(settings) }
+    setButtonsFor(withButtons ? id : null)
+    say(`Arranging ${title}. Arrows move, Shift+arrows resize, Enter keeps, Escape cancels.`)
   }
   const cancelByKey = (id: HestiaWidgetId, title: string) => {
     if (keyMove.current?.id !== id) return
     keyMove.current = null
     setPreview(null)
-    setAnnouncement(`${title} move cancelled`)
+    setButtonsFor(null)
+    say(`${title} move cancelled`)
   }
 
   return (
@@ -450,7 +465,12 @@ export default function HestiaPanel() {
               definition={definition}
               rect={box}
               onGestureStart={(event, sideX, sideY) => startGesture(event, definition.id, sideX, sideY)}
-              onMoveKey={(event) => arrangeByKey(event, definition.id, definition.title)}
+              showButtons={buttonsFor === definition.id}
+              onArrangeKey={(key, shift) => arrangeByKey(key, shift, definition.id, definition.title)}
+              onMoveClick={() => {
+                if (!dragged.current) startArranging(definition.id, definition.title, true)
+                dragged.current = false
+              }}
               onMoveBlur={() => cancelByKey(definition.id, definition.title)}
             >
               {definition.render()}
@@ -470,17 +490,28 @@ function WidgetShell({
   definition,
   rect,
   onGestureStart,
-  onMoveKey,
+  showButtons,
+  onArrangeKey,
+  onMoveClick,
   onMoveBlur,
   children,
 }: {
   definition: HestiaWidgetDefinition
   rect: Box
   onGestureStart: (event: React.MouseEvent<HTMLElement>, sideX: Side, sideY: Side) => void
-  onMoveKey: (event: React.KeyboardEvent) => void
+  showButtons: boolean
+  onArrangeKey: (key: string, shift: boolean) => boolean
+  onMoveClick: () => void
   onMoveBlur: () => void
   children: ReactNode
 }) {
+  const moveRef = useRef<HTMLButtonElement>(null)
+  // Done, Cancel or Escape ends arranging and the buttons go away, so focus goes back to the move button.
+  const arrangeKey = (key: string, shift: boolean) => {
+    const used = onArrangeKey(key, shift)
+    if (used && (key === 'Enter' || key === 'Escape')) moveRef.current?.focus()
+    return used
+  }
   return (
     <section
       className="hestia-card hestia-widget group"
@@ -502,15 +533,30 @@ function WidgetShell({
           className={`absolute transition-opacity hover:bg-[#93a5b8]/25 group-hover:opacity-100 ${HANDLE_CLASS[handle]}`}
         />
       ))}
-      <header className="hestia-widget-header cursor-move" onMouseDown={(event) => onGestureStart(event, 0, 0)}>
+      <header
+        className="hestia-widget-header relative cursor-move"
+        onMouseDown={(event) => onGestureStart(event, 0, 0)}
+        // The move button and the arrange buttons: keys on either arrange, except Enter on an arrange button, which clicks it.
+        onKeyDown={(event) => {
+          if (event.metaKey || event.ctrlKey || event.altKey || (event.key === 'Enter' && event.target !== moveRef.current)) return
+          if (!arrangeKey(event.key, event.shiftKey)) return
+          // Arrows also move focus app-wide; not while arranging.
+          event.preventDefault()
+          event.stopPropagation()
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) onMoveBlur()
+        }}
+      >
         <div className="min-w-0">
-          <Tooltip text="Press Enter, then arrows to move and Shift+arrows to resize">
-            <button type="button" data-move aria-label={`Move ${definition.title}`} onKeyDown={onMoveKey} onBlur={onMoveBlur} className="arcos-kicker cursor-move rounded-sm">
+          <Tooltip text="Move or resize: click for buttons, or press Enter, then arrows move and Shift+arrows resize">
+            <button ref={moveRef} type="button" data-move onClick={() => { moveRef.current?.focus(); onMoveClick() }} className="arcos-kicker inline-flex min-h-6 cursor-move items-center rounded-sm">
               {definition.title}
             </button>
           </Tooltip>
           <p className="mt-0.5 text-[10px] leading-4 text-text-muted">{definition.description}</p>
         </div>
+        {showButtons && <ArrangeToolbar title={definition.title} onKey={arrangeKey} />}
       </header>
       <div className="hestia-widget-body mt-2">{children}</div>
     </section>
@@ -526,7 +572,7 @@ const HANDLE_CLASS: Record<Handle, string> = {
   top_left: 'left-0 top-0 h-6 w-6 cursor-nwse-resize opacity-0',
   top_right: 'right-0 top-0 h-6 w-6 cursor-nesw-resize opacity-0',
   bottom_left: 'bottom-0 left-0 h-6 w-6 cursor-nesw-resize opacity-0',
-  bottom_right: 'bottom-0 right-0 h-6 w-6 cursor-nwse-resize border-b-2 border-r-2 border-[#93a5b8]/45',
+  bottom_right: 'bottom-0 right-0 h-6 w-6 cursor-nwse-resize border-b-2 border-r-2 border-[#8fa1b3]',
 }
 
 function MetricContent({

@@ -82,11 +82,27 @@ describe('Undo button', () => {
     useWorkspaceStore.getState().arrangeModules([{ ...before, x: 6 }])
   }
 
-  it('undoes the last layout change', () => {
+  it('undoes the last layout change and says so', () => {
     changeLayout()
     render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+    const live = document.querySelector('[data-layout-status]')!
+    expect(live.getAttribute('role')).toBe('status')
+    expect(live.textContent).toBe('')
     fireEvent.click(undoButton())
     expect(useWorkspaceStore.getState().layout.modules[0].x).toBe(0)
+    expect(live.textContent).toBe('Undid layout change')
+  })
+
+  it('says there is nothing to undo when the Edit menu asks for undo on an unchanged page', () => {
+    let menuUndo = () => {}
+    Object.assign(window, { electron: { onMenuEvent: (channel: string, callback: () => void) => {
+      if (channel === 'menu:undo-layout') menuUndo = callback
+      return () => {}
+    } } })
+    useWorkspaceStore.getState().createPage()
+    render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+    act(() => menuUndo())
+    expect(document.querySelector('[data-layout-status]')!.textContent).toBe('Nothing to undo on this page')
   })
 
   it('says why it does nothing when there is nothing to undo on this page', () => {
@@ -137,6 +153,13 @@ describe('Add', () => {
     expect(offered()).not.toContain('Tools')
   })
 
+  it('keeps Enter in the search box from also clicking what takes focus next', () => {
+    openAdd()
+    const search = screen.getByRole('searchbox', { name: 'Search modules' })
+    fireEvent.change(search, { target: { value: 'Routing' } })
+    expect(fireEvent.keyDown(search, { key: 'Enter' })).toBe(false)
+  })
+
   it('still offers Terminal when the page has one', () => {
     openAdd([tools, terminal])
     expect(offered()).toContain('Terminal')
@@ -148,7 +171,17 @@ describe('Add', () => {
     expect(offered()).toEqual(['Analytics'])
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } })
     expect(offered()).toEqual([])
-    expect(screen.getByRole('status').textContent).toBe('No module matches "zzz"')
+    expect(screen.getByText('No module matches "zzz"').getAttribute('role')).toBe('status')
+  })
+
+  it('keeps its status line in the page while modules match, so the first "no match" is announced', () => {
+    openAdd()
+    const live = screen.getByRole('list', { name: 'Modules' }).parentElement!.querySelector('[role="status"]')
+    expect(live).not.toBeNull()
+    expect(live!.textContent).toBe('')
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } })
+    expect(screen.getByRole('list', { name: 'Modules' }).parentElement!.querySelector('[role="status"]')).toBe(live)
+    expect(live!.textContent).toBe('No module matches "zzz"')
   })
 
   it('adds the picked module in the first gap and closes the list, and undo takes it back', () => {
@@ -181,6 +214,7 @@ describe('Tidy', () => {
     showPage(4, 20)
     fireEvent.click(tidyButton())
     expect(tops()).toEqual([0, 11])
+    expect(document.querySelector('[data-layout-status]')!.textContent).toBe('Closed gaps')
     fireEvent.click(screen.getByRole('button', { name: 'Undo layout change' }))
     expect(tops()).toEqual([4, 20])
   })
@@ -191,5 +225,44 @@ describe('Tidy', () => {
     expect(tidyButton().getAttribute('aria-description')).toBe('No gaps to close on this page')
     fireEvent.click(tidyButton())
     expect(useWorkspaceStore.getState().undoSteps[useWorkspaceStore.getState().activePageId!]).toBeUndefined()
+  })
+})
+
+describe('menu focus', () => {
+  it('puts focus on the Pages button after a page is deleted', () => {
+    useWorkspaceStore.getState().createPage()
+    render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const pages = screen.getByRole('button', { name: /^Pages:/ })
+    fireEvent.click(pages)
+    const remove = screen.getAllByRole('button', { name: 'Delete' })[0]
+    act(() => remove.focus())
+    fireEvent.click(remove)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Pages:/ }))
+    vi.restoreAllMocks()
+  })
+
+  it('puts focus on the Layouts button after a saved layout is deleted', () => {
+    useWorkspaceStore.getState().saveCurrentLayout('Mine')
+    render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Layouts' }))
+    const remove = screen.getAllByRole('button', { name: 'Delete' })[0]
+    act(() => remove.focus())
+    fireEvent.click(remove)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Layouts' }))
+    vi.restoreAllMocks()
+  })
+
+  it('closes a menu when Tab moves focus out of it', () => {
+    render(<><WorkspaceTopBar onOpenSettings={() => {}} /><button type="button">Outside</button></>)
+    const layouts = screen.getByRole('button', { name: 'Layouts' })
+    fireEvent.click(layouts)
+    const item = screen.getByRole('button', { name: /Reset To Empty/ })
+    act(() => item.focus())
+    act(() => screen.getByRole('button', { name: 'Layouts' }).focus())
+    expect(layouts.getAttribute('aria-expanded')).toBe('true')
+    act(() => screen.getByRole('button', { name: 'Outside' }).focus())
+    expect(layouts.getAttribute('aria-expanded')).toBe('false')
   })
 })

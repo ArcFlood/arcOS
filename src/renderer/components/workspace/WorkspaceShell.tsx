@@ -53,17 +53,20 @@ export function WorkspaceNotices() {
   )
 }
 
+/** Focus somewhere a keyboard user can act from: the first module's move button, or the top bar's Add on an empty page. */
+const focusWorkspace = () =>
+  (document.querySelector<HTMLElement>('[data-grid-module] [data-move]') ?? document.querySelector<HTMLElement>('[data-workspace-add]'))?.focus()
+
 export default function WorkspaceShell(props: WorkspaceShellProps) {
   const modules = useWorkspaceStore((s) => s.layout.modules)
   const unreadable = useWorkspaceStore((s) => s.unreadable !== null)
-  const gridRef = useRef<HTMLDivElement>(null)
   const wasUnreadable = useRef(unreadable)
   // The recovery buttons go away once a choice is made; keep keyboard focus in the workspace.
   useEffect(() => {
-    if (wasUnreadable.current && !unreadable) gridRef.current?.focus()
+    if (wasUnreadable.current && !unreadable) focusWorkspace()
     wasUnreadable.current = unreadable
   }, [unreadable])
-  const { preview, start } = useGridGesture()
+  const { preview, start, arranging, arrangeKey } = useGridGesture()
   const showPanel = useWorkspaceStore((s) => s.showPanel)
   /** The empty cell under the pointer, which shows "+". */
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null)
@@ -99,7 +102,7 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
   }
   const closeAdding = () => {
     setAdding(null)
-    gridRef.current?.focus()
+    focusWorkspace()
   }
 
   return (
@@ -108,7 +111,7 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
 
       {/* A size container, so rows can be a share of the visible height. */}
       {unreadable ? <LayoutRecovery /> : (
-        <div ref={gridRef} tabIndex={-1} aria-label="Workspace grid" className="min-h-0 flex-1 overflow-auto p-0 outline-none" style={{ containerType: 'size' }}>
+        <main aria-label="Workspace grid" className="min-h-0 flex-1 overflow-auto p-0" style={{ containerType: 'size' }}>
           <div
             data-arcos-grid-shell="true"
             className="relative grid gap-px bg-[#12161b]"
@@ -121,7 +124,7 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
           >
             {docked.map((module) => {
               const { x, y, w, h } = placed.get(module.id) ?? module
-              return <GridModule key={module.id} moduleId={module.id} panelId={module.panelId} x={x} y={y} w={w} h={h} onDragStart={start} {...props} />
+              return <GridModule key={module.id} moduleId={module.id} panelId={module.panelId} x={x} y={y} w={w} h={h} onDragStart={start} arranging={arranging === module.id} onArrangeKey={arrangeKey} {...props} />
             })}
             {hover && !adding && !preview && (
               <Tooltip text="Add a module here">
@@ -170,7 +173,7 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
               />
             )}
           </div>
-        </div>
+        </main>
       )}
     </div>
   )

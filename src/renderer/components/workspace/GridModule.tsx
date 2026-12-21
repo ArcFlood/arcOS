@@ -9,6 +9,7 @@ import { archiveConversationToMemory } from '../../utils/exportConversation'
 import { RESIZE_HANDLES, type Handle, type StartGesture } from '../../hooks/useGridGesture'
 import Tooltip from '../visual/Tooltip'
 import { Move } from '../visual/icons'
+import ArrangeToolbar from './ArrangeToolbar'
 import PanelErrorBoundary from './PanelErrorBoundary'
 import WorkspacePanelContent from './WorkspacePanelContent'
 
@@ -23,6 +24,9 @@ interface GridModuleProps {
   w: number
   h: number
   onDragStart: StartGesture
+  /** Shows the arrange buttons, after a click on the move button. */
+  arranging: boolean
+  onArrangeKey: (key: string, shift: boolean) => void
   onOpenHistory: () => void
   onOpenMemory: () => void
   onOpenLog: () => void
@@ -38,6 +42,8 @@ export default memo(function GridModule({
   w,
   h,
   onDragStart,
+  arranging,
+  onArrangeKey,
   onOpenHistory,
   onOpenMemory,
   onOpenLog,
@@ -65,6 +71,7 @@ export default memo(function GridModule({
   const place = useRef({ x, y })
   place.current = { x, y }
   const closeMenuRef = useRef<HTMLDivElement | null>(null)
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null)
   const closeMenuItemsRef = useRef<Array<HTMLButtonElement | null>>([])
   const panel = WORKSPACE_PANELS.find((entry) => entry.id === panelId)
   const isTerminal = panelId === 'chat'
@@ -167,6 +174,12 @@ export default memo(function GridModule({
   useEffect(() => {
     if (!closePromptOpen || !isTerminal) return
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setClosePromptOpen(false)
+        closeButtonRef.current?.focus()
+        return
+      }
       if (event.key === 'ArrowDown') {
         event.preventDefault()
         const currentIndex = closeMenuItemsRef.current.findIndex((entry) => entry === document.activeElement)
@@ -231,19 +244,20 @@ export default memo(function GridModule({
         <ResizeHandle key={handle} handle={handle} onResizeStart={(event) => onDragStart(event, moduleId, sideX, sideY)} />
       ))}
       <header
-        className="titlebar-no-drag arcos-panel-head flex cursor-move items-center justify-between border-b px-2 py-1.5"
+        className="titlebar-no-drag arcos-panel-head relative flex cursor-move items-center justify-between border-b px-2 py-1.5"
         onMouseDown={(event) => onDragStart(event, moduleId, 0, 0)}
       >
         <div className="min-w-0">
-          <h2 className={`truncate text-sm font-semibold ${isTerminal && !isActiveTerminal ? 'text-text-muted' : 'text-text'}`}>
-            <Tooltip text="Press Enter, then arrows to move and Shift+arrows to resize">
+          {/* Not truncated itself: its overflow would clip the move button's focus ring. */}
+          <h2 className={`min-w-0 text-sm font-semibold ${isTerminal && !isActiveTerminal ? 'text-text-muted' : 'text-text'}`}>
+            <Tooltip text="Move or resize: click for buttons, or press Enter, then arrows move and Shift+arrows resize">
               <button
                 ref={moveRef}
                 type="button"
                 data-move
-                aria-label={`Move ${terminalTitle}`}
                 onKeyDown={(event) => onDragStart(event, moduleId, 0, 0)}
-                className="flex max-w-full cursor-move items-center gap-1.5 rounded-sm"
+                onClick={(event) => onDragStart(event, moduleId, 0, 0)}
+                className="flex min-h-6 min-w-6 max-w-full cursor-move items-center gap-1.5 rounded-sm"
               >
                 <Move aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-60" />
                 <span className="truncate">{terminalTitle}</span>
@@ -252,6 +266,7 @@ export default memo(function GridModule({
           </h2>
           <span role="status" className="sr-only" />
         </div>
+        {arranging && <ArrangeToolbar title={terminalTitle} onKey={onArrangeKey} />}
         <div className="relative ml-3 flex items-center gap-1">
           <Tooltip text="Detach module">
             <button
@@ -265,6 +280,7 @@ export default memo(function GridModule({
           <div className="relative" ref={closeMenuRef}>
             <Tooltip text={isTerminal ? 'Close terminal' : 'Remove module'}>
             <button
+              ref={closeButtonRef}
               onClick={() => {
                 setCloseError(null)
                 if (isTerminal) {
@@ -292,7 +308,7 @@ export default memo(function GridModule({
                   removeModule(module.id)
                 }
               }}
-              className="arcos-action rounded px-1.5 py-1 text-[10px] uppercase tracking-wider"
+              className="arcos-action min-h-6 min-w-6 rounded px-1.5 py-1 text-[10px] uppercase tracking-wider"
               aria-label={isTerminal ? 'Close terminal' : 'Remove module'}
             >
               ×
@@ -404,7 +420,7 @@ const HANDLE_CLASS: Record<Handle, string> = {
   top_left: 'left-0 top-0 h-6 w-6 cursor-nwse-resize opacity-0',
   top_right: 'right-0 top-0 h-6 w-6 cursor-nesw-resize opacity-0',
   bottom_left: 'z-10 bottom-0 left-0 h-4 w-4 cursor-nesw-resize opacity-0',
-  bottom_right: 'z-10 bottom-0 right-0 h-4 w-4 cursor-nwse-resize rounded-br border-b-2 border-r-2 border-[#93a5b8]/45',
+  bottom_right: 'z-10 bottom-0 right-0 h-4 w-4 cursor-nwse-resize rounded-br border-b-2 border-r-2 border-[#8fa1b3]',
 }
 
 // Pointer targets only: keyboard arranging starts from the title bar's move button.

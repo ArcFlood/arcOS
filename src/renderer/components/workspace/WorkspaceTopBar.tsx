@@ -1,8 +1,9 @@
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
 import { confirmImportLayout, confirmOpenLayout, confirmResetWorkspace } from '../../workspace/confirmReset'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import { tidy } from '../../workspace/gridGeometry'
+import { reannounce } from '../../hooks/useGridGesture'
 import IconButton from '../visual/IconButton'
 import { Undo2 } from '../visual/icons'
 import Tooltip from '../visual/Tooltip'
@@ -16,6 +17,8 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
   const [openMenu, setOpenMenu] = useState<'add' | 'pages' | 'layouts' | 'workspace' | null>(null)
   // The page or layout being named: its id, or 'new-layout'.
   const [naming, setNaming] = useState<string | null>(null)
+  /** What the last Undo or Tidy did, for screen readers. */
+  const [result, setResult] = useState('')
   const menuRootRef = useRef<HTMLDivElement | null>(null)
   const layout = useWorkspaceStore((s) => s.layout)
   const pages = useWorkspaceStore((s) => s.pages)
@@ -66,7 +69,14 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
     setOpenMenu((current) => current === menu ? null : menu)
   }
 
-  useEffect(() => window.electron?.onMenuEvent?.('menu:undo-layout', undo), [undo])
+  const undoAndSay = useCallback(() => {
+    const { undoSteps, activePageId: page } = useWorkspaceStore.getState()
+    const could = (undoSteps[page ?? '']?.length ?? 0) > 0
+    undo()
+    setResult((previous) => reannounce(previous, could ? 'Undid layout change' : 'Nothing to undo on this page'))
+  }, [undo])
+
+  useEffect(() => window.electron?.onMenuEvent?.('menu:undo-layout', undoAndSay), [undoAndSay])
 
   useEffect(() => {
     if (!openMenu) return
@@ -89,6 +99,10 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
       <div
         ref={menuRootRef}
         className="titlebar-no-drag flex items-center gap-2"
+        // Tab out of an open menu closes it, as a click outside does.
+        onBlur={(event) => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpenMenu(null)
+        }}
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !openMenu) return
           event.stopPropagation()
@@ -96,6 +110,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
           else closeMenu()
         }}
       >
+        <p role="status" data-layout-status className="sr-only">{result}</p>
         <IconButton
           icon={Undo2}
           label="Undo layout change"
@@ -103,7 +118,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
           disabledReason={canUndo ? undefined : 'Nothing to undo on this page'}
           onClick={() => {
             setOpenMenu(null)
-            undo()
+            undoAndSay()
           }}
         />
         <Tooltip text={canTidy ? 'Close the gaps by moving modules up' : 'No gaps to close on this page'}>
@@ -113,13 +128,14 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
             onClick={canTidy ? () => {
               setOpenMenu(null)
               arrangeModules(tidied)
+              setResult((previous) => reannounce(previous, 'Closed gaps'))
             } : undefined}
             className={`arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors ${canTidy ? '' : 'cursor-not-allowed opacity-50'}`}
           >
             Tidy
           </button>
         </Tooltip>
-        <MenuButton label="Add" tooltip="Add a module to this page" open={openMenu === 'add'} onClick={() => toggleMenu('add')}>
+        <MenuButton label="Add" data-workspace-add tooltip="Add a module to this page" open={openMenu === 'add'} onClick={() => toggleMenu('add')}>
           <AddModuleMenu
             onPick={(panelId) => {
               // The new module takes focus, so focus does not go back to this button.
@@ -167,7 +183,9 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
                   <MiniAction
                     label="Delete"
                     onClick={() => {
-                      if (window.confirm(`Delete "${page.label}"?`)) deletePage(page.id)
+                      if (!window.confirm(`Delete "${page.label}"?`)) return
+                      focusTrigger()
+                      deletePage(page.id)
                     }}
                   />
                 </div>
@@ -267,7 +285,9 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
                     <MiniAction
                       label="Delete"
                       onClick={() => {
-                        if (window.confirm(`Delete "${savedLayout.label}"?`)) deleteSavedLayout(savedLayout.id)
+                        if (!window.confirm(`Delete "${savedLayout.label}"?`)) return
+                        focusTrigger()
+                        deleteSavedLayout(savedLayout.id)
                       }}
                     />
                   </div>
@@ -306,15 +326,18 @@ function MenuButton({
   open,
   onClick,
   children,
+  ...data
 }: {
   label: string
   tooltip?: string
   open: boolean
   onClick: () => void
   children: ReactNode
+  'data-workspace-add'?: boolean
 }) {
   const trigger = (
     <button
+      {...data}
       onClick={onClick}
       aria-expanded={open}
       className="arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors"

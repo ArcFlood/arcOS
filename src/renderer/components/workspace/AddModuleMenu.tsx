@@ -21,7 +21,10 @@ export default function AddModuleMenu({ onPick }: { onPick: (panelId: WorkspaceP
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && matches[0]) onPick(matches[0].id)
+          if (event.key !== 'Enter') return
+          // Picking moves focus to the new module; without this the same Enter would also click it.
+          event.preventDefault()
+          if (matches[0]) onPick(matches[0].id)
         }}
         aria-label="Search modules"
         placeholder="Search modules"
@@ -42,7 +45,10 @@ export default function AddModuleMenu({ onPick }: { onPick: (panelId: WorkspaceP
           </li>
         ))}
       </ul>
-      {matches.length === 0 && <p role="status" className="px-3 py-2 text-xs text-text-muted">No module matches "{query.trim()}"</p>}
+      {/* Always in the page, so a screen reader announces the text when it is added. */}
+      <p role="status" className={matches.length === 0 ? 'px-3 py-2 text-xs text-text-muted' : 'sr-only'}>
+        {matches.length === 0 && `No module matches "${query.trim()}"`}
+      </p>
     </div>
   )
 }

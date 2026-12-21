@@ -6,18 +6,33 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 // Layout changes tell detached windows; that does not matter here.
 Object.assign(window, { electron: {} })
 const { default: WorkspaceShell } = await import('./WorkspaceShell')
+const { default: WorkspaceTopBar } = await import('./WorkspaceTopBar')
 const { useWorkspaceStore } = await import('../../stores/workspaceStore')
 
-it('shows the recovery screen instead of the grid while the saved pages cannot be read, then puts focus on the grid', () => {
+it('shows the recovery screen instead of the grid while the saved pages cannot be read, then puts focus on Add when the page is empty', () => {
   useWorkspaceStore.setState({ unreadable: 'Unexpected token n in JSON', layout: { modules: [] } })
   const open = () => {}
-  const { container } = render(<WorkspaceShell onOpenHistory={open} onOpenMemory={open} onOpenLog={open} onOpenSettings={open} />)
+  const { container } = render(<><WorkspaceTopBar onOpenSettings={open} /><WorkspaceShell onOpenHistory={open} onOpenMemory={open} onOpenLog={open} onOpenSettings={open} /></>)
   expect(screen.getByRole('alert').textContent).toContain('could not read your saved pages')
   expect(container.querySelector('[data-arcos-grid-shell]')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Start empty' }))
   expect(screen.queryByRole('alert')).toBeNull()
-  expect(document.activeElement).not.toBe(document.body)
-  expect(document.activeElement?.contains(container.querySelector('[data-arcos-grid-shell]'))).toBe(true)
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add' }))
+})
+
+it('puts focus on the first module\'s move button once a recovery choice brings modules back', () => {
+  useWorkspaceStore.setState({ unreadable: 'Unexpected token n in JSON', layout: { modules: [] } })
+  const open = () => {}
+  render(<WorkspaceShell onOpenHistory={open} onOpenMemory={open} onOpenLog={open} onOpenSettings={open} />)
+  act(() => useWorkspaceStore.setState({ unreadable: null, layout: { modules: [{ id: 'a', panelId: 'tools', x: 0, y: 0, w: 6, h: 11 }] } }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Tools' }))
+})
+
+it('is the page\'s main landmark, named Workspace grid', () => {
+  useWorkspaceStore.setState({ unreadable: null, layout: { modules: [] } })
+  const open = () => {}
+  render(<WorkspaceShell onOpenHistory={open} onOpenMemory={open} onOpenLog={open} onOpenSettings={open} />)
+  expect(screen.getByRole('main', { name: 'Workspace grid' })).toBeTruthy()
 })
 
 describe('adding on empty space', () => {
@@ -60,7 +75,7 @@ describe('adding on empty space', () => {
     expect(screen.queryByRole('searchbox')).toBeNull()
   })
 
-  it('closes the list on Escape and puts focus back on the grid, leaving other panels open', () => {
+  it('closes the list on Escape and puts focus on the first module\'s move button, leaving other panels open', () => {
     const grid = show()
     const appEscape = vi.fn()
     window.addEventListener('keydown', appEscape)
@@ -70,7 +85,7 @@ describe('adding on empty space', () => {
     window.removeEventListener('keydown', appEscape)
     expect(appEscape).not.toHaveBeenCalled()
     expect(screen.queryByRole('searchbox')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByLabelText('Workspace grid'))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Tools' }))
   })
 
   it('drops "+" once a module covers its cell, as after undo or Tidy', () => {
@@ -93,6 +108,6 @@ it('reveals a just-added module once, so coming back to its page does not take f
   useWorkspaceStore.setState({ unreadable: null, revealModuleId: 'a', layout: { modules: [{ id: 'a', panelId: 'tools', x: 0, y: 0, w: 6, h: 11 }] } })
   const open = () => {}
   render(<WorkspaceShell onOpenHistory={open} onOpenMemory={open} onOpenLog={open} onOpenSettings={open} />)
-  expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Move /)
+  expect(document.activeElement?.hasAttribute('data-move')).toBe(true)
   expect(useWorkspaceStore.getState().revealModuleId).toBeNull()
 })

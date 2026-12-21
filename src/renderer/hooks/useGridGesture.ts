@@ -4,7 +4,7 @@ import { useWorkspaceStore } from '../stores/workspaceStore'
 import { drag, MIN_H, MIN_W, span, swap, type Side } from '../workspace/gridGeometry'
 import type { WorkspaceGridModule } from '../workspace/types'
 
-/** A press on a title bar or handle, or a key on a title bar's move button. */
+/** A press on a title bar or handle, or a key or click on a title bar's move button. */
 export type StartGesture = (
   event: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>, moduleId: string, sideX: Side, sideY: Side,
 ) => void
@@ -43,79 +43,114 @@ const endOnOtherChange = (end: () => void) => {
   })
 }
 
+/** Live regions do not read the same text twice, so a repeat gets an invisible character added, then taken off. */
+export const reannounce = (previous: string | null, text: string) => (previous === text ? `${text}\u200B` : text)
+
 /**
  * Moves (sides 0, 0) or resizes a module. The module follows the pointer by the pixel, and the preview holds where it
  * and the modules it pushes will land. The store changes once, on drop. A move onto another module's title bar, as it
  * was at the start, swaps the two. Escape, losing the pointer or the window, or any other layout change, such as a
  * shortcut, cancels it and restores the start.
  * By keyboard, Enter on the move button starts arranging: arrows move, Shift+arrows resize, Enter keeps, and Escape,
- * leaving the button or another layout change cancels. Each result is announced in the module's status line.
+ * focus leaving the button or another layout change cancels. A click on the move button that is not a drag starts the
+ * same arranging and shows `arranging` buttons that press those keys through `arrangeKey`; focus on them is not leaving.
+ * Each result is announced in the module's status line.
  */
-export function useGridGesture(): { preview: GridPreview | null; start: StartGesture } {
+export function useGridGesture(): { preview: GridPreview | null; start: StartGesture; arranging: string | null; arrangeKey: (key: string, shift: boolean) => void } {
   const [preview, setPreview] = useState<GridPreview | null>(null)
+  const [arranging, setArranging] = useState<string | null>(null)
   const stop = useRef<() => void>()
+  const press = useRef<(key: string, shift: boolean) => void>()
+  /** The last press became a drag, so the click that follows it must not start arranging. */
+  const dragged = useRef(false)
   useEffect(() => () => stop.current?.(), [])
+  const arrangeKey = useCallback((key: string, shift: boolean) => press.current?.(key, shift), [])
 
-  const arrange = useCallback((event: React.KeyboardEvent<HTMLElement>, moduleId: string) => {
-    const button = event.currentTarget
-    const status = button.closest('[data-grid-module]')?.querySelector('[role="status"]')
+  const arrange = useCallback((button: HTMLElement, moduleId: string, withButtons: boolean) => {
+    const frame = button.closest<HTMLElement>('[data-grid-module]')
+    const status = frame?.querySelector('[role="status"]')
     const startLayout = useWorkspaceStore.getState().layout.modules.filter((module) => !module.detached)
-    if (event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.altKey || !status || !startLayout.some((module) => module.id === moduleId)) return
-    // Also stops the Enter from clicking the button.
-    event.preventDefault()
-    event.stopPropagation()
+    if (!frame || !status || !startLayout.some((module) => module.id === moduleId)) return
     stop.current?.()
+    // A click starts arranging without focus (mousedown is prevented), and the frame's focusout cancel needs it inside.
+    button.focus()
     const title = button.textContent ?? ''
-    const say = (text: string) => { status.textContent = text }
+    const say = (text: string) => { status.textContent = reannounce(status.textContent, text) }
+    const inButtons = (node: EventTarget | null) => node instanceof Node && Boolean(frame.querySelector('[data-arrange-toolbar]')?.contains(node))
     let modules = startLayout
 
     const end = () => {
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('blur', cancel)
-      button.removeEventListener('blur', cancel)
+      frame.removeEventListener('focusout', onFocusOut)
       unsubscribe()
+      // Done or Cancel on a button: the buttons go away, so focus goes back to the move button.
+      if (inButtons(document.activeElement)) button.focus()
       setPreview(null)
+      setArranging(null)
       stop.current = undefined
+      press.current = undefined
     }
     const cancel = () => {
       end()
       say(`${title} move cancelled`)
     }
+    const onFocusOut = (event: FocusEvent) => {
+      if (event.relatedTarget !== button && !inButtons(event.relatedTarget)) cancel()
+    }
 
-    // On window and capturing, so these keys reach nothing else: the app-wide arrow keys that move focus pause meanwhile.
-    const onKey = (next: KeyboardEvent) => {
-      const step = ARROW_STEPS[next.key]
-      if (next.metaKey || next.ctrlKey || next.altKey || (!step && next.key !== 'Enter' && next.key !== 'Escape')) return
-      next.stopImmediatePropagation()
-      next.preventDefault()
-      if (next.key === 'Escape') return cancel()
-      if (next.key === 'Enter') {
+    const step = (key: string, shift: boolean) => {
+      if (key === 'Escape') return cancel()
+      if (key === 'Enter') {
         end()
         if (JSON.stringify(modules) !== JSON.stringify(startLayout)) useWorkspaceStore.getState().arrangeModules(modules)
         return say(`${title} placed`)
       }
-      const side = next.shiftKey ? 1 : 0
+      const side = shift ? 1 : 0
       const box = modules.find((module) => module.id === moduleId)!
       // From the start layout with only this module changed, so modules it no longer covers go back.
-      modules = drag(startLayout.map((module) => (module.id === moduleId ? box : module)), moduleId, side, side, ...step)
+      modules = drag(startLayout.map((module) => (module.id === moduleId ? box : module)), moduleId, side, side, ...ARROW_STEPS[key])
       const placed = modules.find((module) => module.id === moduleId)!
-      // A live region does not read the same text twice, so a key that changes nothing says so.
       if (placed.x === box.x && placed.y === box.y && placed.w === box.w && placed.h === box.h) return say(`${title} cannot go further`)
       setPreview({ id: moduleId, modules })
       say(`${title}: column ${placed.x + 1}, row ${placed.y + 1}, ${placed.w} by ${placed.h}`)
     }
 
+    // On window and capturing, so these keys reach nothing else: the app-wide arrow keys that move focus pause meanwhile.
+    const onKey = (next: KeyboardEvent) => {
+      if (next.metaKey || next.ctrlKey || next.altKey || (!ARROW_STEPS[next.key] && next.key !== 'Enter' && next.key !== 'Escape')) return
+      // Enter or Space on one of the buttons clicks it, so it does what it says and not Done.
+      if (next.key === 'Enter' && inButtons(next.target)) return
+      next.stopImmediatePropagation()
+      next.preventDefault()
+      step(next.key, next.shiftKey)
+    }
+
     const unsubscribe = endOnOtherChange(cancel)
     stop.current = cancel
+    press.current = step
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', cancel)
-    button.addEventListener('blur', cancel)
+    frame.addEventListener('focusout', onFocusOut)
     setPreview({ id: moduleId, modules })
+    setArranging(withButtons ? moduleId : null)
     say(`Arranging ${title}. Arrows move, Shift+arrows resize, Enter keeps, Escape cancels.`)
   }, [])
 
   const start = useCallback<StartGesture>((event, moduleId, sideX, sideY) => {
-    if ('key' in event) return arrange(event, moduleId)
+    if ('key' in event) {
+      if (event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.altKey) return
+      // Also stops the Enter from clicking the button.
+      event.preventDefault()
+      event.stopPropagation()
+      return arrange(event.currentTarget, moduleId, false)
+    }
+    if (event.type === 'click') {
+      if (!dragged.current) arrange(event.currentTarget, moduleId, true)
+      dragged.current = false
+      return
+    }
+    dragged.current = false
     if (event.button !== 0 || (event.target as HTMLElement).closest('button:not([data-move]), [data-keyboard-menu]')) return
     const frame = event.currentTarget.closest<HTMLElement>('[data-grid-module]')
     const grid = frame?.closest<HTMLElement>('[data-arcos-grid-shell]')
@@ -211,7 +246,8 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
     const onUp = (next: MouseEvent) => {
       pointer = next
       const { dx, dy, modules } = result()
-      const moved = (dragging || Math.hypot(dx, dy) >= DRAG_AFTER_PX) && JSON.stringify(modules) !== JSON.stringify(startLayout)
+      dragged.current = dragging || Math.hypot(dx, dy) >= DRAG_AFTER_PX
+      const moved = dragged.current && JSON.stringify(modules) !== JSON.stringify(startLayout)
       end()
       if (moved) useWorkspaceStore.getState().arrangeModules(modules)
     }
@@ -233,5 +269,5 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
     window.addEventListener('blur', end)
   }, [arrange])
 
-  return { preview, start }
+  return { preview, start, arranging, arrangeKey }
 }
