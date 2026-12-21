@@ -62,6 +62,16 @@ it('draws the 30-day spend against the monthly budget', async () => {
   await screen.findByText('haiku')
 })
 
+it('keeps the exact 30-day spend in a tooltip when it shows as under a cent', async () => {
+  useCostStore.setState({ records: [{ id: 'r', date: new Date().toISOString().slice(0, 10), model: 'haiku', amount: 0.0005 }] })
+  render(<RoutingPanel />)
+  const spend = screen.getByRole('group', { name: '30-day spend' })
+  expect(spend.textContent).toContain('<$0.01')
+  expect(spend.getAttribute('aria-description')).toBe('Exact: $0.0005')
+  expect(spend.tabIndex).toBe(0)
+  await screen.findByText('haiku')
+})
+
 it('draws the request tokens as a meter', async () => {
   useTraceStore.setState({ entries: [entry({ requestTokens: { used: 1200, max: 8192, remaining: 6992 } })] })
   render(<RoutingPanel />)

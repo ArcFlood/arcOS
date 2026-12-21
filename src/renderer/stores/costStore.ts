@@ -9,7 +9,8 @@ interface CostStore {
   clearRecords: () => Promise<{ success: boolean; error?: string }>
   loadFromDb: () => Promise<void>
   getRecordsByDay: (days: number) => Array<{ date: string; amount: number }>
-  getRecordsByTier: () => Record<ModelTier, number>
+  /** Spend per model over the last `days` days, the same window as getSummary. */
+  getRecordsByTier: (days: number) => Record<ModelTier, number>
 }
 
 function toDateStr(ts: number): string {
@@ -90,10 +91,12 @@ export const useCostStore = create<CostStore>((set, get) => ({
     return Object.entries(result).map(([date, amount]) => ({ date, amount }))
   },
 
-  getRecordsByTier: () => {
+  getRecordsByTier: (days) => {
     const { records } = get()
+    const since = Date.now() - days * 24 * 60 * 60 * 1000
     const tiers: Record<ModelTier, number> = { ollama: 0, haiku: 0, 'arc-sonnet': 0, 'arc-opus': 0 }
     for (const r of records) {
+      if (new Date(r.date).getTime() < since) continue
       if (r.model in tiers) tiers[r.model as ModelTier] += r.amount
     }
     return tiers
@@ -101,6 +104,15 @@ export const useCostStore = create<CostStore>((set, get) => ({
 }))
 
 // ── Helpers ───────────────────────────────────────────────────────
+
+/**
+ * This calendar week, from Monday at midnight local time: `start` in milliseconds, `day` as YYYY-MM-DD.
+ * shortcut: spending records keep only their UTC day, so near midnight a record can land in the next or last week. Store a timestamp if that matters.
+ */
+export function thisWeek(now = new Date()): { start: number; day: string } {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7))
+  return { start: start.getTime(), day: start.toLocaleDateString('en-CA') }
+}
 
 export function estimateCost(tier: ModelTier, inputTokens: number, outputTokens: number): number {
   const rates: Record<ModelTier, { in: number; out: number }> = {

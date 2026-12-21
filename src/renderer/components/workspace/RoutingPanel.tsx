@@ -6,7 +6,7 @@ import { useServiceStore, useServiceViews } from '../../stores/serviceStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { useTraceStore } from '../../stores/traceStore'
 import type { TaskArea } from '../../stores/types'
-import { formatCurrency } from '../../utils/formatCurrency'
+import { formatCurrency, formatCurrencyExact } from '../../utils/formatCurrency'
 import Gauge from '../visual/Gauge'
 import IconButton from '../visual/IconButton'
 import { KeyRound, RefreshCw } from '../visual/icons'
@@ -66,7 +66,11 @@ export default function RoutingPanel() {
       <RequestFlow steps={latestFlowSteps(traceEntries.filter((entry) => !activeConversation || !entry.conversationId || entry.conversationId === activeConversation.id))} />
 
       <div className="arcos-fit-grid gap-3 [--fit:12rem]">
-        <Gauge label="30-day spend" value={monthSpend} limit={settings.monthlyBudgetLimit} format={formatCurrency} />
+        <Tooltip text={`Exact: ${formatCurrencyExact(monthSpend)}`}>
+          <div role="group" aria-label="30-day spend" tabIndex={0} className="min-w-0">
+            <Gauge label="30-day spend" value={monthSpend} limit={settings.monthlyBudgetLimit} format={formatCurrency} />
+          </div>
+        </Tooltip>
         <Gauge label="Request tokens (estimate)" value={requestTokens?.used} limit={requestTokens?.max} />
       </div>
       <p className="text-xs text-text-muted">Mode <span className="text-text">{settings.routingMode}</span></p>

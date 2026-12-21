@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { useConversationStore } from '../../stores/conversationStore'
 import { useCostStore } from '../../stores/costStore'
 import { useSettingsStore } from '../../stores/settingsStore'
+import { formatCurrency, formatCurrencyExact } from '../../utils/formatCurrency'
+import Gauge from '../visual/Gauge'
+import IconButton from '../visual/IconButton'
+import { Download } from '../visual/icons'
+import StatusMark from '../visual/StatusMark'
+import Tooltip from '../visual/Tooltip'
 
 const ARCOS_TOTAL_APP_SECONDS_KEY = 'arcos-total-app-seconds'
-
-function fmt(n: number): string {
-  if (n === 0) return '$0.00'
-  if (n < 0.001) return `$${(n * 1000).toFixed(3)}m`
-  return `$${n.toFixed(4)}`
-}
 
 function formatDuration(totalSeconds: number): string {
   if (totalSeconds <= 0) return '0m'
@@ -19,8 +19,12 @@ function formatDuration(totalSeconds: number): string {
   return `${hours}h ${minutes}m`
 }
 
+const dayName = (date: string) => new Date(`${date}T00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+
 export default function AnalyticsPanel() {
   const getSummary = useCostStore((s) => s.getSummary)
+  const getRecordsByDay = useCostStore((s) => s.getRecordsByDay)
+  const getRecordsByTier = useCostStore((s) => s.getRecordsByTier)
   const clearRecords = useCostStore((s) => s.clearRecords)
   const records = useCostStore((s) => s.records)
   const conversations = useConversationStore((s) => s.conversations)
@@ -40,6 +44,9 @@ export default function AnalyticsPanel() {
 
   const summary = getSummary()
   const totalSpend = summary.month
+  const days = getRecordsByDay(7)
+  const busiestDay = Math.max(...days.map((day) => day.amount))
+  const models = Object.entries(getRecordsByTier(30)).filter(([, amount]) => amount > 0).sort(([, a], [, b]) => b - a)
 
   const totalMessages = conversations.reduce((sum, conversation) => (
     sum + conversation.messages.filter((message) => message.role !== 'system').length
@@ -71,73 +78,113 @@ export default function AnalyticsPanel() {
       amount: record.amount,
       conversationId: record.conversationId,
     }))
-    await window.electron.spendingExportCsv?.({ records: rows })
+    const result = await window.electron.spendingExportCsv?.({ records: rows }).catch((error) => ({ success: false, error: String(error) }))
+    if (result && !result.success) window.alert(`Spending was not exported: ${result.error ?? 'Unknown error'}`)
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {(atWarnThreshold || atHardLimit) && (
-        <div className={`rounded-lg border px-3 py-2.5 text-xs ${
+        <div className={`flex items-start gap-1.5 rounded-lg border px-3 py-2.5 text-xs ${
           atHardLimit
             ? 'border-danger/40 bg-danger/10 text-danger'
             : 'border-warning/40 bg-warning/10 text-warning'
         }`}>
-          {atHardLimit
-            ? `Monthly limit reached ($${monthlyBudgetLimit}). Consider switching to local models.`
-            : `Approaching monthly budget ($${totalSpend.toFixed(2)} / $${monthlyBudgetLimit}).`}
+          <StatusMark state={atHardLimit ? 'failed' : 'warning'} label="" />
+          <span>
+            {atHardLimit
+              ? `Monthly limit reached (${formatCurrency(monthlyBudgetLimit)}). Consider switching to local models.`
+              : 'Approaching monthly budget.'}
+          </span>
         </div>
       )}
 
+      <div className="arcos-fit-grid gap-3 [--fit:10rem]">
+        <Spend label="Today" amount={summary.today}>
+          <Figure label="Today" value={formatCurrency(summary.today)} />
+        </Spend>
+        <Spend label="7 days" amount={summary.week} details={days.map(({ date, amount }) => `${dayName(date)} ${formatCurrencyExact(amount)}`)}>
+          <Figure label="7 days" value={formatCurrency(summary.week)} />
+          <div aria-hidden className="mt-2 flex h-8 items-end gap-1">
+            {days.map(({ date, amount }) => (
+              <div
+                key={date}
+                data-day={date}
+                className={`flex-1 rounded-sm ${amount > 0 ? 'bg-accent' : 'bg-border'}`}
+                style={{ height: amount > 0 ? `${Math.max(10, (amount / busiestDay) * 100)}%` : '2px' }}
+              />
+            ))}
+          </div>
+        </Spend>
+        <Spend label="30 days" amount={totalSpend} details={models.length ? [models.map(([model, amount]) => `${model} ${formatCurrencyExact(amount)}`).join('; ')] : []}>
+          <Gauge label="30 days" value={totalSpend} limit={monthlyBudgetLimit} format={formatCurrency} />
+          {models.length > 0 && (
+            <ul className="mt-2 space-y-1">
+              {models.map(([model, amount]) => (
+                <li key={model} className="flex items-center gap-2 text-xs">
+                  <span className="shrink-0 text-text-muted">{model}</span>
+                  <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-background">
+                    <span className="block h-full rounded-full bg-accent" style={{ width: `${(amount / totalSpend) * 100}%` }} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Spend>
+      </div>
+
       <div className="arcos-fit-grid gap-3 [--fit:7rem]">
-        {[
-          { label: 'Today', value: fmt(summary.today) },
-          { label: '7 Days', value: fmt(summary.week) },
-          { label: '30 Days', value: fmt(summary.month) },
-        ].map(({ label, value }) => (
-          <MetricCard key={label} label={label} value={value} />
-        ))}
+        <MetricCard label="Conversations" value={String(conversations.length)} />
+        <MetricCard label="Messages" value={String(totalMessages)} />
+        <MetricCard label="Paid messages" value={String(paidMessages)} />
       </div>
 
-      <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">Message Stats</p>
-        <div className="arcos-fit-grid gap-3 [--fit:7rem]">
-          <MetricCard label="Conversations" value={String(conversations.length)} />
-          <MetricCard label="All Messages" value={String(totalMessages)} />
-          <MetricCard label="Paid Messages" value={String(paidMessages)} />
-        </div>
-      </div>
-
-      <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">Operational Totals</p>
-        <div className="arcos-fit-grid gap-3">
-          <MetricCard label="Fabric Skills Used" value={String(fabricSkillsUsed)} />
-          <MetricCard label="Total Time In App" value={formatDuration(totalAppSeconds)} />
-          <MetricCard label="Local Model Runs" value={String(localMessages)} />
-        </div>
+      <div className="arcos-fit-grid gap-3 [--fit:7rem]">
+        <MetricCard label="Fabric skills" value={String(fabricSkillsUsed)} />
+        <MetricCard label="Time in app" value={formatDuration(totalAppSeconds)} />
+        <MetricCard label="Local runs" value={String(localMessages)} />
       </div>
 
       {records.length > 0 && (
-        <div className="flex gap-2">
-          <button
-            onClick={handleExportCsv}
-            className="arcos-action flex-1 rounded px-3 py-2 text-xs"
-          >
-            Export CSV
-          </button>
-          <button
-            onClick={() => {
-              if (!window.confirm('Clear all spending records? This cannot be undone.')) return
-              void clearRecords().then(
-                (result) => { if (!result.success) window.alert(`Spending records were not cleared: ${result.error ?? 'Unknown error'}`) },
-                (error) => window.alert(`Spending records were not cleared: ${String(error)}`),
-              )
-            }}
-            className="btn-danger flex-1 text-xs"
-          >
-            Clear Records
-          </button>
+        <div className="flex items-center gap-2">
+          <IconButton icon={Download} label="Export spending as CSV" onClick={() => void handleExportCsv()} />
+          <Tooltip text="Deletes every spending record. This cannot be undone.">
+            <button
+              type="button"
+              onClick={() => {
+                if (!window.confirm('Clear all spending records? This cannot be undone.')) return
+                void clearRecords().then(
+                  (result) => { if (!result.success) window.alert(`Spending records were not cleared: ${result.error ?? 'Unknown error'}`) },
+                  (error) => window.alert(`Spending records were not cleared: ${String(error)}`),
+                )
+              }}
+              className="btn-danger flex-1 text-xs"
+            >
+              Clear records
+            </button>
+          </Tooltip>
         </div>
       )}
+    </div>
+  )
+}
+
+/** One spend window. Its tooltip holds the exact amounts, so the whole block is one tab stop. */
+function Spend({ label, amount, details = [], children }: { label: string; amount: number; details?: string[]; children: ReactNode }) {
+  return (
+    <Tooltip text={[`Exact: ${formatCurrencyExact(amount)}`, details.join('; ')].filter(Boolean).join('. ')}>
+      <div role="group" aria-label={label} tabIndex={0} className="min-w-0 rounded-lg border border-border bg-background px-3 py-2.5">
+        {children}
+      </div>
+    </Tooltip>
+  )
+}
+
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
+      <span className="text-text-muted">{label}</span>
+      <span className="tabular-nums text-text">{value}</span>
     </div>
   )
 }
