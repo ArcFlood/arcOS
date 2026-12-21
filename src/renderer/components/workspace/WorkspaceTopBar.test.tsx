@@ -20,6 +20,13 @@ it('gives the app its one top-level heading, ARCOS', () => {
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('ARCOS')
 })
 
+it('keeps the tagline as the tooltip of the ARCOS heading, reachable by keyboard', () => {
+  render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+  const heading = screen.getByRole('heading', { level: 1 })
+  expect(heading.getAttribute('aria-description')).toBe('Personal AI Infrastructure')
+  expect(heading.getAttribute('tabindex')).toBe('0')
+})
+
 it('renames a page', () => {
   renamePageTo('Research')
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))

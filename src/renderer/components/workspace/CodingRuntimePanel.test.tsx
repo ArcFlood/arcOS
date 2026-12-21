@@ -112,3 +112,13 @@ it('names each colour of the changed-file bar in a visible legend with its count
   expect([legend('staged'), legend('unstaged'), legend('untracked')]).toEqual(['staged3', 'unstaged4', 'untracked5'])
   expect(screen.queryByText('conflicts')).toBeNull()
 })
+
+it('marks a stale branch and says what stale means, and says when a branch is not stale', () => {
+  const { unmount } = render(<CodingRuntimePanel />)
+  expect(screen.getByRole('img', { name: 'Stale branch' }).getAttribute('aria-description')).toMatch(/behind its upstream/)
+  unmount()
+  useCodingRuntimeStore.setState({ status: status({ staleBranch: false }) })
+  render(<CodingRuntimePanel />)
+  expect(screen.queryByRole('img', { name: 'Stale branch' })).toBeNull()
+  expect(screen.getByRole('img', { name: /^Branch feat\/x/ }).getAttribute('aria-description')).toMatch(/Not stale/)
+})

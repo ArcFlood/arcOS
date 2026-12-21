@@ -87,4 +87,19 @@ it('shows the steps of the latest request', () => {
 it('says the feed is empty in words', () => {
   render(<TracePanel />)
   expect(screen.getByText('No events yet')).toBeTruthy()
+  expect(screen.getByText('Send a message or start/stop a service to populate the feed.')).toBeTruthy()
+})
+
+it('defines current phase and lifecycle in one info button', () => {
+  render(<TracePanel />)
+  const about = screen.getByRole('button', { name: 'About the phase' }).getAttribute('aria-description')
+  expect(about).toMatch(/Current phase: the stage ARCOS believes the active request is in/)
+  expect(about).toMatch(/Lifecycle: the current state/)
+})
+
+it('tells events hidden by the detail level from no events', () => {
+  useTraceStore.setState({ entries: [entry({ level: 'info', source: 'chat', title: 'Chat note' })] })
+  render(<TracePanel />)
+  expect(screen.queryByText('No events yet')).toBeNull()
+  expect(screen.getByText('No events at this detail level')).toBeTruthy()
 })

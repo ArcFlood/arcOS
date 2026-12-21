@@ -142,3 +142,9 @@ it('announces a failed read of the routing log', async () => {
   render(<RoutingPanel />)
   expect((await screen.findByRole('alert')).textContent).toBe('Could not read the routing log: EACCES')
 })
+
+it('says what the chain path is in one info button for the request flow', async () => {
+  render(<RoutingPanel />)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'About the request path' })).toBeTruthy())
+  expect(screen.getByRole('button', { name: 'About the request path' }).getAttribute('aria-description')).toBe('Chain path: the route the latest request took through ARCOS.')
+})

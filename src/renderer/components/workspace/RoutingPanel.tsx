@@ -9,7 +9,7 @@ import type { TaskArea } from '../../stores/types'
 import { formatCurrency, formatCurrencyExact } from '../../utils/formatCurrency'
 import Gauge from '../visual/Gauge'
 import IconButton from '../visual/IconButton'
-import { KeyRound, RefreshCw } from '../visual/icons'
+import { Info, KeyRound, RefreshCw } from '../visual/icons'
 import RequestFlow from '../visual/RequestFlow'
 import StatusMark, { STATE_NAMES } from '../visual/StatusMark'
 import Tooltip from '../visual/Tooltip'
@@ -63,7 +63,12 @@ export default function RoutingPanel() {
   return (
     <div className="space-y-3 p-3">
       {/* Same chat scope as the token meter: this chat's entries plus those that belong to no chat. */}
-      <RequestFlow steps={latestFlowSteps(traceEntries.filter((entry) => !activeConversation || !entry.conversationId || entry.conversationId === activeConversation.id))} />
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <RequestFlow steps={latestFlowSteps(traceEntries.filter((entry) => !activeConversation || !entry.conversationId || entry.conversationId === activeConversation.id))} />
+        </div>
+        <IconButton icon={Info} label="About the request path" tooltip="Chain path: the route the latest request took through ARCOS." />
+      </div>
 
       <div className="arcos-fit-grid gap-3 [--fit:12rem]">
         <Tooltip text={`Exact: ${formatCurrencyExact(monthSpend)}`}>

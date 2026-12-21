@@ -130,7 +130,7 @@ function EmptyLog({ load, filteredOut }: { load: HookLoad; filteredOut: boolean 
   // The failure line above the list already says why it is empty.
   if (load.state === 'failed') return null
   if (load.state === 'loading') return <li className="flex items-center gap-1.5 text-text-muted"><StatusMark state="busy" label="" />Loading events</li>
-  return <li className="text-text-muted">No events yet</li>
+  return <li className="text-text-muted"><p>No events yet</p><p>Fire a request to see events.</p></li>
 }
 
 function HookEventRow({ event }: { event: HookEvent }) {
