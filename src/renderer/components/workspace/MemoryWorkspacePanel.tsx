@@ -374,7 +374,7 @@ function memoryIndexView(status: MemoryStatus | null, ingesting: boolean): { sta
   if (!status) return { state: 'busy', note: 'Checking', disabledReason: 'Checking the memory service' }
   // Failed or offline wins over busy: a stale ingest flag must not hide them.
   const busy = status.running && (status.ingest_running || ingesting)
-  if (status.error) return { state: busy ? 'busy' : 'failed', note: `Status check failed: ${status.error}. If ARC-Memory is stopped, start it in Services.`, disabledReason: 'ARC-Memory could not be checked' }
+  if (status.error) return { state: 'failed', note: `Status check failed: ${status.error}. If ARC-Memory is stopped, start it in Services.`, disabledReason: 'ARC-Memory could not be checked' }
   if (!status.running) return { state: 'off', note: 'Offline. Start it in Services.', disabledReason: 'ARC-Memory is offline' }
   if (busy) return { state: 'busy', note: 'Indexing', disabledReason: 'Indexing now' }
   if (status.last_indexed) return { state: 'working', note: `Indexed ${new Date(status.last_indexed).toLocaleDateString()}` }
