@@ -21,7 +21,8 @@ class FakeWindow extends EventEmitter {
     this.emit('closed')
   }
 }
-vi.mock('electron', () => ({ BrowserWindow: vi.fn(() => new FakeWindow()) }))
+// A regular function, not an arrow: the code under test calls it with `new`.
+vi.mock('electron', () => ({ BrowserWindow: vi.fn(function () { return new FakeWindow() }) }))
 vi.mock('./rendererLoader', () => ({ loadRenderer: vi.fn() }))
 
 import { WindowManager } from './windowManager'
