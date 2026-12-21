@@ -34,3 +34,22 @@ it('follows changes the main window saves', () => {
   act(() => { window.dispatchEvent(new StorageEvent('storage', { key: WORKSPACE_KEY })) })
   expect(useWorkspaceStore.getState().layout.modules[0].title).toBe('Renamed')
 })
+
+it.each(['transparency', 'routing', 'services', 'tools', 'prompt_inspector'] as const)('says %s shows this window only, because it keeps its data in memory', (panelId) => {
+  render(<DetachedPanelWindow panelId={panelId} moduleId="a" />)
+  expect(screen.getByText('This window only')).toBeTruthy()
+})
+
+it('does not say "this window only" for a panel that reads shared data', () => {
+  render(<DetachedPanelWindow panelId="hestia" moduleId="a" />)
+  expect(screen.queryByText('This window only')).toBeNull()
+})
+
+it('keeps every control and the "this window only" note out of the window drag area, so its tooltip opens by hover and keyboard', () => {
+  render(<DetachedPanelWindow panelId="tools" moduleId="a" />)
+  const note = screen.getByText('This window only')
+  expect(note.tabIndex).toBe(0)
+  for (const control of [...screen.getAllByRole('button'), note]) {
+    expect(control.closest('.titlebar-drag, .titlebar-no-drag')!.classList.contains('titlebar-no-drag')).toBe(true)
+  }
+})

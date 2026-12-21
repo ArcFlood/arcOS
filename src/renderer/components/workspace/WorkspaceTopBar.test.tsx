@@ -280,3 +280,21 @@ describe('menu focus', () => {
     expect(layouts.getAttribute('aria-expanded')).toBe('false')
   })
 })
+
+describe('Health strip', () => {
+  it('shows the six services in the bar', () => {
+    render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+    expect(within(screen.getByRole('list', { name: 'Service health' })).getAllByRole('button')).toHaveLength(6)
+  })
+
+  it('keeps every control out of the window drag area, so hover and clicks work in Electron', () => {
+    render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+    const header = screen.getByRole('banner')
+    expect(header.classList.contains('titlebar-drag')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /^Fabric:/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Layouts' }))
+    for (const control of within(header).getAllByRole('button')) {
+      expect(control.closest('.titlebar-drag, .titlebar-no-drag')!.classList.contains('titlebar-no-drag')).toBe(true)
+    }
+  })
+})
