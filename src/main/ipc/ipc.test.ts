@@ -196,6 +196,26 @@ describe('ollama-pull-model', () => {
     ])
   })
 
+  it('does not call a finished layer or a status line done before Ollama says success', async () => {
+    expect(await pull('{"status":"pulling","total":10,"completed":10}\n{"status":"verifying sha256 digest"}\n')).toEqual([
+      { type: 'progress', status: 'pulling', total: 10, completed: 10 },
+      { type: 'progress', status: 'verifying sha256 digest', total: undefined, completed: undefined },
+      { type: 'error', error: expect.stringContaining('ended before') },
+    ])
+  })
+
+  it('ends a download the permission policy refuses with the refusal, without asking Ollama', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const send = vi.fn()
+    const streams = new Map<string, AbortController>()
+    const handlers = collect((ipcMain) => registerModelStreamingIpc(ipcMain, streams, () => '', () => ({ error: 'Blocked by the permission policy.' })))
+    await handlers.get('ollama-pull-model')!({ sender: { isDestroyed: () => false, send } }, { streamId: 's', modelName: 'big' })
+    expect(send.mock.calls).toEqual([['stream-s', { type: 'error', error: 'Blocked by the permission policy.' }]])
+    expect(fetch).not.toHaveBeenCalled()
+    expect(streams.size).toBe(0)
+  })
+
   it('stops a download quietly when the user aborts it', async () => {
     let signal!: AbortSignal
     vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
