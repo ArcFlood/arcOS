@@ -1,48 +1,30 @@
 import { useEffect, useState } from 'react'
+import IconButton from '../visual/IconButton'
+import { Download, Package, RefreshCw, Search } from '../visual/icons'
+import StatusMark, { STATE_NAMES, StatusState } from '../visual/StatusMark'
+import Tooltip from '../visual/Tooltip'
 
-type PlatformUpdateTarget = {
-  id: 'openclaw' | 'fabric' | 'pai' | 'claude-parity'
-  name: string
-  status: 'ok' | 'warning' | 'error' | 'unknown'
-  installed: boolean
-  version?: string
-  localPath?: string
-  detail: string
-  manualCheck: string
-  manualUpdate: string
-  lastChecked: string
-}
+type PlatformUpdateCheck = NonNullable<Awaited<ReturnType<NonNullable<Window['electron']['platformUpdatesCheck']>>>>
+type PlatformUpdateTarget = PlatformUpdateCheck['targets'][number]
 
-type PlatformUpdateCheck = {
-  success: boolean
-  checkedAt: string
-  policy: 'check-only-manual-approval'
-  targets: PlatformUpdateTarget[]
-  error?: string
-}
-
-const STATUS_STYLES: Record<PlatformUpdateTarget['status'], string> = {
-  ok: 'border-success/30 bg-success/10 text-success',
-  warning: 'border-amber-700/40 bg-amber-950/20 text-amber-300',
-  error: 'border-danger/30 bg-danger/10 text-danger',
-  unknown: 'border-border bg-[#161b21] text-text-muted',
-}
+/** ARCOS only finds what is installed; it never compares it with the latest release, so "ok" is never drawn as working. */
+const INSTALLED = 'Installed, not compared with the latest version'
+// "ok" without installed should not happen; it reads as not checked rather than as working.
+const MARKS: Record<PlatformUpdateTarget['status'], StatusState> = { ok: 'unknown', warning: 'warning', error: 'failed', unknown: 'unknown' }
 
 export default function PlatformUpdatesPanel() {
   const [result, setResult] = useState<PlatformUpdateCheck | null>(null)
   const [loading, setLoading] = useState(false)
+  const [copied, setCopied] = useState({ text: '', failed: false })
 
   const runCheck = async () => {
     setLoading(true)
+    const failed = (error: string): PlatformUpdateCheck => ({ success: false, checkedAt: new Date().toISOString(), policy: 'check-only-manual-approval', targets: [], error })
     try {
       const next = await window.electron.platformUpdatesCheck?.()
-      setResult(next ?? {
-        success: false,
-        checkedAt: new Date().toISOString(),
-        policy: 'check-only-manual-approval',
-        targets: [],
-        error: 'Platform update checks are unavailable in this build.',
-      })
+      setResult(next ?? failed('Platform update checks are unavailable in this build.'))
+    } catch (e) {
+      setResult(failed(String(e)))
     } finally {
       setLoading(false)
     }
@@ -52,66 +34,67 @@ export default function PlatformUpdatesPanel() {
     void runCheck()
   }, [])
 
+  const copy = async (text: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied({ text: `Copied the ${what}`, failed: false })
+      window.setTimeout(() => setCopied({ text: '', failed: false }), 1200)
+    } catch {
+      // Stays until the next copy, so the failure is not missed.
+      setCopied({ text: `Could not copy the ${what}`, failed: true })
+    }
+  }
+
   return (
     <section className="rounded-xl border border-border bg-[#12161b] p-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="arcos-kicker mb-1">Platform Updates</p>
-          <p className="text-xs text-text-muted">
-            Check-only maintenance status for OpenClaw, Fabric, PAI, and Claude parity. ARCOS does not run update commands automatically.
-          </p>
-        </div>
-        <button
+      <span role="status" className={copied.failed ? 'mb-2 block text-xs text-danger' : 'sr-only'}>{copied.text}</span>
+      <div className="flex items-center justify-between gap-3">
+        <p className="arcos-kicker">Platform Updates</p>
+        <IconButton
+          icon={RefreshCw}
+          label="Check platform updates"
+          tooltip={`Check OpenClaw, Fabric, PAI and Claude parity again.${result ? ` Last checked ${new Date(result.checkedAt).toLocaleString()}.` : ''}`}
+          disabledReason={loading ? 'Checking' : undefined}
           onClick={() => void runCheck()}
-          disabled={loading}
-          className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider disabled:opacity-40"
-        >
-          {loading ? 'Checking' : 'Check'}
-        </button>
+        />
       </div>
 
-      {result?.error && (
-        <div className="mt-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
-          {result.error}
-        </div>
+      {!result && loading && (
+        <p className="mt-2 flex items-center gap-2 text-xs text-text-muted"><StatusMark state="busy" label="" />Checking</p>
       )}
 
-      <div className="mt-3 space-y-2">
-        {(result?.targets ?? []).map((target) => (
-          <div key={target.id} className="rounded-lg border border-border bg-[#0f1318] p-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-text">{target.name}</p>
-                <p className="mt-1 break-words text-xs text-text-muted">{target.detail}</p>
-                {target.localPath && (
-                  <p className="mt-1 break-all font-mono text-[10px] text-text-muted">{target.localPath}</p>
-                )}
+      {result?.error && (
+        <p className="mt-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{result.error}</p>
+      )}
+
+      <ul className="mt-2 space-y-1.5">
+        {(result?.targets ?? []).map((target) => {
+          const ok = target.status === 'ok' && target.installed
+          const stateName = ok ? INSTALLED : STATE_NAMES[MARKS[target.status]]
+          const facts = [target.version, ok ? target.detail : null, target.localPath].filter(Boolean).join('. ')
+          return (
+            <li key={target.id} className="rounded-lg border border-border bg-[#0f1318] px-2.5 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <Tooltip text={facts || target.name}>
+                  <span role="img" tabIndex={0} aria-label={`${target.name}: ${stateName}`} className="inline-flex min-w-0 items-center gap-2 rounded text-sm font-medium text-text">
+                    {ok ? <Package size={14} aria-hidden className="shrink-0 text-text-muted" /> : <StatusMark state={MARKS[target.status]} label="" />}
+                    <span className="truncate">{target.name}</span>
+                  </span>
+                </Tooltip>
+                <div className="flex gap-1">
+                  <IconButton icon={Search} label={`Copy the ${target.name} check command`} tooltip={target.manualCheck} onClick={() => void copy(target.manualCheck, 'check command')} />
+                  <IconButton icon={Download} label={`Copy the ${target.name} update command`} tooltip={target.manualUpdate} onClick={() => void copy(target.manualUpdate, 'update command')} />
+                </div>
               </div>
-              <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] uppercase tracking-wider ${STATUS_STYLES[target.status]}`}>
-                {target.status}
-              </span>
-            </div>
+              <p className={`mt-1 break-words text-xs ${target.status === 'error' ? 'text-danger' : 'text-text-muted'}`}>
+                {ok ? INSTALLED : target.detail}
+              </p>
+            </li>
+          )
+        })}
+      </ul>
 
-            <div className="mt-3 arcos-fit-grid gap-2 [--fit:16rem]">
-              <CommandBlock label="Manual Check" command={target.manualCheck} />
-              <CommandBlock label="Manual Update" command={target.manualUpdate} />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <p className="mt-3 text-[10px] uppercase tracking-wider text-text-muted">
-        Policy: check only, manual approval required before any update command runs.
-      </p>
+      <p className="mt-2 text-xs text-text-muted">Check only: ARCOS never runs update commands.</p>
     </section>
-  )
-}
-
-function CommandBlock({ label, command }: { label: string; command: string }) {
-  return (
-    <div className="rounded-md border border-border bg-[#0b0f14] px-2 py-2">
-      <p className="text-[10px] uppercase tracking-wider text-text-muted">{label}</p>
-      <p className="mt-1 break-all font-mono text-[11px] text-text">{command}</p>
-    </div>
   )
 }

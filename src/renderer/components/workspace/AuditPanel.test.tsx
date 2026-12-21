@@ -1,0 +1,109 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, expect, it, vi } from 'vitest'
+import AuditPanel from './AuditPanel'
+
+type Report = NonNullable<Awaited<ReturnType<NonNullable<Window['electron']['auditRead']>>>['report']>
+
+const report = (fields: Partial<Report> = {}): Report => ({
+  id: 'a1', date: '2026-12-20', runAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), durationMs: 412, overall: 'warn',
+  checks: [
+    { name: 'workspace-files', status: 'pass', summary: 'All 12 workspace files present.' },
+    { name: 'chain-quality', status: 'warn', summary: '3 replies missed the NEXT section.', recommendation: 'Review the chain prompt.' },
+    { name: 'memory-index', status: 'fail', summary: 'Index is 9 days old.', details: 'Last indexed 2026-12-11.' },
+    { name: 'plugins', status: 'skip', summary: 'No plugins installed.', recommendation: 'Run chain validation first.' },
+  ],
+  ...fields,
+})
+
+function electron(fields: Partial<Window['electron']>) {
+  Object.assign(window, { electron: { auditOpenDir: vi.fn(async () => ({ success: true })), ...fields } })
+}
+
+beforeEach(() => {
+  electron({
+    auditList: vi.fn(async () => ({ success: true, reports: [{ date: '2026-12-20', filePath: '/audits/a1.json', overall: 'warn' as const }] })),
+    auditRead: vi.fn(async () => ({ success: true, report: report() })),
+  })
+})
+
+it('draws one mark per check, with the age of the report and the exact time in its tooltip', async () => {
+  render(<AuditPanel />)
+  expect(await screen.findByRole('button', { name: 'workspace-files: Working' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'chain-quality: Working, with a problem' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'memory-index: Failed' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'plugins: Skipped' })).toBeTruthy()
+  const age = screen.getByText('3 h old')
+  expect(age.getAttribute('aria-description')).toMatch(/412 ms/)
+})
+
+it('keeps problems and their fix visible, and puts a passing summary in a tooltip', async () => {
+  render(<AuditPanel />)
+  const passing = await screen.findByRole('button', { name: 'workspace-files: Working' })
+  expect(passing.getAttribute('aria-description')).toBe('All 12 workspace files present.')
+  expect(screen.queryByText('All 12 workspace files present.')).toBeNull()
+  expect(screen.getByText('3 replies missed the NEXT section.')).toBeTruthy()
+  expect(screen.getByText('Review the chain prompt.')).toBeTruthy()
+  expect(screen.getByText('Index is 9 days old.')).toBeTruthy()
+  expect(screen.getByText('Run chain validation first.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'memory-index: Failed' }))
+  expect(screen.getByText('Last indexed 2026-12-11.')).toBeTruthy()
+})
+
+it('shows a failed report list as an error, never as "no reports"', async () => {
+  electron({ auditList: vi.fn(async () => ({ success: false, error: 'EACCES: audit folder' })) })
+  render(<AuditPanel />)
+  expect(await screen.findByText('EACCES: audit folder')).toBeTruthy()
+  expect(screen.queryByText(/no reports/i)).toBeNull()
+})
+
+it('tells an empty history from a failed one and keeps Run audit as a word with a tooltip', async () => {
+  electron({ auditList: vi.fn(async () => ({ success: true, reports: [] })) })
+  render(<AuditPanel />)
+  expect(await screen.findByText('No reports yet')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Run audit' }).getAttribute('aria-description')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Open the audit folder' })).toBeTruthy()
+})
+
+it('shows loading with the busy mark until the list arrives', () => {
+  electron({ auditList: vi.fn(() => new Promise<never>(() => {})) })
+  render(<AuditPanel />)
+  expect(screen.getByText('Loading').querySelector('[data-state]')!.getAttribute('data-state')).toBe('busy')
+  expect(screen.queryByText('No reports yet')).toBeNull()
+})
+
+it('shows a report that could not be read as an error', async () => {
+  electron({
+    auditList: vi.fn(async () => ({ success: true, reports: [{ date: '2026-12-20', filePath: '/audits/a1.json' }] })),
+    auditRead: vi.fn(async () => ({ success: false, error: 'Bad JSON in a1.json' })),
+  })
+  render(<AuditPanel />)
+  expect(await screen.findByText('Bad JSON in a1.json')).toBeTruthy()
+})
+
+it('gives each earlier report a tooltip, and shows a failed read of one as an error', async () => {
+  const auditRead = vi.fn(async () => ({ success: true, report: report() }))
+  electron({
+    auditList: vi.fn(async () => ({ success: true, reports: [
+      { date: '2026-12-20', filePath: '/audits/a1.json', overall: 'warn' as const },
+      { date: '2026-12-19', filePath: '/audits/a0.json', overall: 'pass' as const },
+    ] })),
+    auditRead,
+  })
+  render(<AuditPanel />)
+  const earlier = await screen.findByRole('button', { name: 'Report of 2026-12-19: Working' })
+  expect(earlier.getAttribute('aria-description')).toBeTruthy()
+  auditRead.mockRejectedValueOnce(new Error('EIO'))
+  await act(async () => fireEvent.click(earlier))
+  expect(screen.getByText('Error: EIO')).toBeTruthy()
+})
+
+it('shows an unknown age, never NaN, for a report with an unreadable run time', async () => {
+  electron({
+    auditList: vi.fn(async () => ({ success: true, reports: [{ date: '2026-12-20', filePath: '/audits/a1.json' }] })),
+    auditRead: vi.fn(async () => ({ success: true, report: report({ runAt: 'not a date' }) })),
+  })
+  render(<AuditPanel />)
+  const age = await screen.findByText('Age unknown')
+  expect(age.getAttribute('aria-description')).toBe('Run time not recorded, took 412 ms')
+  expect(document.body.textContent).not.toMatch(/NaN|Invalid Date/)
+})
