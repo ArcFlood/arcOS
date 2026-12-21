@@ -29,7 +29,7 @@ export const RECOVERY_RECIPES: RecoveryRecipe[] = [
     serviceName: 'ollama',
     action: 'start_service',
     command: 'ollama serve',
-    hint: 'Attempting to restart the Ollama server. Check that the ollama binary is in PATH.',
+    hint: 'Start Ollama from Services, or run ollama serve. The ollama command must be on the PATH.',
     maxAttempts: 1,
   },
   {
@@ -44,7 +44,8 @@ export const RECOVERY_RECIPES: RecoveryRecipe[] = [
     serviceName: 'openclaw',
     action: 'notify_only',
     command: undefined,
-    hint: 'OpenClaw gateway is unreachable. It is typically auto-started by ARCOS. Try sending a message to trigger re-launch.',
+    // serviceControl.ts cannot start OpenClaw, so the hint names no Start button and no command.
+    hint: 'The OpenClaw gateway does not answer. ARCOS does not start it: start it from your OpenClaw install in ~/.openclaw.',
     maxAttempts: 0,
   },
 ]

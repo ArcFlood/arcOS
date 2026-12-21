@@ -3,12 +3,16 @@
  *
  * Collects a title and description from the user, then calls
  * window.electron.bugReportSubmit() which assembles environment metadata,
- * recent errors, service health, and submits via gh CLI or saves locally.
+ * recent errors and service health, saves the report on this computer, and posts it with the gh CLI when it can.
  *
  * Never includes conversation content or API keys.
  */
 
 import { useState } from 'react'
+import IconButton from '../visual/IconButton'
+import { X } from '../visual/icons'
+import StatusMark from '../visual/StatusMark'
+import Tooltip from '../visual/Tooltip'
 
 interface Props {
   open: boolean
@@ -16,26 +20,25 @@ interface Props {
 }
 
 type SubmitState = 'idle' | 'submitting' | 'success' | 'error'
+type Saved = Awaited<ReturnType<Window['electron']['bugReportSubmit']>>
 
 export default function BugReportDialog({ open, onClose }: Props) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [submitState, setSubmitState] = useState<SubmitState>('idle')
   const [resultMessage, setResultMessage] = useState('')
+  const [saved, setSaved] = useState<Saved | null>(null)
 
   const handleSubmit = async () => {
-    if (!title.trim()) return
+    if (!title.trim() || submitState === 'submitting') return
     setSubmitState('submitting')
     try {
       const result = await window.electron.bugReportSubmit({ title: title.trim(), description: description.trim() })
       if (result.success) {
-        const via = result.issueUrl
-          ? `GitHub issue created: ${result.issueUrl}`
-          : `Saved locally: ${result.filePath ?? 'unknown path'}`
-        setResultMessage(via)
+        setSaved(result)
         setSubmitState('success')
       } else {
-        setResultMessage(result.error ?? 'Submission failed.')
+        setResultMessage(result.error ?? 'The report could not be saved.')
         setSubmitState('error')
       }
     } catch (e) {
@@ -49,6 +52,7 @@ export default function BugReportDialog({ open, onClose }: Props) {
     setDescription('')
     setSubmitState('idle')
     setResultMessage('')
+    setSaved(null)
     onClose()
   }
 
@@ -61,24 +65,25 @@ export default function BugReportDialog({ open, onClose }: Props) {
         {/* Header */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-700/50 shrink-0">
           <span className="text-base font-semibold text-slate-100">Report a Bug</span>
-          <button
-            onClick={handleClose}
-            className="ml-auto text-slate-400 hover:text-slate-100 text-lg leading-none transition-colors"
-            aria-label="Close"
-          >
-            ×
-          </button>
+          <IconButton icon={X} label="Close" onClick={handleClose} className="ml-auto" />
         </div>
 
         {/* Body */}
         <div className="flex flex-col gap-4 px-4 py-4">
 
-          {submitState === 'success' ? (
+          {saved ? (
             <div className="flex flex-col gap-3">
-              <div className="text-emerald-400 text-sm font-medium">Bug report submitted successfully.</div>
-              <div className="text-slate-400 text-xs break-all bg-slate-800 rounded px-3 py-2 border border-slate-600">
-                {resultMessage}
+              {/* The report is always saved on this computer first. Only a GitHub issue link means it was sent. */}
+              <div className="flex items-center gap-2 text-sm font-medium text-text">
+                <StatusMark state={saved.error && !saved.issueUrl ? 'warning' : 'working'} label="" />
+                {saved.issueUrl ? 'Posted to GitHub' : 'Saved on this computer'}
               </div>
+              <div className="text-slate-400 text-xs break-all bg-slate-800 rounded px-3 py-2 border border-slate-600">
+                {saved.issueUrl ?? saved.filePath ?? 'The file path was not reported.'}
+              </div>
+              {!saved.issueUrl && saved.error && (
+                <p className="text-xs text-warning break-all">Not posted to GitHub: {saved.error}</p>
+              )}
               <p className="text-xs text-text-muted">
                 Environment metadata and recent error logs were included. No conversation content or API keys were attached.
               </p>
@@ -126,16 +131,9 @@ export default function BugReportDialog({ open, onClose }: Props) {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-700/40 shrink-0">
-          {submitState === 'success' ? (
-            <button
-              onClick={handleClose}
-              className="px-4 py-1.5 text-sm rounded bg-slate-700 hover:bg-slate-600 text-slate-100 transition-colors"
-            >
-              Close
-            </button>
-          ) : (
-            <>
+        {!saved && (
+          <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-700/40 shrink-0">
+            <Tooltip text="Close without sending">
               <button
                 onClick={handleClose}
                 className="px-4 py-1.5 text-sm rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 transition-colors"
@@ -143,16 +141,18 @@ export default function BugReportDialog({ open, onClose }: Props) {
               >
                 Cancel
               </button>
+            </Tooltip>
+            <Tooltip text={title.trim() ? 'Saves the report on this computer, then posts it to GitHub if the gh command can' : 'Add a title first'}>
               <button
                 onClick={handleSubmit}
-                disabled={!title.trim() || submitState === 'submitting'}
-                className="px-4 py-1.5 text-sm rounded arcos-action-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-disabled={!title.trim() || submitState === 'submitting' || undefined}
+                className="px-4 py-1.5 text-sm rounded arcos-action-primary transition-colors aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
               >
-                {submitState === 'submitting' ? 'Submitting…' : 'Submit Report'}
+                {submitState === 'submitting' ? 'Sending…' : 'Send report'}
               </button>
-            </>
-          )}
-        </div>
+            </Tooltip>
+          </div>
+        )}
       </div>
     </div>
   )

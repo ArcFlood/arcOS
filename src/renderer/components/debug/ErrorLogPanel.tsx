@@ -5,8 +5,14 @@
  * Accessible via Help menu → "Error Log" or keyboard shortcut Cmd+Shift+L.
  */
 
+const LOG_FILE = '~/.noah-ai-hub/logs/arcos.log'
+
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { scrollBehavior } from '../../utils/motion'
+import IconButton from '../visual/IconButton'
+import { Bug, Check, Copy, FileText, Info, RefreshCw, X } from '../visual/icons'
+import StatusMark from '../visual/StatusMark'
+import Tooltip from '../visual/Tooltip'
 
 type LogCategory =
   | 'prompt_delivery' | 'trust_gate' | 'compile' | 'plugin_startup'
@@ -57,10 +63,16 @@ const LEVEL_STYLES: Record<LogEntry['level'], string> = {
   info:  'text-slate-300 bg-slate-900/40 border-slate-700/30',
 }
 
-const LEVEL_BADGE: Record<LogEntry['level'], string> = {
-  error: 'bg-red-600 text-white',
-  warn:  'bg-yellow-600 text-black',
-  info:  'bg-slate-600 text-white',
+/** The level marks are the level filter too, so each shows its count. */
+const LEVELS = [
+  { level: 'error', name: 'Errors', row: 'Error' },
+  { level: 'warn', name: 'Warnings', row: 'Warning' },
+  { level: 'info', name: 'Info', row: 'Info' },
+] as const
+
+function LevelMark({ level, label }: { level: LogEntry['level']; label: string }) {
+  if (level === 'info') return <Info size={14} className="shrink-0 text-text-muted" {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} />
+  return <StatusMark state={level === 'error' ? 'failed' : 'warning'} label={label} />
 }
 
 const SOURCE_BADGE: Record<LogEntry['source'], string> = {
@@ -70,6 +82,8 @@ const SOURCE_BADGE: Record<LogEntry['source'], string> = {
 
 export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, embedded = false }: Props) {
   const [entries, setEntries] = useState<LogEntry[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   const [filter, setFilter] = useState<'all' | 'error' | 'warn' | 'info'>('all')
   const [categoryFilter, setCategoryFilter] = useState<LogCategory | 'all'>('all')
   const [search, setSearch] = useState('')
@@ -81,9 +95,13 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
   const fetchEntries = useCallback(async () => {
     try {
       const result = await window.electron.logGetEntries()
-      if (result.success) setEntries(result.entries as LogEntry[])
-    } catch {
-      // Keep the existing entries if refresh fails.
+      if (!result.success) throw new Error('the main process did not return it')
+      setEntries(result.entries as LogEntry[])
+      setLoaded(true)
+      setProblem(null)
+    } catch (error) {
+      // Keep the entries already shown, and say the refresh failed.
+      setProblem(`Could not read the log: ${error instanceof Error ? error.message : String(error)}`)
     }
   }, [])
 
@@ -105,9 +123,18 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
   }, [entries.length])
 
   const handleClear = async () => {
-    await window.electron.logClear()
+    if (!window.confirm('Clear the log? This empties the log file. Security entries are kept.')) return
+    let failure: string | null = null
+    try {
+      const result = await window.electron.logClear()
+      if (!result?.success) failure = 'Could not clear the log.'
+    } catch (error) {
+      failure = `Could not clear the log: ${error instanceof Error ? error.message : String(error)}`
+    }
     // Security entries survive a clear, so show what the main process kept.
     await fetchEntries()
+    // Set after the read, which clears the problem when it succeeds.
+    if (failure) setProblem(failure)
   }
 
   const handleOpenFile = () => {
@@ -158,177 +185,144 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
     <div className={`relative flex flex-col ${embedded ? 'h-[520px] bg-transparent' : 'bg-[#111318] shadow-2xl'} border border-slate-700/60 rounded-xl w-full`}>
 
       {/* Header */}
-      <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-slate-700/50 shrink-0">
-          <span className="text-base font-semibold text-slate-100">Error Log</span>
-          <div className="flex gap-1.5 ml-1">
-            {counts.error > 0 && (
-              <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-red-600 text-white">{counts.error} ERR</span>
-            )}
-            {counts.warn > 0 && (
-              <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-yellow-600 text-black">{counts.warn} WARN</span>
-            )}
-            <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-slate-700 text-slate-300">{counts.info} INFO</span>
-          </div>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setAutoRefresh((v) => !v)}
-              className={`text-xs px-2 py-1 rounded border transition-colors ${
-                autoRefresh
-                  ? 'bg-emerald-900/40 border-emerald-700 text-emerald-400'
-                  : 'bg-slate-800 border-slate-600 text-slate-400 hover:text-slate-200'
-              }`}
-              title="Toggle auto-refresh every 2s"
-            >
-              {autoRefresh ? '● Live' : '○ Paused'}
-            </button>
-            <button
-              onClick={handleCopyAll}
-              className="text-xs px-2 py-1 rounded border border-slate-600 bg-slate-800 text-slate-300 hover:text-white transition-colors"
-            >
-              {copying ? 'Copied!' : 'Copy all'}
-            </button>
-            <button
-              onClick={handleOpenFile}
-              className="text-xs px-2 py-1 rounded border border-slate-600 bg-slate-800 text-slate-300 hover:text-white transition-colors"
-              title="Open log file in default text editor"
-            >
-              Open file
-            </button>
-            {onOpenBugReport && (
+      <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-700/50 shrink-0">
+        <span className="text-base font-semibold text-slate-100">Error Log</span>
+        <div role="group" aria-label="Level" className="flex gap-1">
+          {LEVELS.map(({ level, name }) => (
+            <Tooltip key={level} text={filter === level ? `Showing only ${name.toLowerCase()}. Press again to show every level.` : `Show only ${name.toLowerCase()}`}>
               <button
-                onClick={onOpenBugReport}
-                className="text-xs px-2 py-1 rounded border border-orange-800/50 bg-orange-950/30 text-orange-400 hover:text-orange-200 transition-colors"
-                title="Report a bug to the team"
+                type="button"
+                onClick={() => setFilter(filter === level ? 'all' : level)}
+                aria-pressed={filter === level}
+                aria-label={`${name}: ${counts[level]}`}
+                className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs ${filter === level ? 'arcos-action-primary' : 'arcos-action'}`}
               >
-                Report Bug
+                <LevelMark level={level} label="" />
+                {counts[level]}
               </button>
-            )}
+            </Tooltip>
+          ))}
+        </div>
+        <div className="ml-auto flex items-center gap-1">
+          <IconButton
+            icon={RefreshCw}
+            label="Live updates"
+            aria-pressed={autoRefresh}
+            tooltip={autoRefresh ? 'Live updates every 2 seconds are on. Press to pause.' : 'Live updates are paused. Press to resume.'}
+            onClick={() => setAutoRefresh((v) => !v)}
+            className={autoRefresh ? 'arcos-action-primary' : ''}
+          />
+          <IconButton icon={copying ? Check : Copy} label={copying ? 'Copied' : 'Copy shown entries'} onClick={handleCopyAll} />
+          <IconButton icon={FileText} label="Open log file" tooltip={`Open log file: ${LOG_FILE}`} onClick={handleOpenFile} />
+          {onOpenBugReport && <IconButton icon={Bug} label="Report a bug" onClick={onOpenBugReport} />}
+          <Tooltip text="Empty the log file. Asks first. Security entries are kept.">
             <button
+              type="button"
               onClick={handleClear}
-              className="text-xs px-2 py-1 rounded border border-red-800/50 bg-red-950/30 text-red-400 hover:text-red-200 transition-colors"
+              className="h-7 rounded-md border border-red-800/50 bg-red-950/30 px-2 text-xs text-red-400 hover:text-red-200 transition-colors"
             >
               Clear
             </button>
-            {!embedded && onClose && (
-              <button
-                onClick={onClose}
-                className="ml-1 text-slate-400 hover:text-slate-100 text-lg leading-none transition-colors"
-                aria-label="Close"
-              >
-                ×
-              </button>
-            )}
-          </div>
+          </Tooltip>
+          {!embedded && onClose && <IconButton icon={X} label="Close" onClick={onClose} />}
         </div>
+      </div>
 
-        {/* Filter bar — level */}
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-slate-700/40 shrink-0">
-          {(['all', 'error', 'warn', 'info'] as const).map((lvl) => (
-            <button
-              key={lvl}
-              onClick={() => setFilter(lvl)}
-              aria-pressed={filter === lvl}
-              className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
-                filter === lvl
-                  ? 'arcos-action-primary'
-                  : 'bg-slate-800 border-slate-600 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {lvl === 'all' ? `All (${entries.length})` : lvl.toUpperCase()}
-            </button>
-          ))}
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search messages…"
-            aria-label="Search log messages"
-            className="ml-auto min-w-0 w-48 text-xs bg-slate-800 border border-slate-600 rounded px-2 py-1 text-slate-200 placeholder:text-text-muted focus:outline-none focus:border-accent"
-          />
-        </div>
-
-        {/* Filter bar — category */}
-        <div className="flex items-center gap-1.5 px-4 py-1.5 border-b border-slate-700/30 shrink-0 flex-wrap">
-          <span className="text-[10px] text-text-muted mr-1 shrink-0">Category:</span>
+      {/* Filter bar: search and category */}
+      <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-slate-700/40 shrink-0">
+        <div role="group" aria-label="Category" className="flex flex-wrap gap-1.5">
           {(['all', 'prompt_delivery', 'trust_gate', 'compile', 'plugin_startup', 'mcp_startup', 'mcp_handshake', 'tool_runtime', 'infra'] as const).map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setCategoryFilter(cat)}
-              aria-pressed={categoryFilter === cat}
-              className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
-                categoryFilter === cat
-                  ? 'arcos-action-primary'
-                  : 'bg-slate-800 border-slate-700 text-text-muted hover:text-slate-300'
-              }`}
-            >
-              {cat === 'all' ? 'All' : CATEGORY_LABELS[cat]}
-            </button>
+            <Tooltip key={cat} text={cat === 'all' ? 'Show every category' : `Show only ${CATEGORY_LABELS[cat]} entries`}>
+              <button
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                aria-pressed={categoryFilter === cat}
+                className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
+                  categoryFilter === cat
+                    ? 'arcos-action-primary'
+                    : 'bg-slate-800 border-slate-700 text-text-muted hover:text-slate-300'
+                }`}
+              >
+                {cat === 'all' ? 'All' : CATEGORY_LABELS[cat]}
+              </button>
+            </Tooltip>
           ))}
         </div>
-
-        {/* Recovery hints */}
-        {activeErrorCategories.length > 0 && (
-          <div className="px-4 py-2 border-b border-slate-700/30 shrink-0 space-y-1">
-            {activeErrorCategories.map((cat) => (
-              <div key={cat} className="flex items-start gap-2 text-[11px]">
-                <span className="shrink-0 px-1.5 py-0 rounded bg-amber-900/40 border border-amber-700/40 text-amber-400 font-medium">
-                  {CATEGORY_LABELS[cat]}
-                </span>
-                <span className="text-slate-400">{CATEGORY_RECOVERY[cat]}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Log entries */}
-        <div className="flex-1 overflow-y-auto font-mono text-xs px-2 py-2 space-y-1">
-          {filtered.length === 0 ? (
-            <div className="flex items-center justify-center h-full text-text-muted">
-              {entries.length === 0 ? 'No log entries yet.' : 'No entries match the current filter.'}
-            </div>
-          ) : (
-            filtered.map((entry) => (
-              <div
-                key={entry.id}
-                className={`flex flex-col gap-0.5 rounded px-2.5 py-1.5 border ${LEVEL_STYLES[entry.level]}`}
-              >
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-text-muted shrink-0">
-                    {new Date(entry.timestamp).toLocaleTimeString()}
-                  </span>
-                  <span className={`px-1.5 py-0 rounded text-[10px] font-bold shrink-0 ${LEVEL_BADGE[entry.level]}`}>
-                    {entry.level.toUpperCase()}
-                  </span>
-                  <span className={`px-1.5 py-0 rounded text-[10px] font-medium shrink-0 ${SOURCE_BADGE[entry.source]}`}>
-                    {entry.source}
-                  </span>
-                  {entry.category && (
-                    <span className="px-1.5 py-0 rounded text-[10px] font-medium shrink-0 bg-slate-700/60 text-slate-400 border border-slate-600/40">
-                      {CATEGORY_LABELS[entry.category]}
-                    </span>
-                  )}
-                  <span className="text-slate-200 break-all">{entry.message}</span>
-                </div>
-                {entry.detail && (
-                  <div className="ml-[72px] text-slate-400 break-all whitespace-pre-wrap">
-                    {entry.detail}
-                  </div>
-                )}
-              </div>
-            ))
+        <div className="ml-auto flex items-center gap-2">
+          {filtered.length !== entries.length && (
+            <span className="text-xs text-text-muted" aria-label={`Showing ${filtered.length} of ${entries.length}`}>{filtered.length}/{entries.length}</span>
           )}
-          <div ref={bottomRef} />
+          <Tooltip text="Search messages, details and categories">
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search…"
+              aria-label="Search log messages"
+              className="min-w-0 w-40 text-xs bg-slate-800 border border-slate-600 rounded px-2 py-1 text-slate-200 placeholder:text-text-muted focus:outline-none focus:border-accent"
+            />
+          </Tooltip>
         </div>
+      </div>
 
-        {/* Footer */}
-        <div className="px-4 py-2 border-t border-slate-700/40 shrink-0 flex flex-wrap items-center justify-between gap-x-3">
-          <span className="text-xs text-text-muted">
-            Showing {filtered.length} of {entries.length} entries
-          </span>
-          <span className="min-w-0 break-all text-xs text-text-muted">
-            Log file: ~/.noah-ai-hub/logs/arcos.log
-          </span>
+      {problem && (
+        <p role="alert" className="flex items-center gap-2 px-4 py-2 border-b border-slate-700/30 text-xs text-danger">
+          <StatusMark state="failed" label="" />
+          {problem}
+        </p>
+      )}
+
+      {/* Recovery hints */}
+      {activeErrorCategories.length > 0 && (
+        <div className="px-4 py-2 border-b border-slate-700/30 shrink-0 space-y-1">
+          {activeErrorCategories.map((cat) => (
+            <div key={cat} className="flex items-start gap-2 text-[11px]">
+              <span className="shrink-0 px-1.5 py-0 rounded bg-amber-900/40 border border-amber-700/40 text-amber-400 font-medium">
+                {CATEGORY_LABELS[cat]}
+              </span>
+              <span className="text-slate-400">{CATEGORY_RECOVERY[cat]}</span>
+            </div>
+          ))}
         </div>
+      )}
+
+      {/* Log entries */}
+      <div className="flex-1 overflow-y-auto font-mono text-xs px-2 py-2 space-y-1">
+        {filtered.length === 0 ? (
+          <div className="flex items-center justify-center h-full text-text-muted">
+            {!loaded ? (problem ? 'The log has not been read.' : 'Loading the log…') : entries.length === 0 ? 'No log entries yet.' : 'No entries match the current filter.'}
+          </div>
+        ) : (
+          filtered.map((entry) => (
+            <div
+              key={entry.id}
+              className={`flex flex-col gap-0.5 rounded px-2.5 py-1.5 border ${LEVEL_STYLES[entry.level]}`}
+            >
+              <div className="flex items-center gap-2 flex-wrap">
+                <LevelMark level={entry.level} label={LEVELS.find(({ level }) => level === entry.level)!.row} />
+                <span className="text-text-muted shrink-0">
+                  {new Date(entry.timestamp).toLocaleTimeString()}
+                </span>
+                <span className={`px-1.5 py-0 rounded text-[10px] font-medium shrink-0 ${SOURCE_BADGE[entry.source]}`}>
+                  {entry.source}
+                </span>
+                {entry.category && (
+                  <span className="px-1.5 py-0 rounded text-[10px] font-medium shrink-0 bg-slate-700/60 text-slate-400 border border-slate-600/40">
+                    {CATEGORY_LABELS[entry.category]}
+                  </span>
+                )}
+                <span className="text-slate-200 break-all">{entry.message}</span>
+              </div>
+              {entry.detail && (
+                <div className="ml-6 text-slate-400 break-all whitespace-pre-wrap">
+                  {entry.detail}
+                </div>
+              )}
+            </div>
+          ))
+        )}
+        <div ref={bottomRef} />
+      </div>
     </div>
   )
 

@@ -1,5 +1,9 @@
 import React from 'react'
 import { WorkspacePanelId } from '../../workspace/types'
+import IconButton from '../visual/IconButton'
+import { EyeOff, RotateCw } from '../visual/icons'
+import StatusMark from '../visual/StatusMark'
+import Tooltip from '../visual/Tooltip'
 
 interface PanelErrorBoundaryProps {
   panelId: WorkspacePanelId
@@ -11,13 +15,14 @@ interface PanelErrorBoundaryProps {
 
 interface PanelErrorBoundaryState {
   hasError: boolean
+  message?: string
 }
 
 export default class PanelErrorBoundary extends React.Component<PanelErrorBoundaryProps, PanelErrorBoundaryState> {
   state: PanelErrorBoundaryState = { hasError: false }
 
-  static getDerivedStateFromError(): PanelErrorBoundaryState {
-    return { hasError: true }
+  static getDerivedStateFromError(error: unknown): PanelErrorBoundaryState {
+    return { hasError: true, message: error instanceof Error ? error.message : String(error) }
   }
 
   componentDidCatch(): void {
@@ -25,7 +30,7 @@ export default class PanelErrorBoundary extends React.Component<PanelErrorBounda
   }
 
   private retry = () => {
-    this.setState({ hasError: false })
+    this.setState({ hasError: false, message: undefined })
   }
 
   render() {
@@ -34,33 +39,23 @@ export default class PanelErrorBoundary extends React.Component<PanelErrorBounda
     }
 
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-        <div className="max-w-md">
-          <p className="arcos-kicker mb-2">Panel Recovery</p>
-          <p className="text-sm font-semibold text-text">This panel failed to initialize.</p>
-          <p className="mt-2 text-xs leading-5 text-text-muted">
-            ARCOS isolated the failure so the rest of the workspace can keep running.
-          </p>
-        </div>
+      <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
+        <p className="flex items-center gap-2 text-sm font-semibold text-text">
+          <StatusMark state="failed" />
+          This panel failed to load
+        </p>
+        {this.state.message && <p className="max-w-md break-words text-xs text-text-muted">{this.state.message}</p>}
         <div className="flex flex-wrap justify-center gap-2">
-          <button onClick={this.retry} className="arcos-action rounded px-3 py-2 text-xs">
-            Retry Panel
-          </button>
+          <IconButton icon={RotateCw} label="Retry panel" tooltip="Retry panel. The rest of the workspace kept running." onClick={this.retry} />
           {this.props.onHide && (
-            <button
-              onClick={() => this.props.onHide?.(this.props.panelId)}
-              className="arcos-action rounded px-3 py-2 text-xs"
-            >
-              Hide Panel
-            </button>
+            <IconButton icon={EyeOff} label="Hide panel" onClick={() => this.props.onHide?.(this.props.panelId)} />
           )}
           {this.props.onRecoverWorkspace && (
-            <button
-              onClick={this.props.onRecoverWorkspace}
-              className="arcos-action-primary rounded px-3 py-2 text-xs"
-            >
-              Reset Workspace
-            </button>
+            <Tooltip text="Replace every module on this page with an empty grid. Asks first.">
+              <button onClick={this.props.onRecoverWorkspace} className="arcos-action-primary rounded px-3 py-2 text-xs">
+                Reset Workspace
+              </button>
+            </Tooltip>
           )}
         </div>
       </div>
