@@ -77,6 +77,13 @@ describe('when nothing saved can be read', () => {
     expect(storage.get('arcos-workspace-v3')).toBe(damaged)
   })
 
+  it('makes no Terminal chat while it cannot save the Terminal', () => {
+    unreadable()
+    store().createTerminal()
+    store().showPanel('chat')
+    expect(useConversationStore.getState().conversations).toEqual([])
+  })
+
   it('leaves the recovery screen on Try again once the saved data is gone', () => {
     unreadable()
     storage.delete('arcos-workspace-v3')

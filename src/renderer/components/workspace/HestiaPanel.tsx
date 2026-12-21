@@ -314,19 +314,32 @@ export default function HestiaPanel() {
     keyMove.current = null
     const start = visibleBoxes(settings)
     const head = event.currentTarget.closest('section')?.querySelector('header')?.getBoundingClientRect().height ?? 0
-    const gridTop = () => grid.getBoundingClientRect().top
-    const [startX, startY] = [event.clientX, event.clientY - gridTop()]
+    // The grid does not move or resize during a drag, so it is read once.
+    const gridRect = grid.getBoundingClientRect()
+    const cellX = gridRect.width / HESTIA_COLUMNS
+    // The rect is read once; scrolling the surface mid-drag moves the grid by the scroll distance.
+    const surface = grid.closest('.hestia-surface')
+    const scroll0 = surface?.scrollTop ?? 0
+    const top = () => gridRect.top - ((surface?.scrollTop ?? 0) - scroll0)
+    const [startX, startY] = [event.clientX, event.clientY - gridRect.top]
     const result = (pointer: MouseEvent) => {
-      const cellX = grid.getBoundingClientRect().width / HESTIA_COLUMNS
-      const [x, y] = [pointer.clientX - grid.getBoundingClientRect().left, pointer.clientY - gridTop()]
+      const [x, y] = [pointer.clientX - gridRect.left, pointer.clientY - top()]
       const target = sideX === 0 && sideY === 0
         ? start.find((b) => b.id !== id && x >= b.x * cellX && x < (b.x + b.w) * cellX && y >= b.y * HESTIA_ROW_PX && y < b.y * HESTIA_ROW_PX + head)
         : undefined
       return target ? swap(start, id, target.id) : drag(start, id, sideX, sideY, (pointer.clientX - startX) / cellX, (y - startY) / HESTIA_ROW_PX, HESTIA_GRID)
     }
     let dragging = false
-    const moved = (pointer: MouseEvent) => (dragging ||= Math.hypot(pointer.clientX - startX, pointer.clientY - gridTop() - startY) >= DRAG_AFTER_PX)
-    const onMove = (pointer: MouseEvent) => (!(pointer.buttons & 1) ? end() : moved(pointer) && setPreview(result(pointer)))
+    let shown = ''
+    const moved = (pointer: MouseEvent) => (dragging ||= Math.hypot(pointer.clientX - startX, pointer.clientY - top() - startY) >= DRAG_AFTER_PX)
+    // Redraws only when the cells change, not on every pixel of the pointer.
+    const show = (next: Box[]) => {
+      const key = JSON.stringify(next)
+      if (key === shown) return
+      shown = key
+      setPreview(next)
+    }
+    const onMove = (pointer: MouseEvent) => (!(pointer.buttons & 1) ? end() : moved(pointer) && show(result(pointer)))
     const onUp = (pointer: MouseEvent) => {
       const next = moved(pointer) ? result(pointer) : start
       end()

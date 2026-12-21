@@ -119,9 +119,9 @@ function nextTerminalTitle(layout: WorkspaceLayout): string {
 }
 
 /** Adds a module at its starting size at `at`, moving any module in the way down, or else in the first gap that fits, otherwise at the bottom. Never fails. */
-function addModule(layout: WorkspaceLayout, panelId: WorkspacePanelId, at?: { x: number; y: number }): WorkspaceLayout {
+function addModule(layout: WorkspaceLayout, panelId: WorkspacePanelId, at?: { x: number; y: number }, withChat = true): WorkspaceLayout {
   const title = panelId === 'chat' ? nextTerminalTitle(layout) : undefined
-  const conversationId = title ? useConversationStore.getState().createConversation(title) : undefined
+  const conversationId = title && withChat ? useConversationStore.getState().createConversation(title) : undefined
   if (conversationId) useConversationStore.getState().setActiveConversation(conversationId)
   const { w, h } = startSize(panelId)
   const place = at ? { x: Math.min(Math.max(at.x, 0), COLUMNS - w), y: Math.max(at.y, 0) } : firstGap(dockedModules(layout), w, h)
@@ -175,7 +175,8 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     return step ? setSteps(addStep(get().undoSteps[get().activePageId ?? ''] ?? [], step)) : {}
   }
   const add = (panelId: WorkspacePanelId, at?: { x: number; y: number }) => {
-    const layout = addModule(get().layout, panelId, at)
+    // While unreadable, save drops the module, so it gets no Terminal chat either.
+    const layout = addModule(get().layout, panelId, at, get().unreadable === null)
     const id = layout.modules[layout.modules.length - 1].id
     saveLayout(layout, { revealModuleId: id, ...remember(layout) })
     return id

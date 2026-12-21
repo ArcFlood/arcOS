@@ -537,3 +537,57 @@ describe('checking a layout file field by field', () => {
     expect(readLayoutFile(file({ layout: { modules } }))).toMatchObject({ status: 'ok', skipped: ['Layout file "Mine": left out a second Tools module.'], repaired: [] })
   })
 })
+
+describe('review fixes for layout files', () => {
+  const file = (modules: unknown[]) => ({ label: 'Mine', version: 2, layout: { modules } })
+
+  it('places a formerly detached module after the docked ones, so its stale place never moves a docked module', () => {
+    const result = readLayoutFile(file([
+      { id: 'c', panelId: 'cost', x: 0, y: 0, w: 6, h: 11, detached: true },
+      { id: 'm', panelId: 'memory', x: 0, y: 0, w: 10, h: 15 },
+    ]))
+    if (result.status !== 'ok') throw new Error('expected ok')
+    expectSound(result.layout.modules)
+    expect(result.layout.modules[1]).toEqual({ id: 'm', panelId: 'memory', x: 0, y: 0, w: 10, h: 15 })
+    // Same rule as docking: its own size, in the first gap.
+    expect(result.layout.modules[0]).toEqual({ id: 'c', panelId: 'cost', x: 10, y: 0, w: 6, h: 11 })
+    expect(result.repaired).toEqual([])
+  })
+
+  it('moves a damaged formerly detached module to a free place without covering another detached one', () => {
+    const result = readLayoutFile(file([
+      { id: 'c', panelId: 'cost', x: 'bad', y: 0, w: 6, h: 11, detached: true },
+      { id: 'm', panelId: 'memory', x: 0, y: 0, w: 10, h: 15, detached: true },
+    ]))
+    if (result.status !== 'ok') throw new Error('expected ok')
+    expectSound(result.layout.modules)
+  })
+
+  it('keeps a formerly detached module in its place when that place is free', () => {
+    const result = readLayoutFile(file([
+      { id: 'c', panelId: 'cost', x: 12, y: 3, w: 7, h: 12, detached: true },
+      { id: 'm', panelId: 'memory', x: 0, y: 0, w: 10, h: 15 },
+    ]))
+    if (result.status !== 'ok') throw new Error('expected ok')
+    expect(result.layout.modules[0]).toEqual({ id: 'c', panelId: 'cost', x: 12, y: 3, w: 7, h: 12 })
+  })
+
+  it('keeps at most 64 Terminals per page and says how many it left out, quickly', () => {
+    const started = performance.now()
+    const result = readLayoutFile(file(Array.from({ length: 1000 }, () => ({ panelId: 'chat' }))))
+    if (result.status !== 'ok') throw new Error('expected ok')
+    expect(result.layout.modules).toHaveLength(64)
+    expect(result.skipped).toEqual(['Layout file "Mine": left out 936 Terminal modules over the limit of 64.'])
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
+
+  it('of two damaged copies of one module, keeps the first', () => {
+    const result = readLayoutFile(file([
+      { id: 'a', panelId: 'hestia', title: 'First', x: -1, y: 0, w: 12, h: 21 },
+      { id: 'b', panelId: 'hestia', title: 'Second', x: 'bad', y: 0, w: 12, h: 21 },
+    ]))
+    if (result.status !== 'ok') throw new Error('expected ok')
+    expect(result.layout.modules.map((module) => module.title)).toEqual(['First'])
+    expect(result.skipped).toContain('Layout file "Mine": left out a second Hestia module.')
+  })
+})

@@ -70,6 +70,15 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
   /** The cell whose Add list is open. */
   const [adding, setAdding] = useState<{ x: number; y: number } | null>(null)
   const docked = modules.filter((entry) => !entry.detached)
+  const activePageId = useWorkspaceStore((s) => s.activePageId)
+  // Undo, Tidy or a page switch can cover the "+" cell or move the open list to another page, so both start over.
+  const placesKey = `${activePageId}|${docked.map(({ id, x, y, w, h }) => `${id}:${x},${y},${w},${h}`).join(';')}`
+  const [shownFor, setShownFor] = useState(placesKey)
+  if (shownFor !== placesKey) {
+    setShownFor(placesKey)
+    setHover(null)
+    setAdding(null)
+  }
   // While dragging, others are drawn where the preview pushes them; the dragged one stays in its start cells and follows the pointer.
   const placed = new Map(preview?.modules.filter((box) => box.id !== preview.id).map((box) => [box.id, box]))
   const landing = preview?.modules.find((box) => box.id === preview.id)

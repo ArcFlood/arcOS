@@ -134,6 +134,8 @@ export default memo(function GridModule({
     if (revealModuleId !== moduleId) return
     frameRef.current?.scrollIntoView?.({ block: 'nearest' })
     if (!frameRef.current?.contains(document.activeElement)) moveRef.current?.focus()
+    // Once only: a page switch or redock mounts the module again and must not take focus.
+    useWorkspaceStore.setState({ revealModuleId: null })
   }, [revealModuleId, moduleId])
 
   // Runs before the module leaves the page, so focus inside it can go to the nearest module left instead of being lost.
@@ -412,7 +414,7 @@ const HANDLE_CLASS: Record<Handle, string> = {
   bottom_right: 'z-10 bottom-0 right-0 h-4 w-4 cursor-nwse-resize rounded-br border-b-2 border-r-2 border-[#93a5b8]/45',
 }
 
-// Pointer targets only: arranging by keyboard will start from the title bar.
+// Pointer targets only: keyboard arranging starts from the title bar's move button.
 function ResizeHandle({ handle, onResizeStart }: { handle: Handle; onResizeStart: (event: React.MouseEvent<HTMLDivElement>) => void }) {
   return (
     <div

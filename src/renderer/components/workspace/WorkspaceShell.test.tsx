@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./WorkspacePanelContent', () => ({ default: () => null }))
@@ -72,4 +72,27 @@ describe('adding on empty space', () => {
     expect(screen.queryByRole('searchbox')).toBeNull()
     expect(document.activeElement).toBe(screen.getByLabelText('Workspace grid'))
   })
+
+  it('drops "+" once a module covers its cell, as after undo or Tidy', () => {
+    const grid = show()
+    fireEvent.mouseMove(grid, { clientX: 105, clientY: 25 })
+    act(() => useWorkspaceStore.setState({ layout: { modules: [{ id: 'a', panelId: 'tools', x: 8, y: 0, w: 6, h: 11 }] } }))
+    expect(plus()).toBeNull()
+  })
+
+  it('closes the Add list when the page changes, so nothing is added to the wrong page', () => {
+    const grid = show()
+    fireEvent.mouseMove(grid, { clientX: 105, clientY: 25 })
+    fireEvent.click(plus()!)
+    act(() => useWorkspaceStore.setState({ activePageId: 'other' }))
+    expect(screen.queryByRole('searchbox')).toBeNull()
+  })
+})
+
+it('reveals a just-added module once, so coming back to its page does not take focus again', () => {
+  useWorkspaceStore.setState({ unreadable: null, revealModuleId: 'a', layout: { modules: [{ id: 'a', panelId: 'tools', x: 0, y: 0, w: 6, h: 11 }] } })
+  const open = () => {}
+  render(<WorkspaceShell onOpenHistory={open} onOpenMemory={open} onOpenLog={open} onOpenSettings={open} />)
+  expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Move /)
+  expect(useWorkspaceStore.getState().revealModuleId).toBeNull()
 })

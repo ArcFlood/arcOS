@@ -11,6 +11,8 @@ const OLD_KEY = 'arcos-workspace-v2'
 const OLD_DEFAULT_GRID = { columns: 4, rows: 3 }
 /** Stored modules ending below this row count as damaged, so repair never walks millions of rows. */
 const MAX_ROWS = 10_000
+/** Terminals kept per page or file: a full 8 x 8 old grid. Others are unique, so this bounds the repair a crafted file causes. */
+const MAX_TERMINALS = 64
 
 export interface DockModule extends Box {
   panelId: WorkspacePanelId
@@ -83,7 +85,8 @@ export type LayoutFileResult =
 
 /**
  * Checks an imported layout file field by field. Version 1 files hold the old grid and are converted; version 2 files
- * hold the new one. Modules arrive docked and take no chat from the file, because chats are not part of it.
+ * hold the new one. Modules arrive docked and take no chat from the file, because chats are not part of it. Modules
+ * that were detached are docked last, as dockModule does, so their old place never moves a docked module.
  */
 export function readLayoutFile(file: unknown): LayoutFileResult {
   const fallback = 'Imported Layout'
@@ -99,11 +102,11 @@ export function readLayoutFile(file: unknown): LayoutFileResult {
   const badGrid = [layout.columns, layout.rows].some((size) => size !== undefined && !(isCount(size) && size >= 1 && size <= 8))
   if (file.version === 1 && badGrid) return { status: 'unreadable', label, reason: 'The old grid size is not a whole number from 1 to 8.' }
   const modules = (layout.modules as unknown[]).map((module) =>
-    isObject(module) ? { ...module, detached: undefined, conversationId: undefined } : module,
+    isObject(module) ? { ...module, conversationId: undefined } : module,
   )
   const notes: Notes = { skipped: [], repaired: [] }
   const toPlace = file.version === 1 ? oldPlace(layout) : newPlace()
-  return { status: 'ok', label, layout: { modules: readModules(modules, toPlace, `Layout file "${label}"`, notes) }, ...notes }
+  return { status: 'ok', label, layout: { modules: readModules(modules, toPlace, `Layout file "${label}"`, notes, true) }, ...notes }
 }
 
 function read(root: unknown, old: boolean): LoadResult {
@@ -175,10 +178,12 @@ function readPages(list: unknown, kind: 'Page' | 'Saved layout', toPlace: (layou
 
 /**
  * Keeps every module of a known type. Sound modules keep their place; damaged or overlapping ones get their
- * starting size in the first gap, after every sound one is placed. Unknown types and second copies are left out;
- * of two copies, a sound one wins over an earlier damaged one.
+ * starting size in the first gap, after every sound one is placed. Unknown types, second copies and Terminals past
+ * MAX_TERMINALS are left out; of two copies, a sound one wins over an earlier damaged one, and of two damaged ones
+ * the first wins. With `dock`, detached modules are docked after all others: each keeps its place if free, otherwise
+ * goes to the first gap at its own size.
  */
-function readModules(list: unknown, toPlace: ToPlace, scope: string, notes: Notes): DockModule[] {
+function readModules(list: unknown, toPlace: ToPlace, scope: string, notes: Notes, dock = false): DockModule[] {
   if (!Array.isArray(list)) {
     notes.skipped.push(`${scope}: its modules could not be read.`)
     return []
@@ -187,6 +192,7 @@ function readModules(list: unknown, toPlace: ToPlace, scope: string, notes: Note
   const kept = new Map<string, number>()
   const docked: Box[] = []
   const entries: { module: DockModule; place: Place | null }[] = []
+  let terminals = 0
   for (const raw of list as unknown[]) {
     if (!isObject(raw) || typeof raw.panelId !== 'string') {
       notes.skipped.push(`${scope}: left out an unreadable module.`)
@@ -197,6 +203,7 @@ function readModules(list: unknown, toPlace: ToPlace, scope: string, notes: Note
       notes.skipped.push(`${scope}: left out a module of unknown type "${raw.panelId}".`)
       continue
     }
+    if (raw.panelId === 'chat' && ++terminals > MAX_TERMINALS) continue
     const detached = typeof raw.detached === 'boolean' && raw.detached
     let place = toPlace(raw)
     if (place && !detached && !fits(docked, { id: '', ...place })) place = null
@@ -221,13 +228,28 @@ function readModules(list: unknown, toPlace: ToPlace, scope: string, notes: Note
     if (earlier !== undefined) entries[earlier] = { module, place }
     else kept.set(module.panelId, entries.push({ module, place }) - 1)
   }
-  return entries.map(({ module, place }) => {
+  if (terminals > MAX_TERMINALS) notes.skipped.push(`${scope}: left out ${terminals - MAX_TERMINALS} Terminal modules over the limit of ${MAX_TERMINALS}.`)
+  const settle = ({ module, place }: { module: DockModule; place: Place | null }): DockModule => {
     if (place) return { ...module, ...place }
     const { w, h } = startSize(module.panelId)
     const repaired = { ...module, ...firstGap(docked, w, h), w, h }
     if (!module.detached) docked.push(repaired)
     notes.repaired.push(`${scope}: moved a damaged ${titles.get(module.panelId)} module to a free place.`)
     return repaired
+  }
+  if (!dock) return entries.map(settle)
+  const redock = ({ module, place }: { module: DockModule; place: Place | null }): DockModule => {
+    if (!place) return settle({ module: { ...module, detached: false }, place })
+    const box = { ...place, ...(fits(docked, { id: '', ...place }) ? {} : firstGap(docked, place.w, place.h)) }
+    docked.push({ id: module.id, ...box })
+    return { ...module, ...box }
+  }
+  // Detached modules took no space, so they are docked only after every other module is placed.
+  const settled = entries.map((entry) => (entry.module.detached ? null : settle(entry)))
+  return entries.map((entry, index) => {
+    const module = settled[index] ?? redock(entry)
+    delete module.detached
+    return module
   })
 }
 

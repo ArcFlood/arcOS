@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { Profiler } from 'react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const saved = new Map<string, string>()
@@ -55,6 +56,32 @@ describe('Hestia widgets by mouse', () => {
     fireEvent.mouseDown(header(), { button: 0, clientX: 10, clientY: 5 })
     fireEvent.mouseUp(window, { clientX: 12, clientY: 6 })
     expect(writes).toEqual([])
+  })
+
+  it('reads the grid once per drag and redraws only when the cells change', () => {
+    cleanup()
+    let commits = 0
+    render(<Profiler id="hestia" onRender={() => commits++}><HestiaPanel /></Profiler>)
+    const gridReads = () => vi.mocked(Element.prototype.getBoundingClientRect).mock.contexts.filter((el) => (el as Element).classList.contains('hestia-grid')).length
+    const readsBefore = gridReads()
+    fireEvent.mouseDown(header(), { button: 0, clientX: 10, clientY: 5 })
+    fireEvent.mouseMove(window, { buttons: 1, clientX: 10, clientY: 5 + 40 * 23 })
+    const shown = commits
+    fireEvent.mouseMove(window, { buttons: 1, clientX: 13, clientY: 5 + 40 * 23 + 4 })
+    fireEvent.mouseMove(window, { buttons: 1, clientX: 11, clientY: 5 + 40 * 23 + 2 })
+    expect(commits).toBe(shown)
+    expect(gridReads() - readsBefore).toBe(1)
+    fireEvent.mouseUp(window, { clientX: 10, clientY: 5 + 40 * 23 })
+    expect(cpu()).toEqual({ x: 0, y: 40, w: 3, h: 8 })
+  })
+
+  it('follows the page when it scrolls during a drag', () => {
+    const surface = document.querySelector('.hestia-surface') as HTMLElement
+    fireEvent.mouseDown(header(), { button: 0, clientX: 10, clientY: 5 })
+    surface.scrollTop = 40 * 23
+    fireEvent.mouseMove(window, { buttons: 1, clientX: 10, clientY: 5 })
+    fireEvent.mouseUp(window, { clientX: 10, clientY: 5 })
+    expect(cpu()).toEqual({ x: 0, y: 40, w: 3, h: 8 })
   })
 })
 
