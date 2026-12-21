@@ -22,7 +22,11 @@ it.each(["window.prompt('x')", "prompt('x')"])('rejects %s', async (code) => {
   expect((await rules(code)).some((rule) => rule.startsWith('no-restricted-'))).toBe(true)
 })
 
-it.each(['workspace/ServicePanel.tsx', 'services/ServiceCard.tsx', 'visual/Gauge.tsx'])('keeps %s converted', async (file) => {
+it.each([
+  'workspace/ServicePanel.tsx', 'services/ServiceCard.tsx', 'visual/Gauge.tsx',
+  'workspace/HealthStrip.tsx', 'workspace/WorkspaceTopBar.tsx', 'workspace/DetachedPanelWindow.tsx', 'workspace/RoutingPanel.tsx', 'workspace/TracePanel.tsx',
+  'ChatArea.tsx', 'MessageInput.tsx', 'messages/AssistantMessage.tsx', 'messages/CopyButton.tsx',
+])('keeps %s converted', async (file) => {
   expect(await rules('export const a = <p title="x" />', file)).toContain('no-restricted-syntax')
   expect(await rules('export const a = <p className="flex md:grid" />', file)).toContain('no-restricted-syntax')
   expect(await rules('export const a = <p className="flex" />', file)).toEqual([])

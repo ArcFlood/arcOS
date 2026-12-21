@@ -167,7 +167,6 @@ export const fakeElectron: Window['electron'] = {
         recommended_tier: 'ollama',
         should_use_fabric: useFabric,
         fabric_pattern: useFabric ? 'summarize' : null,
-        confidence: 0.9,
       },
     }
   },

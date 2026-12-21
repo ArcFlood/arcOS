@@ -6,16 +6,7 @@ type SessionFile = {
   filename: string
 }
 
-type RoutingEntry = {
-  timestamp: string
-  queryPreview: string
-  chosenTier: string
-  reason: string
-  confidence: number
-  wasOverridden: boolean
-  conversationId?: string
-  estimatedCost?: number
-}
+type RoutingEntry = Awaited<ReturnType<Window['electron']['routingGetEntries']>>['entries'][number]
 
 type Tab = 'sessions' | 'routing' | 'learnings'
 
@@ -165,9 +156,6 @@ export default function HistoryPanel() {
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0 flex flex-wrap items-center gap-2">
                       <p className="break-words text-sm font-medium text-text">{entry.chosenTier}</p>
-                      <span className="rounded-full border border-border px-2 py-0.5 text-[10px] uppercase tracking-wider text-text-muted">
-                        {Math.round(entry.confidence * 100)}% confidence
-                      </span>
                       {entry.wasOverridden && (
                         <span className="rounded-full border border-amber-700/40 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-300">
                           overridden

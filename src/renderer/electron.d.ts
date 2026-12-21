@@ -434,7 +434,7 @@ type RoutingEntry = {
   queryPreview: string
   chosenTier: string
   reason: string
-  confidence: number
+  confidence?: number // only in old logs
   wasOverridden: boolean
   conversationId?: string
   estimatedCost?: number

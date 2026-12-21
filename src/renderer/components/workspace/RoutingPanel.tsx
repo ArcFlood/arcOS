@@ -1,199 +1,141 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { latestFlowSteps } from '../../services/flowSteps'
 import { useConversationStore } from '../../stores/conversationStore'
 import { useCostStore } from '../../stores/costStore'
-import { useServiceStore } from '../../stores/serviceStore'
+import { useServiceStore, useServiceViews } from '../../stores/serviceStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { useTraceStore } from '../../stores/traceStore'
 import type { TaskArea } from '../../stores/types'
-import { chainPathLabel, requestTokensLabel } from '../../utils/summaryLabels'
+import { formatCurrency } from '../../utils/formatCurrency'
+import Gauge from '../visual/Gauge'
+import IconButton from '../visual/IconButton'
+import { KeyRound, RefreshCw } from '../visual/icons'
+import RequestFlow from '../visual/RequestFlow'
+import StatusMark, { STATE_NAMES } from '../visual/StatusMark'
+import Tooltip from '../visual/Tooltip'
 
-type RoutingEntry = {
-  timestamp: string
-  queryPreview: string
-  chosenTier: string
-  reason: string
-  confidence: number
-  wasOverridden: boolean
-  conversationId?: string
-  estimatedCost?: number
-  requestTokens?: {
-    used: number
-    max: number
-    remaining: number
-    modelId?: string
-  }
-}
+type RoutingEntry = Awaited<ReturnType<Window['electron']['routingGetEntries']>>['entries'][number]
+
+const CONNECTIONS = { claude: 'Claude', ollama: 'Ollama', voice: 'ElevenLabs' } as const
+
+const SORTS_PROMPTS = 'ARCOS sorts each prompt as General or Coding, then sends it to the installed Ollama model chosen here.'
+const TASK_AREAS: Array<{ id: TaskArea; label: string; description: string }> = [
+  { id: 'general', label: 'General', description: `${SORTS_PROMPTS} General: broad chat, planning and light analysis.` },
+  { id: 'coding', label: 'Coding', description: `${SORTS_PROMPTS} Coding: code, debugging, refactors and stack traces.` },
+]
 
 export default function RoutingPanel() {
   const settings = useSettingsStore((s) => s.settings)
   const updateSettings = useSettingsStore((s) => s.updateSettings)
+  const checkApiKey = useSettingsStore((s) => s.checkApiKey)
   const activeConversation = useConversationStore((s) => s.activeConversation())
-  useCostStore((s) => s.getSummary())
-  const ollamaRunning = useServiceStore((s) => s.getService('ollama')?.running ?? false)
+  const monthSpend = useCostStore((s) => s.getSummary().month)
   const availableModels = useServiceStore((s) => s.availableOllamaModels)
   const fetchOllamaModels = useServiceStore((s) => s.fetchOllamaModels)
+  const checkAllServices = useServiceStore((s) => s.checkAllServices)
+  const views = useServiceViews().filter((view) => view.id in CONNECTIONS)
+  const traceEntries = useTraceStore((s) => s.entries)
   const executionSummary = useTraceStore((s) => s.executionSummary)
-  const [entries, setEntries] = useState<RoutingEntry[]>([])
-  const [hasClaudeKey, setHasClaudeKey] = useState(false)
-  const [voiceStatus, setVoiceStatus] = useState<{
-    healthy: boolean
-    port: number
-    apiKeyConfigured?: boolean
-    defaultVoiceId?: string
-    modelId?: string
-  } | null>(null)
+  /** null until the first read answers */
+  const [entries, setEntries] = useState<RoutingEntry[] | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const summary = executionSummary(activeConversation?.id ?? null)
-  const latestEntry = entries.find((entry) => !activeConversation?.id || entry.conversationId === activeConversation.id)
+  const latestEntry = entries?.find((entry) => !activeConversation?.id || entry.conversationId === activeConversation.id)
   const requestTokens = summary.requestTokens ?? latestEntry?.requestTokens
 
-  useEffect(() => {
-    const load = async () => {
-      const result = await window.electron.routingGetEntries()
-      if (result.success) setEntries([...result.entries].sort((a, b) => b.timestamp.localeCompare(a.timestamp)))
-    }
-    load().catch(() => {})
-  }, [activeConversation?.id])
+  const loadEntries = useCallback(async () => {
+    const result = await window.electron.routingGetEntries().catch((error: Error) => ({ success: false, entries: [], error: error.message }))
+    setLoadError(result.success ? null : result.error ?? 'no reason given')
+    if (result.success) setEntries([...result.entries].sort((a, b) => b.timestamp.localeCompare(a.timestamp)))
+    else setEntries((current) => current ?? [])
+  }, [])
 
   useEffect(() => {
-    window.electron.apiKeyHas().then((result) => setHasClaudeKey(result.hasKey)).catch(() => setHasClaudeKey(false))
-    window.electron.voiceStatus().then(setVoiceStatus).catch(() => setVoiceStatus(null))
+    void loadEntries()
+  }, [loadEntries, activeConversation?.id])
+
+  useEffect(() => {
+    checkApiKey().catch(() => {})
+    checkAllServices().catch(() => {})
     fetchOllamaModels().catch(() => {})
-  }, [fetchOllamaModels])
-
-  const taskAreas: Array<{ id: TaskArea; label: string; description: string }> = [
-    { id: 'general', label: 'General', description: 'Default local model for broad chat, planning, and lightweight analysis.' },
-    { id: 'coding', label: 'Coding', description: 'Default local model when ARCOS detects code, debugging, refactors, or stack traces.' },
-  ]
-
-  const updateModelAssignment = (taskArea: TaskArea, model: string) => {
-    updateSettings({
-      modelAssignments: {
-        ...settings.modelAssignments,
-        [taskArea]: model,
-      },
-    })
-  }
+  }, [checkApiKey, checkAllServices, fetchOllamaModels])
 
   return (
-    <div className="space-y-4 p-4">
-      <section className="arcos-subpanel rounded-xl p-3">
-        <p className="arcos-kicker">Execution Summary</p>
-        <div className="mt-3 arcos-fit-grid gap-2 [--fit:14rem]">
-          <Stat label="Mode" value={settings.routingMode} />
-          <Stat label="Monthly Budget" value={`$${settings.monthlyBudgetLimit.toFixed(2)}`} />
-          <Stat label="Ollama" value={ollamaRunning ? 'Online' : 'Offline'} />
-          <Stat label="Chain Path" value={chainPathLabel(summary.chainPath)} />
-          <Stat label="Current Phase" value={summary.currentPhase} />
-          <Stat label="Request Tokens" value={requestTokensLabel(requestTokens)} />
-        </div>
-        <div className="mt-3 space-y-2 text-xs leading-5 text-text-muted">
-          <p><span className="text-text">Chain Path:</span> the route the latest request took through ARCOS.</p>
-          <p><span className="text-text">Request Tokens:</span> estimated tokens used out of the model&apos;s limit, then tokens left.</p>
-        </div>
-      </section>
+    <div className="space-y-3 p-3">
+      {/* Same chat scope as the token meter: this chat's entries plus those that belong to no chat. */}
+      <RequestFlow steps={latestFlowSteps(traceEntries.filter((entry) => !activeConversation || !entry.conversationId || entry.conversationId === activeConversation.id))} />
 
-      <section className="arcos-subpanel rounded-xl p-3">
-        <p className="arcos-kicker">Connections</p>
-        <div className="mt-3 arcos-fit-grid gap-2 [--fit:14rem]">
-          <Stat label="Claude" value={hasClaudeKey ? 'Connected' : 'Not Connected'} />
-          <Stat label="Ollama" value={ollamaRunning ? 'Connected' : 'Offline'} />
-          <Stat label="ElevenLabs" value={voiceStatus?.apiKeyConfigured && voiceStatus.defaultVoiceId ? 'Ready' : 'Not Connected'} />
-        </div>
-      </section>
+      <div className="arcos-fit-grid gap-3 [--fit:12rem]">
+        <Gauge label="30-day spend" value={monthSpend} limit={settings.monthlyBudgetLimit} format={formatCurrency} />
+        <Gauge label="Request tokens (estimate)" value={requestTokens?.used} limit={requestTokens?.max} />
+      </div>
+      <p className="text-xs text-text-muted">Mode <span className="text-text">{settings.routingMode}</span></p>
 
-      <section className="arcos-subpanel rounded-xl p-3">
-        <p className="arcos-kicker">Task Model Assignments</p>
-        <p className="mt-2 text-[11px] leading-5 text-text-muted">
-          ARCOS screens each prompt as General or Coding before local dispatch. These assignments choose which installed Ollama model is used for that task area.
-        </p>
-        <div className="mt-3 space-y-3">
-          {taskAreas.map((taskArea) => (
-            <div key={taskArea.id} className="rounded-lg border border-border bg-[#12161b] px-3 py-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="min-w-0 flex-[1_1_14rem]">
-                  <p className="text-xs font-semibold text-text">{taskArea.label}</p>
-                  <p className="mt-1 text-[11px] leading-5 text-text-muted">{taskArea.description}</p>
-                </div>
-                <select
-                  aria-label={`${taskArea.label} model`}
-                  value={settings.modelAssignments[taskArea.id]}
-                  onChange={(event) => updateModelAssignment(taskArea.id, event.target.value)}
-                  disabled={availableModels.length === 0}
-                  className="min-w-0 flex-[1_1_11rem] rounded-lg border border-border bg-surface-elevated px-3 py-2 text-xs text-text outline-none transition-colors focus:border-accent disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {availableModels.length === 0 ? (
-                    <option value={settings.modelAssignments[taskArea.id]}>No local models detected</option>
-                  ) : (
-                    availableModels.map((model) => (
-                      <option key={model} value={model}>{model}</option>
-                    ))
-                  )}
-                </select>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <ul aria-label="Connections" className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        {views.map(({ id, state, detail }) => {
+          const name = CONNECTIONS[id as keyof typeof CONNECTIONS]
+          const fine = state === 'working' || state === 'key-saved'
+          return (
+            <li key={id} className="min-w-0">
+              <Tooltip text={detail}>
+                <span role="img" tabIndex={0} aria-label={`${name}: ${state === 'key-saved' ? detail : STATE_NAMES[state]}`} className="inline-flex items-center gap-1.5 rounded text-text">
+                  {state === 'key-saved' ? <KeyRound size={14} aria-hidden className="shrink-0 text-text-muted" /> : <StatusMark state={state} label="" />}
+                  {name}
+                </span>
+              </Tooltip>
+              {!fine && <span className="ml-1.5 break-words text-text-muted">{detail}</span>}
+            </li>
+          )
+        })}
+      </ul>
 
-      <section className="arcos-subpanel rounded-xl p-3">
-        <div className="flex items-center justify-between">
-          <p className="arcos-kicker">Recent Decisions</p>
-          <button
-            onClick={async () => {
-              const result = await window.electron.routingGetEntries()
-              if (result.success) setEntries([...result.entries].sort((a, b) => b.timestamp.localeCompare(a.timestamp)))
-            }}
-            className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider"
-          >
-            Refresh
-          </button>
-        </div>
-        <div className="mt-3 space-y-2">
-          <p className="text-[11px] leading-5 text-text-muted">
-            Recent Decisions shows the last recorded routing choices. Confidence is ARCOS&apos;s internal certainty score for that decision, not a model quality score.
-          </p>
-          {entries.length === 0 ? (
-            <p className="text-xs text-text-muted">No routing log entries yet.</p>
-          ) : (
-            [...entries].slice(0, 8).map((entry, index) => (
-              <div key={`${entry.timestamp}-${index}`} className="rounded-lg border border-border bg-[#12161b] px-3 py-2.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex flex-wrap items-center gap-2">
-                    <span className="break-words text-xs font-semibold tracking-wide text-text">{entry.chosenTier}</span>
-                    <span className="rounded-full border border-border px-2 py-0.5 text-[10px] uppercase tracking-wider text-text-muted">
-                      {Math.round(entry.confidence * 100)}% confidence
-                    </span>
-                    {entry.wasOverridden && (
-                      <span className="rounded-full border border-amber-700/40 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-300">
-                        overridden
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[11px] text-text-muted">
-                    {new Date(entry.timestamp).toLocaleTimeString()}
-                  </span>
-                </div>
-                <p className="mt-1 break-words text-xs text-text-muted">{entry.queryPreview}</p>
-                <p className="mt-1 break-words text-[11px] leading-5 text-text-muted">{entry.reason}</p>
-                {entry.estimatedCost !== undefined && (
-                  <p className="mt-2 text-[11px] uppercase tracking-wider text-text-muted">
-                    est. cost: ${entry.estimatedCost.toFixed(4)}
-                  </p>
+      <div className="arcos-fit-grid gap-2 [--fit:11rem]">
+        {TASK_AREAS.map(({ id, label, description }) => (
+          <label key={id} className="flex min-w-0 flex-col gap-1 text-xs text-text-muted">
+            {label}
+            <Tooltip text={description}>
+              <select
+                aria-label={`${label} model`}
+                value={settings.modelAssignments[id]}
+                onChange={(event) => updateSettings({ modelAssignments: { ...settings.modelAssignments, [id]: event.target.value } })}
+                disabled={availableModels.length === 0}
+                className="min-w-0 rounded-lg border border-border bg-surface-elevated px-2 py-1.5 text-xs text-text outline-none transition-colors focus:border-accent disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {availableModels.length === 0 ? (
+                  <option value={settings.modelAssignments[id]}>No local models detected</option>
+                ) : (
+                  availableModels.map((model) => <option key={model} value={model}>{model}</option>)
                 )}
-              </div>
-            ))
-          )}
-        </div>
-      </section>
-    </div>
-  )
-}
+              </select>
+            </Tooltip>
+          </label>
+        ))}
+      </div>
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg border border-border bg-[#12161b] px-3 py-2">
-      <p className="arcos-kicker">{label}</p>
-      <p className="min-w-0 break-words text-xs font-medium text-text">{value}</p>
+      <div className="space-y-2 border-t border-border pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-medium text-text">Recent choices</p>
+          <IconButton icon={RefreshCw} label="Refresh recent choices" onClick={() => void loadEntries()} />
+        </div>
+        {loadError && <p className="flex items-start gap-1.5 break-words text-xs text-text"><StatusMark state="failed" label="" /><span>Could not read the routing log: {loadError}</span></p>}
+        {!entries && <p className="text-xs text-text-muted">Loading</p>}
+        {entries?.length === 0 && !loadError && <p className="text-xs text-text-muted">None yet</p>}
+        <ul className="space-y-1.5">
+          {(entries ?? []).slice(0, 8).map((entry, index) => (
+            <li key={`${entry.timestamp}-${index}`} className="arcos-subpanel min-w-0 rounded-lg px-2.5 py-2 text-xs">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <Tooltip text={[entry.reason.replace(/\.$/, ''), entry.estimatedCost !== undefined && `Estimated cost: $${entry.estimatedCost}`].filter(Boolean).join('. ')}>
+                  <span tabIndex={0} className="rounded font-medium text-text">{entry.chosenTier}</span>
+                </Tooltip>
+                {entry.wasOverridden && <span className="text-text-muted">overridden</span>}
+                {entry.estimatedCost !== undefined && <span className="tabular-nums text-text-muted">est. {formatCurrency(entry.estimatedCost)}</span>}
+                <span className="ml-auto text-text-muted">{new Date(entry.timestamp).toLocaleTimeString()}</span>
+              </div>
+              <p className="mt-0.5 break-words text-text-muted">{entry.queryPreview}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   )
 }

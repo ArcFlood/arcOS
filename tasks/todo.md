@@ -275,27 +275,27 @@ Every task here also runs `scripts/count-words.js` and meets its panel's target,
 
 ## Task 26: Top bar and health strip (M)
 
-- [ ] Six services, each with a popover: what was checked, the fix, and controls
+- [x] Six services, each with a popover: what was checked, the fix, and controls
 - [ ] Hover and clicks work in the real app, where the bar also drags the window
-- [ ] Detached panels with partial data say "this window only"
+- [x] Detached panels with partial data say "this window only"
 - Verify: Four demo states, then Electron
 - Files: `src/renderer/components/workspace/WorkspaceTopBar.tsx`, `src/renderer/components/workspace/HealthStrip.tsx`, `src/renderer/components/workspace/HealthStrip.test.tsx`, `src/renderer/components/workspace/DetachedPanelWindow.tsx`
 - Depends on: Task 8, Task 22, Task 23
 
 ## Task 27: Terminal (M)
 
-- [ ] Idle, busy, done and failed look different
-- [ ] Token meter; queue count only on its own chat
+- [x] Idle, busy, done and failed look different
+- [x] Token meter; queue count only on its own chat
 - Verify: Send normal, degraded and failed requests
 - Files: `src/renderer/components/ChatArea.tsx`, `src/renderer/components/MessageInput.tsx`, `src/renderer/components/messages/AssistantMessage.tsx`, `src/renderer/components/messages/CopyButton.tsx`, `src/renderer/utils/routing.ts`
 - Depends on: Task 11
 
 ## Task 28: Routing and Transparency (M)
 
-- [ ] Request flow, budget gauge and token meter
-- [ ] Feed is a timeline; errors and next steps stay open
-- [ ] The fixed "confidence" number is gone
-- [ ] History no longer shows it either; old logs still open
+- [x] Request flow, budget gauge and token meter
+- [x] Feed is a timeline; errors and next steps stay open
+- [x] The fixed "confidence" number is gone
+- [x] History no longer shows it either; old logs still open
 - Verify: Four demo states at three widths
 - Files: `src/renderer/components/workspace/RoutingPanel.tsx`, `src/renderer/components/workspace/TracePanel.tsx`, `src/renderer/components/workspace/HistoryPanel.tsx`
 - Depends on: Task 11

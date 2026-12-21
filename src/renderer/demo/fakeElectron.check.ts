@@ -160,7 +160,7 @@ test('a Fabric pattern reports its mode, then finishes', async () => {
 })
 
 test('the routing log returns what was added', async () => {
-  await fakeElectron.routingAppend({ timestamp: '2026-01-01T00:00:00Z', queryPreview: 'q', chosenTier: 'ollama', reason: 'r', confidence: 1, wasOverridden: false })
+  await fakeElectron.routingAppend({ timestamp: '2026-01-01T00:00:00Z', queryPreview: 'q', chosenTier: 'ollama', reason: 'r', wasOverridden: false })
   assert.equal(last((await fakeElectron.routingGetEntries()).entries).queryPreview, 'q')
 })
 
