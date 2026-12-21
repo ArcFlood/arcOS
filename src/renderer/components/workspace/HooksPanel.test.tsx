@@ -95,6 +95,7 @@ it('tells no events from no matches', () => {
   render(<HooksPanel />)
   act(() => fireEvent.click(screen.getByRole('button', { name: /^Log/ })))
   expect(screen.getByText('No events yet')).toBeTruthy()
+  expect(screen.getByText('Fire a request to see events.')).toBeTruthy()
   act(() => { useHookStore.setState({ events: [event({})] }) })
   fireEvent.change(screen.getByRole('textbox', { name: 'Search events' }), { target: { value: 'zzz' } })
   expect(screen.getByText('No matches')).toBeTruthy()

@@ -6,7 +6,7 @@ import { WORKSPACE_PANELS } from '../../workspace/presets'
 import { chainPathLabel, lifecycleLabel } from '../../utils/summaryLabels'
 import Gauge from '../visual/Gauge'
 import IconButton from '../visual/IconButton'
-import { ChevronDown, ChevronUp, Trash2 } from '../visual/icons'
+import { ChevronDown, ChevronUp, Info, Trash2 } from '../visual/icons'
 import RequestFlow from '../visual/RequestFlow'
 import StatusMark, { StatusState } from '../visual/StatusMark'
 import Tooltip from '../visual/Tooltip'
@@ -70,14 +70,24 @@ export default function TracePanel() {
         <Tooltip text={facts}>
           <span tabIndex={0} className="rounded text-text">{summary.currentPhase}</span>
         </Tooltip>
+        <IconButton
+          icon={Info}
+          label="About the phase"
+          tooltip="Current phase: the stage ARCOS believes the active request is in. Lifecycle: the current state, such as idle, routing, tool running, model dispatch, completed or degraded."
+        />
         {summary.degradedMode && (
           <span className="inline-flex items-center gap-1 text-text"><StatusMark state="warning" label="" />Degraded</span>
         )}
       </div>
       {summary.requestTokens && <Gauge label="Request tokens (estimate)" value={summary.requestTokens.used} limit={summary.requestTokens.max} />}
 
-      {filteredEntries.length === 0 ? (
-        <p className="text-xs text-text-muted">No events yet</p>
+      {entries.length > 0 && filteredEntries.length === 0 ? (
+        <p className="text-xs text-text-muted">No events at this detail level</p>
+      ) : filteredEntries.length === 0 ? (
+        <div className="text-xs text-text-muted">
+          <p>No events yet</p>
+          <p>Send a message or start/stop a service to populate the feed.</p>
+        </div>
       ) : (
         <ol aria-label="Timeline" className="border-l border-border">
           {filteredEntries.map((entry) => <TimelineEntry key={entry.id} entry={entry} />)}

@@ -124,6 +124,7 @@ function Repository({ status, readiness }: { status: CodingRuntimeStatus; readin
     `HEAD ${status.headShortSha ?? 'unavailable'}`,
     status.upstream ? `${status.aheadCount} ahead, ${status.behindCount} behind ${status.upstream}` : 'No upstream configured',
     `${status.worktreeCount} worktree${status.worktreeCount === 1 ? '' : 's'}`,
+    status.staleBranch ? null : 'Not stale',
     status.branchCollision ? null : 'No other worktree uses this branch, so parallel edits cannot collide',
     status.verificationCommands.length ? null : 'No verification commands found',
     `Environment: ${status.environment}`,
@@ -139,6 +140,11 @@ function Repository({ status, readiness }: { status: CodingRuntimeStatus; readin
             <span className="truncate">{status.branch ?? 'Detached'}</span>
           </span>
         </Tooltip>
+        {status.staleBranch && (
+          <Tooltip text="Stale: the branch is behind its upstream, detached or has conflicts. Pull or resolve before merging.">
+            <span role="img" tabIndex={0} aria-label="Stale branch" className="inline-flex rounded"><StatusMark state="warning" label="" /></span>
+          </Tooltip>
+        )}
         {status.upstream && (
           <span className="inline-flex items-center gap-2 text-xs text-text-muted">
             <span role="img" aria-label={`${status.aheadCount} ahead`} className="inline-flex items-center"><ArrowUp size={12} aria-hidden />{status.aheadCount}</span>
