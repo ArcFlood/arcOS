@@ -25,10 +25,15 @@ export default function WeeklyDigest({ onDismiss }: Props) {
 
   useEffect(() => {
     // The list is newest first. 500 is the most the main process returns.
+    const failed = (reason: string) => {
+      setSessionCount(null)
+      setSessionError(reason)
+    }
     window.electron.sessionList?.(500).then((r) => {
-      if (r?.success) setSessionCount(r.sessions.filter((session) => session.date >= week.day).length)
-      else setSessionError(r?.error ?? 'no reason given')
-    }, (error) => setSessionError(String(error)))
+      if (!r?.success) return failed(r?.error ?? 'no reason given')
+      setSessionCount(r.sessions.filter((session) => session.date >= week.day).length)
+      setSessionError(null)
+    }, (error) => failed(String(error)))
   }, [week.day])
 
   return (

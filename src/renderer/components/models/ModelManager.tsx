@@ -136,7 +136,7 @@ export default function ModelManager() {
       <div className="flex items-center justify-center gap-2 rounded-lg bg-surface-elevated px-4 py-3 text-xs text-text-muted">
         <StatusMark state={ollama?.state === 'key-saved' ? 'unknown' : ollama?.state ?? 'unknown'} />
         <span>
-          Ollama: {ollama?.detail ?? 'Not checked yet'}.
+          Ollama: {(ollama?.detail ?? 'Not checked yet').replace(/\.$/, '')}.
           {ollama?.state === 'off' ? ' Start Ollama to manage local models.' : ollama?.state === 'unknown' || !ollama ? ' Check it from the top bar.' : ''}
         </span>
       </div>

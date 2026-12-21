@@ -53,3 +53,10 @@ it('keeps every control and the "this window only" note out of the window drag a
     expect(control.closest('.titlebar-drag, .titlebar-no-drag')!.classList.contains('titlebar-no-drag')).toBe(true)
   }
 })
+
+it('titles the window with the module name as a heading, apart from its badge', () => {
+  render(<DetachedPanelWindow panelId="tools" moduleId="a" />)
+  const heading = screen.getByRole('heading', { level: 2 })
+  expect(heading.textContent).toBeTruthy()
+  expect(heading.textContent).not.toMatch(/This window only/)
+})

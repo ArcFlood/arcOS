@@ -85,3 +85,16 @@ it('names its close button', () => {
   screen.getByRole('button', { name: 'Close weekly digest' }).click()
   expect(onDismiss).toHaveBeenCalled()
 })
+
+it('drops the session error once a later read succeeds', async () => {
+  sessionList.mockRejectedValueOnce(new Error('gone'))
+  const { rerender } = render(<WeeklyDigest onDismiss={() => {}} />)
+  await act(async () => {})
+  expect(screen.getByText(/Sessions could not be read/)).toBeTruthy()
+  // A new week reads the sessions again.
+  vi.setSystemTime(new Date(2026, 11, 21, 9, 0))
+  rerender(<WeeklyDigest onDismiss={() => {}} />)
+  await act(async () => {})
+  expect(screen.queryByText(/Sessions could not be read/)).toBeNull()
+  expect(within(card('Sessions')).queryByText('—')).toBeNull()
+})

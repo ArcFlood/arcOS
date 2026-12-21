@@ -124,3 +124,16 @@ it('marks a changed project name as unsaved', async () => {
   fireEvent.change(screen.getByRole('textbox', { name: 'Project for #builds' }), { target: { value: '' } })
   expect(screen.queryByText('Unsaved')).toBeNull()
 })
+
+it('marks the selected tab with the shared tab style, which carries a bar and not only a colour', async () => {
+  render(<DiscordPanel />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+  expect(screen.getByRole('button', { name: 'Settings' }).classList.contains('arcos-tab-active')).toBe(true)
+  expect(screen.getByRole('button', { name: 'Messages' }).classList.contains('arcos-tab-active')).toBe(false)
+})
+
+it('names the auto-respond switch by its visible label', async () => {
+  render(<DiscordPanel />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+  expect(screen.getByRole('switch', { name: 'Auto-respond, local model only' })).toBeTruthy()
+})

@@ -154,4 +154,15 @@ describe('Hestia marks', () => {
     expect(within(widget('sensors')).queryByRole('img', { name: /failed/i })).toBeNull()
     expect(within(widget('sensors')).getByText('iSMC is not installed.')).toBeTruthy()
   })
+
+  it('never starts a sample while the last one is still running', async () => {
+    let finish!: (metrics: Metrics) => void
+    const next = vi.fn<() => Promise<Metrics>>().mockReturnValueOnce(new Promise((resolve) => { finish = resolve })).mockResolvedValue(reading())
+    await show(next)
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_500 * 3) })
+    expect(next).toHaveBeenCalledTimes(1)
+    await act(async () => { finish(reading()) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_500) })
+    expect(next).toHaveBeenCalledTimes(2)
+  })
 })

@@ -185,7 +185,7 @@ export default function MemoryWorkspacePanel() {
       </section>
 
       {error && (
-        <p className="flex items-start gap-1.5 break-words rounded-xl border border-danger/40 bg-danger/10 px-3 py-3 text-xs text-text">
+        <p role="alert" className="flex items-start gap-1.5 break-words rounded-xl border border-danger/40 bg-danger/10 px-3 py-3 text-xs text-text">
           <StatusMark state="failed" />
           <span>{error}</span>
         </p>
@@ -216,7 +216,7 @@ export default function MemoryWorkspacePanel() {
 
       <section className="arcos-subpanel rounded-xl p-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <p className="arcos-kicker">Memory Hygiene</p>
+          <h3 className="arcos-kicker">Memory Hygiene</h3>
           <div className="flex flex-wrap gap-2">
             <Tooltip text={scanOff ?? 'Finds empty, under-1KB, duplicate or placeholder memory files'}>
               <button

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModelManager from './ModelManager'
 import { useServiceStore } from '../../stores/serviceStore'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -16,9 +16,11 @@ beforeEach(() => {
       ollamaPullModel,
       ollamaDeleteModel,
       streamAbort: vi.fn(),
+      // Like main: once unsubscribed, a stream sends nothing more.
       onStreamEvent: (_id: string, callback: (data: object) => void) => {
-        emit = callback
-        return () => {}
+        let live = true
+        emit = (data) => { if (live) callback(data) }
+        return () => { live = false }
       },
     },
   })
@@ -152,4 +154,47 @@ it('explains the download field in a tooltip, like its buttons', () => {
   render(<ModelManager />)
   expect(screen.getByRole('textbox', { name: 'Model to download' }).getAttribute('aria-description')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Delete mistral:7b' }).getAttribute('aria-description')).toBeTruthy()
+})
+
+const pullAnother = async (name: string) => {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Model to download' }), { target: { value: name } })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Pull' })) })
+}
+
+describe('after a download finishes', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('keeps the progress of a second download started within 2 s of the first finishing', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    await pull()
+    await act(async () => { emit({ type: 'done' }) })
+    await pullAnother('phi4:14b')
+    act(() => emit({ type: 'progress', status: 'pulling layer', total: 10, completed: 4 }))
+    act(() => { vi.advanceTimersByTime(2000) })
+    expect(screen.getByRole('img', { name: 'Downloading phi4:14b' })).toBeTruthy()
+    expect(screen.getByRole('meter', { name: 'pulling layer' })).toBeTruthy()
+  })
+
+  it('sets the local model from the list once the first download completes', async () => {
+    const autoFixOllamaModel = vi.fn()
+    useSettingsStore.setState({ autoFixOllamaModel })
+    useServiceStore.setState({ fetchOllamaModels: vi.fn(async () => ['llama3.2:3b']) } as never)
+    await pull()
+    await act(async () => { emit({ type: 'done' }) })
+    expect(autoFixOllamaModel).toHaveBeenCalledWith(['llama3.2:3b'])
+  })
+
+  it('does not go back to downloading when a progress event arrives after done', async () => {
+    await pull()
+    await act(async () => { emit({ type: 'done' }) })
+    act(() => emit({ type: 'progress', status: 'pulling layer', total: 10, completed: 9 }))
+    expect(screen.getByRole('img', { name: 'llama3.2:3b downloaded' })).toBeTruthy()
+    expect(screen.queryByRole('img', { name: 'Downloading llama3.2:3b' })).toBeNull()
+  })
+})
+
+it('does not print two full stops when the Ollama detail already ends with one', () => {
+  useServiceStore.setState({ services: [ollama({ running: false, needsSetup: true, problem: 'Install Ollama first.' })] } as never)
+  render(<ModelManager />)
+  expect(screen.getByText(/Install Ollama first/).textContent).not.toContain('..')
 })

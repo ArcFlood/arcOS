@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useEffect } from 'react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useWorkspaceStore } from '../stores/workspaceStore'
 import { WORKSPACE_KEY } from '../workspace/layoutStorage'
@@ -17,7 +17,11 @@ vi.mock('./memory/MemoryPanel', () => ({ default: () => null }))
 
 const tools = { id: 'a', panelId: 'tools', x: 0, y: 0, w: 6, h: 11, detached: true }
 
-afterEach(() => localStorage.clear())
+// Each test reads the workspace afresh, so no test depends on which ran before it.
+beforeEach(() => {
+  localStorage.clear()
+  useWorkspaceStore.setState(useWorkspaceStore.getInitialState(), true)
+})
 
 it('sends the list of detached windows only once it is read and when it changes, so open windows stay where they are', () => {
   const sync = vi.fn()
@@ -42,7 +46,7 @@ it.each([['l', 'Error Log'], ['h', 'History'], ['m', 'Memory']])('tells Settings
   act(() => useSettingsStore.setState({ settingsPanelOpen: false }))
 })
 
-it('keeps the Settings Escape guard while the Bug Report is open over it, since Layout does not close the Bug Report on Escape', () => {
+it('covers Settings while the Bug Report is open, and lets Escape close the Bug Report before Settings', () => {
   const handlers: Record<string, () => void> = {}
   Object.assign(window, { electron: {
     workspaceSyncDetachedPanels: vi.fn(),
@@ -51,6 +55,9 @@ it('keeps the Settings Escape guard while the Bug Report is open over it, since 
   useSettingsStore.setState({ settingsPanelOpen: true })
   render(<Layout />)
   act(() => handlers['menu:open-bug-report']())
+  expect(screen.getByText('Settings covered')).toBeTruthy()
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(screen.queryByRole('dialog', { name: 'Report a Bug' })).toBeNull()
   expect(screen.getByText('Settings on top')).toBeTruthy()
   act(() => useSettingsStore.setState({ settingsPanelOpen: false }))
 })

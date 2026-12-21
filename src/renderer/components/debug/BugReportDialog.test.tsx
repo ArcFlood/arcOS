@@ -62,3 +62,72 @@ it('keeps the privacy statement visible before sending', () => {
   expect(screen.getByText(/No conversation content or API keys/)).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy()
 })
+
+it('does not say "Not posted to GitHub" when the issue was posted, even with an error', async () => {
+  await send({ success: true, method: 'github', issueUrl: 'https://github.com/o/r/issues/8', filePath: '/r.json', error: 'label missing' })
+  expect(screen.getByText('Posted to GitHub')).toBeTruthy()
+  expect(screen.queryByText(/not posted to github/i)).toBeNull()
+})
+
+it('is a modal dialog named by its heading', () => {
+  vi.stubGlobal('electron', { bugReportSubmit: vi.fn() })
+  render(<BugReportDialog open onClose={() => {}} />)
+  expect(screen.getByRole('dialog', { name: 'Report a Bug' }).getAttribute('aria-modal')).toBe('true')
+})
+
+it('moves focus to the result after sending, so it is not lost and is read out', async () => {
+  await send({ success: true, method: 'file', filePath: '/r.json' })
+  expect(document.activeElement).toBe(screen.getByText('Saved on this computer'))
+})
+
+it('announces why the report could not be saved', async () => {
+  vi.stubGlobal('electron', { bugReportSubmit: vi.fn(async () => ({ success: false, method: 'file', error: 'EACCES' })) })
+  render(<BugReportDialog open onClose={() => {}} />)
+  fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Broken' } })
+  fireEvent.click(screen.getByRole('button', { name: /send report/i }))
+  expect((await screen.findByRole('alert')).textContent).toBe('EACCES')
+})
+
+it('closes on Escape when nothing typed would be lost, and stops it reaching what is behind', () => {
+  vi.stubGlobal('electron', { bugReportSubmit: vi.fn() })
+  const onClose = vi.fn()
+  const behind = vi.fn()
+  window.addEventListener('keydown', behind)
+  render(<BugReportDialog open onClose={onClose} />)
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(onClose).toHaveBeenCalledTimes(1)
+  expect(behind).not.toHaveBeenCalled()
+  window.removeEventListener('keydown', behind)
+})
+
+it('stays open on Escape while it holds unsent text', () => {
+  vi.stubGlobal('electron', { bugReportSubmit: vi.fn() })
+  const onClose = vi.fn()
+  const behind = vi.fn()
+  window.addEventListener('keydown', behind)
+  render(<BugReportDialog open onClose={onClose} />)
+  fireEvent.change(screen.getByLabelText(/details/i), { target: { value: 'steps' } })
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(onClose).not.toHaveBeenCalled()
+  expect(behind).not.toHaveBeenCalled()
+  expect((screen.getByLabelText(/details/i) as HTMLTextAreaElement).value).toBe('steps')
+  window.removeEventListener('keydown', behind)
+})
+
+it('closes on Escape once the report is saved', async () => {
+  const onClose = vi.fn()
+  vi.stubGlobal('electron', { bugReportSubmit: vi.fn(async () => ({ success: true, method: 'file', filePath: '/r.json' })) })
+  render(<BugReportDialog open onClose={onClose} />)
+  fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Broken' } })
+  fireEvent.click(screen.getByRole('button', { name: /send report/i }))
+  await screen.findByText('/r.json')
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+it('puts focus in the title field when it opens, and not before', () => {
+  vi.stubGlobal('electron', { bugReportSubmit: vi.fn() })
+  const { rerender } = render(<BugReportDialog open={false} onClose={() => {}} />)
+  rerender(<BugReportDialog open onClose={() => {}} />)
+  expect(document.activeElement).toBe(screen.getByLabelText(/title/i))
+})

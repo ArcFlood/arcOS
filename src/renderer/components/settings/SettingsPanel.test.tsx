@@ -219,3 +219,86 @@ it('says a plugin chooses its own model before the daily budget rule', () => {
   expect(about).not.toMatch(/Once the daily budget is reached, every mode/)
   expect(about).toMatch(/plugin.*daily budget/i)
 })
+
+describe('keyboard in the module shortcut field (WCAG 2.1.2)', () => {
+  it('lets Tab and Shift+Tab move focus out of the field', () => {
+    render(<SettingsPanel />)
+    expect(fireEvent.keyDown(field(), { key: 'Tab' })).toBe(true)
+    expect(fireEvent.keyDown(field(), { key: 'Tab', shiftKey: true })).toBe(true)
+    expect(field().value).toBe('None')
+  })
+
+  it('leaves the field on Escape without clearing it or closing Settings', () => {
+    const behind = vi.fn()
+    window.addEventListener('keydown', behind)
+    render(<SettingsPanel />)
+    field().focus()
+    fireEvent.keyDown(field(), { key: 'j', metaKey: true })
+    fireEvent.keyDown(field(), { key: 'Escape' })
+    expect(field().value).toBe('⌘J')
+    expect(document.activeElement).not.toBe(field())
+    expect(behind).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Escape again discards/)).toBeNull()
+    window.removeEventListener('keydown', behind)
+  })
+
+  it('clears the shortcut with Delete', () => {
+    render(<SettingsPanel />)
+    fireEvent.keyDown(field(), { key: 'j', metaKey: true })
+    fireEvent.keyDown(field(), { key: 'Delete' })
+    expect(field().value).toBe('None')
+  })
+})
+
+describe('Settings as a modal dialog', () => {
+  it('is a modal dialog named by its heading, with focus on the first tab', () => {
+    render(<SettingsPanel />)
+    const dialog = screen.getByRole('dialog', { name: 'Settings' })
+    expect(dialog.getAttribute('aria-modal')).toBe('true')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'General' }))
+  })
+
+  it('keeps Tab inside Settings, both ways', () => {
+    render(<SettingsPanel />)
+    const general = screen.getByRole('button', { name: 'General' })
+    const save = screen.getByRole('button', { name: 'Save Changes' })
+    save.focus()
+    fireEvent.keyDown(save, { key: 'Tab' })
+    expect(document.activeElement).toBe(general)
+    fireEvent.keyDown(general, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(save)
+  })
+
+  it('gives focus back to what opened it when it closes', () => {
+    const opener = document.body.appendChild(document.createElement('button'))
+    opener.focus()
+    const { unmount } = render(<SettingsPanel />)
+    expect(document.activeElement).not.toBe(opener)
+    unmount()
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+  })
+
+  it('hides the Unsaved badge while the Escape warning shows', () => {
+    render(<SettingsPanel />)
+    fireEvent.change(screen.getByRole('combobox', { name: 'Mode' }), { target: { value: 'haiku' } })
+    expect(screen.getByText('Unsaved')).toBeTruthy()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.getByRole('alert').textContent).toMatch(/Escape again discards/)
+    expect(screen.queryByText('Unsaved')).toBeNull()
+  })
+
+  it('draws a visible focus ring on the hex colour field (WCAG 2.4.7)', () => {
+    render(<SettingsPanel />)
+    fireEvent.click(screen.getByRole('button', { name: 'Appearance' }))
+    expect(screen.getByRole('textbox', { name: 'Text Color' }).className).not.toMatch(/outline-none/)
+  })
+})
+
+it('lets Tab leave Settings while another overlay covers it, so that overlay can be reached', () => {
+  render(<SettingsPanel covered />)
+  const save = screen.getByRole('button', { name: 'Save Changes' })
+  save.focus()
+  expect(fireEvent.keyDown(save, { key: 'Tab' })).toBe(true)
+  expect(document.activeElement).toBe(save)
+})

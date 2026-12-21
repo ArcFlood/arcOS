@@ -34,3 +34,23 @@ it('keeps an error visible until it is dismissed by a named button', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss error' }))
   expect(screen.queryByText(/ElevenLabs/)).toBeNull()
 })
+
+it('announces a send error as an alert', async () => {
+  render(<MessageInput conversationId="c1" />)
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Voice playback' })))
+  expect(screen.getByRole('alert').textContent).toBe('ElevenLabs API key is not configured in the PAI voice environment.')
+})
+
+it('announces a memory error as an alert', async () => {
+  render(<MessageInput conversationId="c1" />)
+  const box = screen.getByRole('textbox', { name: 'Message' })
+  fireEvent.change(box, { target: { value: '/memory notes' } })
+  await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }) })
+  expect(screen.getByRole('alert').textContent).toBe('ARC-Memory is offline.')
+})
+
+it('does not fade muted hint text below 4.5:1', () => {
+  render(<MessageInput conversationId="c1" />)
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: '/memory notes' } })
+  expect(screen.getByText('ARC-Memory offline').className).not.toMatch(/opacity/)
+})

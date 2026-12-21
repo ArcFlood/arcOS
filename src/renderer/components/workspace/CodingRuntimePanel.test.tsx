@@ -69,7 +69,7 @@ it('shows loading, an empty start and a failed refresh as three different displa
   expect(screen.getByRole('img', { name: 'In progress' })).toBeTruthy()
   useCodingRuntimeStore.setState({ status: null, loading: false, error: 'IPC timed out' })
   rerender(<CodingRuntimePanel />)
-  expect(screen.getByText('IPC timed out')).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toBe('IPC timed out')
   expect(screen.queryByRole('img', { name: 'In progress' })).toBeNull()
 })
 
@@ -104,4 +104,11 @@ it('draws not checked and loading with their own marks, and keeps the changed-fi
   useCodingRuntimeStore.setState({ status: null, loading: true })
   render(<CodingRuntimePanel />)
   expect(screen.getByRole('img', { name: 'In progress' }).getAttribute('data-state')).toBe('busy')
+})
+
+it('names each colour of the changed-file bar in a visible legend with its count', () => {
+  render(<CodingRuntimePanel />)
+  const legend = (word: string) => screen.getByText(word).closest('li')!.textContent
+  expect([legend('staged'), legend('unstaged'), legend('untracked')]).toEqual(['staged3', 'unstaged4', 'untracked5'])
+  expect(screen.queryByText('conflicts')).toBeNull()
 })

@@ -13,6 +13,7 @@ const { useWorkspaceStore } = await import('./workspaceStore')
 const { useConversationStore } = await import('./conversationStore')
 
 const store = useWorkspaceStore.getState
+const initial = store()
 const box = (id: string, panelId: WorkspaceGridModule['panelId'], x: number, y: number, w: number, h: number, more = {}): WorkspaceGridModule =>
   ({ id, panelId, x, y, w, h, ...more })
 const page = (...modules: WorkspaceGridModule[]) => useWorkspaceStore.setState({ layout: { modules } })
@@ -21,8 +22,9 @@ const places = () => Object.fromEntries(store().layout.modules.map(({ id, x, y, 
 beforeEach(() => {
   storage.clear()
   useConversationStore.setState({ conversations: [] })
+  // Pages, the active page and following would otherwise carry over from whichever test ran before.
+  useWorkspaceStore.setState(initial, true)
   page()
-  useWorkspaceStore.setState({ unreadable: null, undoSteps: {} })
   store().clearNotices()
 })
 

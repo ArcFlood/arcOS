@@ -2,6 +2,7 @@ const noWindowBreakpoints = {
   selector: ":matches(Literal[value=/(^|[\\s:])(sm|md|lg|xl|2xl):\\S/], TemplateElement[value.raw=/(^|[\\s:])(sm|md|lg|xl|2xl):\\S/])",
   message: 'Panels can be narrow in a wide window, so window breakpoints break them. Use arcos-fit-grid or flex-wrap.',
 }
+const iconsFromOneFile = { name: 'lucide-react', message: 'Export the icon from components/visual/icons.ts and import it from there.' }
 const noTitleAttribute = {
   selector: 'JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name="title"]',
   message: 'A title never opens by keyboard. Use Tooltip or IconButton from components/visual.',
@@ -41,8 +42,15 @@ module.exports = {
     files: ['src/**/*.{ts,tsx}'],
     excludedFiles: ['src/renderer/components/visual/icons.ts'],
     rules: {
+      'no-restricted-imports': ['error', { paths: [iconsFromOneFile] }],
+    },
+  }, {
+    // Services and stores stay free of React components. Rule options do not merge across overrides, so the icon ban is repeated.
+    files: ['src/renderer/{services,stores}/**/*.{ts,tsx}'],
+    rules: {
       'no-restricted-imports': ['error', {
-        paths: [{ name: 'lucide-react', message: 'Export the icon from components/visual/icons.ts and import it from there.' }],
+        paths: [iconsFromOneFile],
+        patterns: [{ group: ['**/visual/StatusMark'], message: 'Import StatusState from components/visual/statusState.' }],
       }],
     },
   }],

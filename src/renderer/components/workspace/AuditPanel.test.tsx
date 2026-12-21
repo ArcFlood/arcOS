@@ -94,7 +94,7 @@ it('gives each earlier report a tooltip, and shows a failed read of one as an er
   expect(earlier.getAttribute('aria-description')).toBeTruthy()
   auditRead.mockRejectedValueOnce(new Error('EIO'))
   await act(async () => fireEvent.click(earlier))
-  expect(screen.getByText('Error: EIO')).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toBe('Error: EIO')
 })
 
 it('shows an unknown age, never NaN, for a report with an unreadable run time', async () => {
@@ -145,4 +145,87 @@ it('clears an old error after a good read, and never shows an old report as curr
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Report of 2026-12-19: Working' })))
   expect(screen.getByText(/disk gone/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'workspace-files: Working' })).toBeNull()
+})
+
+it('titles itself as a sub-section heading under its module', async () => {
+  render(<AuditPanel />)
+  expect(screen.getByRole('heading', { level: 3, name: 'Audit' })).toBeTruthy()
+})
+
+it('keeps the report picked last when an earlier pick answers after it', async () => {
+  let answerFirst: (value: { success: boolean; report: Report }) => void = () => {}
+  const auditRead = vi.fn(async () => ({ success: true, report: report() }))
+  electron({
+    auditList: vi.fn(async () => ({ success: true, reports: [
+      { date: '2026-12-20', filePath: '/audits/a2.json', overall: 'warn' as const },
+      { date: '2026-12-19', filePath: '/audits/a1.json', overall: 'pass' as const },
+      { date: '2026-12-18', filePath: '/audits/a0.json', overall: 'fail' as const },
+    ] })),
+    auditRead,
+  })
+  render(<AuditPanel />)
+  const first = await screen.findByRole('button', { name: 'Report of 2026-12-19: Working' })
+  auditRead.mockImplementationOnce(() => new Promise((resolve) => { answerFirst = resolve }))
+  auditRead.mockRejectedValueOnce(new Error('EIO'))
+  await act(async () => fireEvent.click(first))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Report of 2026-12-18: Failed' })))
+  expect(screen.getByRole('alert').textContent).toBe('Error: EIO')
+  await act(async () => answerFirst({ success: true, report: report({ date: '2026-12-19' }) }))
+  expect(screen.getByRole('alert').textContent).toBe('Error: EIO')
+  expect(screen.queryByRole('button', { name: 'workspace-files: Working' })).toBeNull()
+})
+
+const threeReports = vi.fn(async () => ({ success: true, reports: [
+  { date: '2026-12-20', filePath: '/audits/a2.json', overall: 'warn' as const },
+  { date: '2026-12-19', filePath: '/audits/a1.json', overall: 'pass' as const },
+  { date: '2026-12-18', filePath: '/audits/a0.json', overall: 'fail' as const },
+] }))
+const only = (name: string) => report({ checks: [{ name, status: 'pass', summary: name }] })
+
+it('never shows the failure of an earlier pick over the report picked after it', async () => {
+  let failFirst: (error: Error) => void = () => {}
+  const auditRead = vi.fn(async () => ({ success: true, report: report() }))
+  electron({ auditList: threeReports, auditRead })
+  render(<AuditPanel />)
+  const first = await screen.findByRole('button', { name: 'Report of 2026-12-19: Working' })
+  auditRead.mockImplementationOnce(() => new Promise((_, reject) => { failFirst = reject }))
+  auditRead.mockResolvedValueOnce({ success: true, report: only('newest') })
+  await act(async () => fireEvent.click(first))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Report of 2026-12-18: Failed' })))
+  await act(async () => failFirst(new Error('EIO')))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('button', { name: 'newest: Working' })).toBeTruthy()
+})
+
+it('keeps a new audit run over a report pick that answers after it', async () => {
+  let answerPick: (value: { success: boolean; report: Report }) => void = () => {}
+  const auditRead = vi.fn(async () => ({ success: true, report: report() }))
+  const auditList = vi.fn(threeReports)
+  electron({ auditList, auditRead, auditRun: vi.fn(async () => ({ success: true, report: only('fresh-run') })) })
+  render(<AuditPanel />)
+  const pick = await screen.findByRole('button', { name: 'Report of 2026-12-19: Working' })
+  auditRead.mockImplementationOnce(() => new Promise((resolve) => { answerPick = resolve }))
+  auditList.mockImplementationOnce(() => new Promise(() => {}))
+  await act(async () => fireEvent.click(pick))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Run audit' })))
+  await act(async () => answerPick({ success: true, report: only('stale-pick') }))
+  expect(screen.getByRole('button', { name: 'fresh-run: Working' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'stale-pick: Working' })).toBeNull()
+})
+
+it.each([
+  ['answers with an error', async () => ({ success: false, error: 'disk full' })],
+  ['throws', async () => { throw 'disk full' }],
+])('keeps a failed audit run on screen when an earlier report pick answers after it (run %s)', async (_, auditRun) => {
+  let answerPick: (value: { success: boolean; report: Report }) => void = () => {}
+  const auditRead = vi.fn(async () => ({ success: true, report: report() }))
+  electron({ auditList: threeReports, auditRead, auditRun: vi.fn(auditRun) as Window['electron']['auditRun'] })
+  render(<AuditPanel />)
+  const pick = await screen.findByRole('button', { name: 'Report of 2026-12-19: Working' })
+  auditRead.mockImplementationOnce(() => new Promise((resolve) => { answerPick = resolve }))
+  await act(async () => fireEvent.click(pick))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Run audit' })))
+  expect(screen.getByRole('alert').textContent).toBe('disk full')
+  await act(async () => answerPick({ success: true, report: only('stale-pick') }))
+  expect(screen.getByRole('alert').textContent).toBe('disk full')
 })

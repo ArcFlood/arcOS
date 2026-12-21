@@ -66,8 +66,12 @@ export default function HestiaPanel() {
 
   useEffect(() => {
     let active = true
+    // A sample can outlast the poll (iSMC may take 5 s), so a tick never starts a second one.
+    let inFlight = false
     const loadMetrics = async () => {
       setNow(Date.now())
+      if (inFlight) return
+      inFlight = true
       try {
         const next = await window.electron.hestiaSystemMetrics?.()
         if (!active || !next) return
@@ -98,6 +102,8 @@ export default function HestiaPanel() {
         setMetricsError(next.success ? null : next.error ?? 'System metrics unavailable.')
       } catch (error) {
         if (active) setMetricsError(String(error))
+      } finally {
+        inFlight = false
       }
     }
 

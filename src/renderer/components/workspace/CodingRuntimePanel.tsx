@@ -77,7 +77,7 @@ export default function CodingRuntimePanel() {
           </div>
         </div>
 
-        {error && <p className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</p>}
+        {error && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</p>}
 
         <RepositoryState status={status} loading={loading} error={error} />
       </section>
@@ -150,15 +150,27 @@ function Repository({ status, readiness }: { status: CodingRuntimeStatus; readin
       {changed === 0 ? (
         <p className="text-xs text-text-muted">No changed files</p>
       ) : (
-        <div className="flex items-center gap-2 text-xs text-text-muted">
-          <Tooltip text={changes}>
-            <span role="img" tabIndex={0} aria-label={changes} className="flex h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#0f1318]">
-              {SEGMENTS.map(([key, , color]) => status[key] > 0 && (
-                <span key={key} className={color} style={{ width: `${(status[key] / changed) * 100}%` }} />
-              ))}
-            </span>
-          </Tooltip>
-          <span aria-hidden>{changed}</span>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs text-text-muted">
+            <Tooltip text={changes}>
+              <span role="img" tabIndex={0} aria-label={changes} className="flex h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#0f1318]">
+                {SEGMENTS.map(([key, , color]) => status[key] > 0 && (
+                  <span key={key} className={color} style={{ width: `${(status[key] / changed) * 100}%` }} />
+                ))}
+              </span>
+            </Tooltip>
+            <span aria-hidden>{changed}</span>
+          </div>
+          {/* The bar's name already reads these out; the legend is for sight, so colour is never the only cue. */}
+          <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs" aria-hidden>
+            {SEGMENTS.map(([key, word, color]) => status[key] > 0 && (
+              <li key={key} className="inline-flex items-center gap-1.5">
+                <span className={`h-2 w-2 shrink-0 rounded-sm ${color}`} />
+                <span className="text-text-muted">{word}</span>
+                <span className="tabular-nums text-text">{status[key]}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

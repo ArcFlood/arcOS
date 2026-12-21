@@ -30,6 +30,21 @@ describe('memory-status', () => {
     expect(result.error).toContain('ETIMEDOUT')
   })
 
+  it('passes on only the expected status fields, coerced to their types', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      running: 1, ingest_running: false, indexed_docs: '12', indexed_chunks: 40, db_size_mb: 2.5, last_indexed: '2026-12-01',
+      error: 'injected', success: false, extra: { nested: true },
+    }) }))
+    expect(await memoryStatus()).toEqual({
+      success: true, running: true, ingest_running: false, indexed_docs: 12, indexed_chunks: 40, db_size_mb: 2.5, last_indexed: '2026-12-01',
+    })
+  })
+
+  it('leaves out status fields the service did not send', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ running: true }) }))
+    expect(await memoryStatus()).toEqual({ success: true, running: true })
+  })
+
   it('keeps a failure with no cause as failed', async () => {
     fetchFails()
     expect(await memoryStatus()).toMatchObject({ success: false, error: 'TypeError: fetch failed' })

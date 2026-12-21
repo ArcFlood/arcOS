@@ -120,12 +120,15 @@ export default function HealthStrip({ onOpenSettings }: { onOpenSettings: () => 
                     onClick={() => void checkNow()}
                   />
                 </div>
-                {checkError && (
-                  <p className="flex items-start gap-1.5 break-words px-1 text-xs text-danger">
-                    <StatusMark state="failed" />
-                    <span>{checkError}</span>
-                  </p>
-                )}
+                {/* Mounted before the error arrives, so it is announced. */}
+                <div role="alert">
+                  {checkError && (
+                    <p className="flex items-start gap-1.5 break-words px-1 text-xs text-danger">
+                      <StatusMark state="failed" />
+                      <span>{checkError}</span>
+                    </p>
+                  )}
+                </div>
               </div>
             )}
           </li>

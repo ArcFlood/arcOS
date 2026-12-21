@@ -59,7 +59,7 @@ export default function StartupSequence() {
       <Tooltip text="Close start screen. It also closes by itself.">
         <button
           type="button"
-          aria-label="Close start screen"
+          aria-label="ARCOS: close start screen"
           onClick={dismiss}
           className="flex flex-col items-center gap-6 rounded-[2rem] border border-white/10 bg-[#121820]/80 px-10 py-9 shadow-2xl"
         >

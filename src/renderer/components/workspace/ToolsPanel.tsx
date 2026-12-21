@@ -202,7 +202,7 @@ export default function ToolsPanel() {
 
       <section className="arcos-subpanel space-y-2 rounded-xl p-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-text">Plugins</p>
+          <h3 className="text-sm font-semibold text-text">Plugins</h3>
           <div className="flex items-center gap-1">
             <IconButton
               icon={Upload}
@@ -220,7 +220,7 @@ export default function ToolsPanel() {
           </div>
         </div>
         {installError && (
-          <p className="flex items-start gap-2 break-words text-xs text-danger">
+          <p role="alert" className="flex items-start gap-2 break-words text-xs text-danger">
             <StatusMark state="failed" label="Install failed" />
             {installError}
           </p>

@@ -1,8 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import WorkspaceTopBar from './WorkspaceTopBar'
 import { WORKSPACE_KEY } from '../../workspace/layoutStorage'
+
+// Tests change pages and layouts, so each starts from the store as the app first loads it.
+const initialWorkspace = useWorkspaceStore.getState()
+beforeEach(() => useWorkspaceStore.setState(initialWorkspace, true))
 
 const renamePageTo = (name: string) => {
   render(<WorkspaceTopBar onOpenSettings={() => {}} />)
@@ -10,6 +14,11 @@ const renamePageTo = (name: string) => {
   fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
   fireEvent.change(screen.getByRole('textbox', { name: 'Page name' }), { target: { value: name } })
 }
+
+it('gives the app its one top-level heading, ARCOS', () => {
+  render(<WorkspaceTopBar onOpenSettings={() => {}} />)
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('ARCOS')
+})
 
 it('renames a page', () => {
   renamePageTo('Research')

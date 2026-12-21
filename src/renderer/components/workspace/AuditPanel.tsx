@@ -5,7 +5,7 @@
  * the user to trigger a manual audit run or open the audit directory.
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import IconButton from '../visual/IconButton'
 import { FolderOpen } from '../visual/icons'
 import StatusMark, { STATE_NAMES, StatusState } from '../visual/StatusMark'
@@ -33,10 +33,14 @@ export default function AuditPanel() {
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  /** Counts report reads, so only the newest one may change the screen. */
+  const lastRead = useRef(0)
 
   const read = useCallback(async (filePath: string) => {
+    const id = ++lastRead.current
     try {
       const result = await window.electron.auditRead?.(filePath)
+      if (id !== lastRead.current) return
       if (result?.success && result.report) {
         setReport(result.report)
         setError(null)
@@ -44,6 +48,7 @@ export default function AuditPanel() {
       }
       setError(result?.error ?? 'Could not read the audit report.')
     } catch (e) {
+      if (id !== lastRead.current) return
       setError(String(e))
     }
     // An old report left on screen would read as the one that failed.
@@ -83,6 +88,8 @@ export default function AuditPanel() {
     } catch (e) {
       setError(String(e))
     } finally {
+      // A read still in flight is older than this run, however the run ended.
+      lastRead.current++
       setRunning(false)
     }
   }
@@ -90,7 +97,7 @@ export default function AuditPanel() {
   return (
     <div className="flex flex-col text-xs text-text">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        <span className="text-sm font-semibold">Audit</span>
+        <h3 className="text-sm font-semibold">Audit</h3>
         {report && <StatusMark state={MARKS[report.overall]} label={`Overall: ${STATE_NAMES[MARKS[report.overall]]}`} />}
         {report && (
           <Tooltip text={`${Number.isNaN(Date.parse(report.runAt)) ? 'Run time not recorded' : `Run at ${new Date(report.runAt).toLocaleString()}`}, took ${report.durationMs} ms`}>
@@ -113,7 +120,7 @@ export default function AuditPanel() {
       </div>
 
       {error && (
-        <p className="mx-3 mt-2 rounded border border-danger/30 bg-danger/10 px-2 py-1.5 text-danger">{error}</p>
+        <p role="alert" className="mx-3 mt-2 rounded border border-danger/30 bg-danger/10 px-2 py-1.5 text-danger">{error}</p>
       )}
 
       {reports && reports.length > 1 && (

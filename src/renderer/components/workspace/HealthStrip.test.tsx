@@ -158,10 +158,29 @@ it('shows a failed check in the popover, from the same store action the Services
   Object.assign(window, { electron: { watchdogSweep: vi.fn(async () => ({ success: false, error: 'monitor down' })) } })
   strip()
   open(/^Fabric:/)
+  // Mounted empty first, so a screen reader announces the error when it arrives.
+  const alert = within(screen.getByRole('dialog', { name: 'Fabric' })).getByRole('alert')
+  expect(alert.textContent).toBe('')
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Check now' })))
-  const popover = screen.getByRole('dialog', { name: 'Fabric' })
-  expect(within(popover).getByText(/monitor down/)).toBeTruthy()
-  expect(within(popover).getByRole('img', { name: 'Failed' })).toBeTruthy()
+  expect(alert.textContent).toMatch(/monitor down/)
+  expect(within(alert).getByRole('img', { name: 'Failed' })).toBeTruthy()
+})
+
+it('shows in words, not only by its key icon, that the Claude key was never tested', () => {
+  strip()
+  open(/^Claude:/)
+  expect(within(screen.getByRole('dialog', { name: 'Claude' })).getByText('Key saved, not tested')).toBeTruthy()
+})
+
+it('switches Check now off while a check runs and says why', () => {
+  useServiceStore.setState({ checking: true })
+  strip()
+  open(/^Fabric:/)
+  const button = screen.getByRole('button', { name: 'Check now' })
+  expect(button.getAttribute('aria-disabled')).toBe('true')
+  expect(button.getAttribute('aria-description')).toBe('Already checking')
+  fireEvent.click(button)
+  expect(checkAllServices).not.toHaveBeenCalled()
 })
 
 it('closes on a window resize, so it never sits where its service used to be', () => {

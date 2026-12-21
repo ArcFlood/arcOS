@@ -121,7 +121,7 @@ export default function RoutingPanel() {
           <p className="text-xs font-medium text-text">Recent choices</p>
           <IconButton icon={RefreshCw} label="Refresh recent choices" onClick={() => void loadEntries()} />
         </div>
-        {loadError && <p className="flex items-start gap-1.5 break-words text-xs text-text"><StatusMark state="failed" label="" /><span>Could not read the routing log: {loadError}</span></p>}
+        {loadError && <p role="alert" className="flex items-start gap-1.5 break-words text-xs text-text"><StatusMark state="failed" label="" /><span>Could not read the routing log: {loadError}</span></p>}
         {!entries && <p className="text-xs text-text-muted">Loading</p>}
         {entries?.length === 0 && !loadError && <p className="text-xs text-text-muted">None yet</p>}
         <ul className="space-y-1.5">

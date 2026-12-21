@@ -361,7 +361,7 @@ export default function Layout() {
       </div>
 
       {/* Modals */}
-      {settingsPanelOpen && <SettingsPanel covered={memoryOpen || logOpen || historyOpen} />}
+      {settingsPanelOpen && <SettingsPanel covered={memoryOpen || logOpen || historyOpen || bugReportOpen} />}
       <ErrorLogPanel open={logOpen} onClose={() => setLogOpen(false)} onOpenBugReport={() => { setLogOpen(false); setBugReportOpen(true) }} />
       <SessionHistoryPanel open={historyOpen} onClose={() => setHistoryOpen(false)} />
       <MemoryPanel open={memoryOpen} onClose={() => setMemoryOpen(false)} />

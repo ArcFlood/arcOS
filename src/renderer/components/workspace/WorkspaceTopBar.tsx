@@ -92,7 +92,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
 
   return (
     <header className="titlebar-drag arcos-toolbar flex h-14 min-h-14 items-center justify-between border-b px-4">
-      <p className="shrink-0 text-sm font-semibold text-text">ARCOS</p>
+      <h1 className="shrink-0 text-sm font-semibold text-text">ARCOS</h1>
 
       <div className="flex min-w-0 flex-1 justify-center px-3">
         <HealthStrip onOpenSettings={onOpenSettings} />

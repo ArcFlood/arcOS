@@ -147,6 +147,7 @@ it('shows Indexing while a re-index call runs, then its error with a failed mark
   expect(screen.getByRole('img', { name: 'In progress' })).toBeTruthy()
   answer({ success: false, error: 'ingest crashed' })
   expect(await screen.findByText('ingest crashed')).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toBe('ingest crashed')
   expect(screen.getByRole('img', { name: 'Failed' })).toBeTruthy()
 })
 
@@ -249,4 +250,49 @@ it('runs Search, Scan and Move to Trash once when clicked again while they run',
   expect(memoryHygieneDelete).toHaveBeenCalledTimes(1)
   await act(async () => trash.done({ success: true, deleted: ['/vault/a.md'] }))
   confirm.mockRestore()
+})
+
+it('titles the hygiene section as a sub-section heading under its module', async () => {
+  electron({})
+  render(<MemoryWorkspacePanel />)
+  await screen.findByRole('img', { name: 'Working' })
+  expect(screen.getByRole('heading', { level: 3, name: 'Memory Hygiene' })).toBeTruthy()
+})
+
+it('never calls the index while ARC-Memory is offline or already indexing', async () => {
+  const memoryIngest = vi.fn(() => new Promise(() => {}))
+  electron({ memoryIngest, memoryStatus: async () => ({ success: true, running: false, indexed_docs: 3, indexed_chunks: 9, db_size_mb: 1 }) })
+  const { unmount } = render(<MemoryWorkspacePanel />)
+  await screen.findByText(/Offline/)
+  fireEvent.click(screen.getByRole('button', { name: 'Re-index' }))
+  expect(memoryIngest).not.toHaveBeenCalled()
+  unmount()
+
+  electron({ memoryIngest })
+  render(<MemoryWorkspacePanel />)
+  await screen.findByRole('img', { name: 'Working' })
+  fireEvent.click(screen.getByRole('button', { name: 'Re-index' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Re-index' }))
+  expect(memoryIngest).toHaveBeenCalledTimes(1)
+})
+
+it('reads the status again 1 s after a re-index starts, and shows Indexing', async () => {
+  vi.useFakeTimers()
+  try {
+    let running = false
+    const memoryStatus = vi.fn(async () => ({ success: true, indexed_docs: 3, indexed_chunks: 9, db_size_mb: 1, last_indexed: '2026-12-01T10:00:00Z', ingest_running: running }))
+    electron({ memoryStatus, memoryIngest: async () => { running = true; return { success: true } } })
+    render(<MemoryWorkspacePanel />)
+    await act(async () => {})
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Re-index' })))
+    expect(screen.queryByText('Indexing')).toBeNull()
+    const calls = memoryStatus.mock.calls.length
+    await act(async () => { await vi.advanceTimersByTimeAsync(999) })
+    expect(memoryStatus.mock.calls.length).toBe(calls)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    expect(memoryStatus.mock.calls.length).toBe(calls + 1)
+    expect(screen.getByText('Indexing')).toBeTruthy()
+  } finally {
+    vi.useRealTimers()
+  }
 })

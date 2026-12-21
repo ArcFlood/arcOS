@@ -66,10 +66,10 @@ type ISMCSensorEntry = {
   unit?: string
 }
 
+/** One iSMC run. found is set once any candidate started, so a failure is told apart from a missing install. */
+type ISMCRun = { data: unknown | null; found: boolean; error: string | null }
+
 let previousCpuSnapshot: CpuTimingSnapshot[] | null = null
-let lastISMCError: string | null = null
-/** Set once any iSMC candidate started, so a failure is told apart from a missing install. */
-let ismcFound = false
 
 function bytesFromKilobytes(value: string): number {
   const parsed = Number.parseInt(value, 10)
@@ -169,7 +169,7 @@ function parseISMCValue(entry: ISMCSensorEntry, unit: string): number | null {
   return null
 }
 
-async function runISMC(command: 'temp' | 'fans' | 'power' | 'all', projectRoot: string): Promise<unknown | null> {
+async function runISMC(command: 'temp' | 'fans' | 'power' | 'all', projectRoot: string): Promise<ISMCRun> {
   const repoBinary = path.join(projectRoot, 'iSMC', 'iSMC')
   const lowerRepoBinary = path.join(projectRoot, 'iSMC', 'ismc')
   const candidates = [
@@ -180,33 +180,40 @@ async function runISMC(command: 'temp' | 'fans' | 'power' | 'all', projectRoot: 
   ].filter((candidate): candidate is string => Boolean(candidate))
 
   const errors: string[] = []
+  let found = false
   for (const candidate of candidates) {
     const result = await runLocalCommand(candidate, [command, '-o', 'json'], projectRoot)
     if (result.code === 'ENOENT') continue
-    ismcFound = true
+    found = true
     if (!result.success || !result.stdout) {
       const message = result.error || result.stdout
       if (message) errors.push(`${path.basename(candidate)} ${command}: ${message}`)
       continue
     }
     try {
-      return JSON.parse(result.stdout) as unknown
+      return { data: JSON.parse(result.stdout) as unknown, found, error: null }
     } catch {
       errors.push(`${path.basename(candidate)} ${command}: invalid JSON output`)
       continue
     }
   }
-  lastISMCError = errors[errors.length - 1] ?? lastISMCError
-  return null
+  return { data: null, found, error: errors[errors.length - 1] ?? null }
 }
 
 async function getISMCSensors(projectRoot: string): Promise<HestiaSystemMetrics['sensors']> {
-  lastISMCError = null
-  ismcFound = false
-  const all = await runISMC('all', projectRoot) as Record<string, Record<string, ISMCSensorEntry>> | null
-  const temperatures = all?.Temperature ?? await runISMC('temp', projectRoot) as Record<string, ISMCSensorEntry> | null
-  const fans = all?.Fans ?? await runISMC('fans', projectRoot) as Record<string, ISMCSensorEntry> | null
-  const power = all?.Power ?? await runISMC('power', projectRoot) as Record<string, ISMCSensorEntry> | null
+  // Per-call state: samples overlap, so nothing here may live in module scope.
+  let ismcFound = false
+  let lastISMCError: string | null = null
+  const run = async (command: 'temp' | 'fans' | 'power' | 'all') => {
+    const result = await runISMC(command, projectRoot)
+    ismcFound ||= result.found
+    lastISMCError = result.error ?? lastISMCError
+    return result.data
+  }
+  const all = await run('all') as Record<string, Record<string, ISMCSensorEntry>> | null
+  const temperatures = all?.Temperature ?? await run('temp') as Record<string, ISMCSensorEntry> | null
+  const fans = all?.Fans ?? await run('fans') as Record<string, ISMCSensorEntry> | null
+  const power = all?.Power ?? await run('power') as Record<string, ISMCSensorEntry> | null
   const current = all?.Current ?? null
   const voltage = all?.Voltage ?? null
   const battery = all?.Battery ?? null

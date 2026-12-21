@@ -314,6 +314,19 @@ describe('checkNow', () => {
     expect(useServiceStore.getState().checkError).toBeUndefined()
   })
 
+  it('ends the check and records why when the bridge to main is missing', async () => {
+    vi.stubGlobal('window', {})
+    await useServiceStore.getState().checkNow()
+    expect(useServiceStore.getState().checking).toBe(false)
+    expect(useServiceStore.getState().checkError).toMatch(/Check failed/)
+  })
+
+  it('ends the check even when a check throws before it can answer', async () => {
+    useServiceStore.setState({ checkAllServices: () => { throw new Error('IPC gone') } })
+    await expect(useServiceStore.getState().checkNow()).rejects.toThrow('IPC gone')
+    expect(useServiceStore.getState().checking).toBe(false)
+  })
+
   it('runs once while a check is under way', async () => {
     const checkAllServices = vi.fn(async () => {})
     useServiceStore.setState({ checkAllServices })

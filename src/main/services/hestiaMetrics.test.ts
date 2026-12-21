@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { AsyncCommandResult } from './commandRunner'
 
-const ismc = vi.fn<() => AsyncCommandResult>()
+const ismc = vi.fn<() => AsyncCommandResult | Promise<AsyncCommandResult>>()
 vi.mock('./commandRunner', () => ({
   runCommandAsync: vi.fn(async (command: string) => (/ismc$/i.test(command) ? ismc() : { success: false, stdout: '', stderr: '' })),
 }))
@@ -43,4 +43,20 @@ it('says failed, not missing, when iSMC starts but gives no readings', async () 
   const result = await sensors()
   expect(result).toMatchObject({ available: false, reason: 'error' })
   expect(result.detail).toMatch(/installed but unavailable: it returned no readings/)
+})
+
+it('keeps a failed install as failed when another sample overlaps it', async () => {
+  const missing: AsyncCommandResult = { success: false, stdout: '', stderr: '', error: 'spawn iSMC ENOENT', code: 'ENOENT' }
+  let release!: (result: AsyncCommandResult) => void
+  ismc.mockReturnValue(missing)
+  ismc
+    .mockReturnValueOnce({ success: false, stdout: '', stderr: 'SMC open failed', code: 1 })
+    .mockReturnValueOnce(new Promise((resolve) => { release = resolve }))
+  const first = sensors()
+  await vi.waitFor(() => expect(ismc).toHaveBeenCalledTimes(2))
+  expect(await sensors()).toMatchObject({ reason: 'missing' })
+  release(missing)
+  const result = await first
+  expect(result).toMatchObject({ available: false, reason: 'error' })
+  expect(result.detail).toMatch(/SMC open failed/)
 })

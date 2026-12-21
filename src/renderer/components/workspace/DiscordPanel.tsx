@@ -10,7 +10,7 @@
  *   - History + live messages
  */
 
-import { useEffect, useState, useRef, useCallback } from 'react'
+import { useEffect, useId, useState, useRef, useCallback } from 'react'
 import { scrollBehavior } from '../../utils/motion'
 import IconButton from '../visual/IconButton'
 import { Bot, Eye, EyeOff, MessageSquare, Server, Settings } from '../visual/icons'
@@ -56,7 +56,7 @@ const SIGN_IN: Record<DiscordConnectionState, { state: StatusState; name: string
 }
 
 const errorClass = 'break-words rounded border border-danger/40 px-2 py-1.5 text-text'
-const tabClass = (on: boolean) => (on ? 'arcos-action-primary' : '')
+const tabClass = (on: boolean) => (on ? 'arcos-action-primary arcos-tab-active' : '')
 
 export default function DiscordPanel() {
   const [status, setStatus] = useState<DiscordGatewayStatus | null>(null)
@@ -296,6 +296,7 @@ function DiscordConfigTab({ status }: { status: DiscordGatewayStatus }) {
   const [monitored, setMonitored] = useState<string[]>(status.monitoredChannels)
   const [autoRespond, setAutoRespond] = useState(status.autoRespond)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const autoRespondLabel = useId()
   const config: DiscordConfig = { projectMapping: mapping, monitoredChannels: monitored, autoRespond }
   const sameMapping = (a: Record<string, string>, b: Record<string, string>) =>
     [...new Set([...Object.keys(a), ...Object.keys(b)])].every((id) => (a[id] ?? '') === (b[id] ?? ''))
@@ -359,13 +360,13 @@ function DiscordConfigTab({ status }: { status: DiscordGatewayStatus }) {
             onClick={() => setAutoRespond((v) => !v)}
             role="switch"
             aria-checked={autoRespond}
-            aria-label="Auto-respond to messages"
+            aria-labelledby={autoRespondLabel}
             className={`relative h-4 w-8 shrink-0 rounded-full transition-colors ${autoRespond ? 'bg-accent' : 'bg-slate-700'}`}
           >
             <span className={`absolute top-0.5 h-3 w-3 rounded-full transition-transform ${autoRespond ? 'translate-x-4 bg-background' : 'translate-x-0.5 bg-white'}`} />
           </button>
         </Tooltip>
-        <span>Auto-respond, local model only</span>
+        <span id={autoRespondLabel}>Auto-respond, local model only</span>
       </div>
 
       {saveError && <p role="alert" className={errorClass}>Not saved: {saveError}</p>}

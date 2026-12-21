@@ -129,6 +129,7 @@ it('shows loading, no match and failed install as different displays', async () 
   expect(screen.getByRole('button', { name: 'Install plugin' }).getAttribute('aria-disabled')).toBe('true')
   await act(async () => finish({ success: false, error: 'Bad manifest' }))
   expect(screen.getByRole('img', { name: 'Install failed' })).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toMatch(/Bad manifest/)
   unmount()
   useToolExecutionStore.setState({ loadingPatterns: false })
   render(<ToolsPanel />)
@@ -176,4 +177,9 @@ it('keeps plugin details, activation and the folder reachable', () => {
   expect(screen.getByRole('img', { name: 'Reviewer is active' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }))
   expect(deactivatePlugin).toHaveBeenCalled()
+})
+
+it('titles the plugins section as a sub-section heading under its module', () => {
+  render(<ToolsPanel />)
+  expect(screen.getByRole('heading', { level: 3, name: 'Plugins' })).toBeTruthy()
 })

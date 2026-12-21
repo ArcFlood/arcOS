@@ -914,7 +914,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       {memoryCommandQuery && !isTerminalBusy && (
         <div className="flex items-center gap-2 px-1 text-xs text-text-muted">
           <span className="font-medium text-accent">Memory query</span>
-          <span className="opacity-60">{memoryRunning ? `Enter runs search for "${memoryCommandQuery}"` : 'ARC-Memory offline'}</span>
+          <span>{memoryRunning ? `Enter runs search for "${memoryCommandQuery}"` : 'ARC-Memory offline'}</span>
         </div>
       )}
 
@@ -923,13 +923,13 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
         <div className="flex items-center gap-2 px-1 text-xs text-text-muted">
           <span>→</span>
           <span className={`font-medium ${TIER_COLORS[previewTier]}`}>{TIER_LABELS[previewTier]}</span>
-          <span className="opacity-60">{previewReason}</span>
+          <span>{previewReason}</span>
         </div>
       )}
 
       {memoryError && (
         <div className="flex items-center justify-between rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
-          <span>{memoryError}</span>
+          <span role="alert">{memoryError}</span>
           <IconButton icon={X} label="Dismiss memory error" onClick={() => setMemoryError(null)} />
         </div>
       )}
@@ -937,7 +937,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       {/* Error */}
       {error && (
         <div className="flex items-center justify-between px-3 py-2 bg-danger/10 border border-danger/30 rounded-lg text-xs text-danger">
-          <span>{error}</span>
+          <span role="alert">{error}</span>
           <IconButton icon={X} label="Dismiss error" onClick={() => setError(null)} />
         </div>
       )}

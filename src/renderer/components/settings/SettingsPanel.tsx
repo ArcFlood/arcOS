@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { useServiceStore } from '../../stores/serviceStore'
@@ -241,9 +241,16 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
   }
 
   const captureModuleShortcut = (panelId: WorkspacePanelId, event: ReactKeyboardEvent<HTMLInputElement>) => {
+    // Tab and Shift+Tab move focus as usual, so the field is no keyboard trap.
+    if (event.key === 'Tab' && !event.metaKey && !event.ctrlKey && !event.altKey) return
     event.preventDefault()
     event.stopPropagation()
-    if (event.key === 'Backspace' || event.key === 'Delete' || event.key === 'Escape') {
+    // Escape leaves the field and keeps its shortcut. Stopped here, so it neither closes Settings nor spends the unsaved-edit warning.
+    if (event.key === 'Escape') {
+      event.currentTarget.blur()
+      return
+    }
+    if (event.key === 'Backspace' || event.key === 'Delete') {
       assignModuleShortcut(panelId, 'none')
       setShortcutRefusal('')
       return
@@ -257,6 +264,28 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
 
   const resetAll = () => {
     if (window.confirm('Reset every setting to its default? Your theme, routing, budgets and shortcuts go back to the defaults. Saved API keys are kept.')) resetToDefaults()
+  }
+
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  // Focus the first tab on open, and give focus back to what opened Settings when it closes.
+  useEffect(() => {
+    const opener = document.activeElement
+    dialogRef.current?.querySelector<HTMLElement>('nav button')?.focus()
+    return () => { if (opener instanceof HTMLElement) opener.focus() }
+  }, [])
+
+  /** Keeps Tab inside Settings: from the last control to the first, and back. */
+  const trapTab = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    // While another overlay covers Settings, Tab must be free to reach it.
+    if (event.key !== 'Tab' || covered) return
+    const focusable = [...event.currentTarget.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
+    )]
+    const edge = event.shiftKey ? focusable[0] : focusable[focusable.length - 1]
+    if (event.target !== edge) return
+    event.preventDefault()
+    ;(event.shiftKey ? focusable[focusable.length - 1] : focusable[0])?.focus()
   }
 
   const activeLabel = TAB_LABELS.find((tab) => tab.id === activeTab)?.label
@@ -273,13 +302,18 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
       >
         <div className="absolute inset-0 bg-black/55" onClick={closeSettingsPanel} />
         <motion.div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-title"
+          onKeyDown={trapTab}
           initial={{ scale: 0.98, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.98, opacity: 0 }}
           className="relative flex h-[680px] max-h-[90vh] w-[920px] max-w-[94vw] overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
         >
           <aside className="flex w-[200px] shrink-0 flex-col border-r border-border bg-[#11161b]">
-            <h2 className="border-b border-border px-5 py-4 text-base font-semibold text-text">Settings</h2>
+            <h2 id="settings-title" className="border-b border-border px-5 py-4 text-base font-semibold text-text">Settings</h2>
 
             <nav className="flex-1 overflow-y-auto px-3 py-3">
               <div className="space-y-1">
@@ -359,7 +393,7 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
                     <p className="mb-3 text-xs text-text-muted">Click a field and press the keys. Backspace clears.</p>
                     <div className="arcos-fit-grid gap-3 [--fit:14rem]">
                       {SHORTCUT_ASSIGNABLE_PANELS.map((panel) => (
-                        <Field key={panel.id} label={panel.title} tip="Press a shortcut with ⌘, ⌥ or ⇧. Backspace, Delete or Escape clears it.">
+                        <Field key={panel.id} label={panel.title} tip="Press a shortcut with ⌘, ⌥ or ⇧. Backspace or Delete clears it. Escape leaves the field.">
                           <input
                             value={shortcutLabel(local.moduleShortcuts[panel.id])}
                             onKeyDown={(event) => captureModuleShortcut(panel.id, event)}
@@ -794,7 +828,7 @@ function ColorField({
             aria-label={label}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="min-w-0 flex-1 border-0 bg-transparent px-0 py-0 font-mono text-sm text-text focus:outline-none"
+            className="min-w-0 flex-1 border-0 bg-transparent px-0 py-0 font-mono text-sm text-text"
           />
         </Tooltip>
       </div>

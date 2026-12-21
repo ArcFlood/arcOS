@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 
 const set = vi.fn()
 const get = vi.fn()
@@ -6,6 +6,9 @@ const apiKeyHas = vi.fn()
 vi.stubGlobal('window', { electron: { db: { settings: { get, set } }, apiKeyHas } })
 
 import { useSettingsStore } from './settingsStore'
+
+// Call counts would otherwise carry over from whichever test ran before.
+beforeEach(() => vi.clearAllMocks())
 
 it('shows the policy that was saved when the user declines a looser one', async () => {
   set.mockResolvedValue({ success: true, permissionPolicy: 'readonly' })

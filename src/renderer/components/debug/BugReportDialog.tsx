@@ -8,7 +8,7 @@
  * Never includes conversation content or API keys.
  */
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import IconButton from '../visual/IconButton'
 import { X } from '../visual/icons'
 import StatusMark from '../visual/StatusMark'
@@ -28,6 +28,10 @@ export default function BugReportDialog({ open, onClose }: Props) {
   const [submitState, setSubmitState] = useState<SubmitState>('idle')
   const [resultMessage, setResultMessage] = useState('')
   const [saved, setSaved] = useState<Saved | null>(null)
+  const resultRef = useRef<HTMLHeadingElement>(null)
+  const titleRef = useRef<HTMLInputElement>(null)
+  // Escape closes only when nothing typed would be lost. With unsent text it keeps the dialog open: Cancel discards.
+  const escapeCloses = Boolean(saved) || (submitState !== 'submitting' && !title.trim() && !description.trim())
 
   const handleSubmit = async () => {
     if (!title.trim() || submitState === 'submitting') return
@@ -56,15 +60,37 @@ export default function BugReportDialog({ open, onClose }: Props) {
     onClose()
   }
 
+  // A modal dialog takes focus when it opens, so the keyboard starts inside it.
+  useEffect(() => {
+    if (open) titleRef.current?.focus()
+  }, [open])
+
+  // The footer with Send goes once the report is saved, so focus moves to the result and it is read out.
+  useEffect(() => {
+    if (saved) resultRef.current?.focus()
+  }, [saved])
+
+  // On document and bubbling, so an open tooltip (window, capturing) takes Escape first, and nothing behind gets it.
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      if (escapeCloses) handleClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  })
+
   if (!open) return null
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="relative flex flex-col bg-[#111318] border border-slate-700/60 rounded-xl shadow-2xl w-[540px] max-w-[95vw]">
+      <div role="dialog" aria-modal="true" aria-labelledby="bug-report-heading" className="relative flex flex-col bg-[#111318] border border-slate-700/60 rounded-xl shadow-2xl w-[540px] max-w-[95vw]">
 
         {/* Header */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-700/50 shrink-0">
-          <span className="text-base font-semibold text-slate-100">Report a Bug</span>
+          <h2 id="bug-report-heading" className="text-base font-semibold text-slate-100">Report a Bug</h2>
           <IconButton icon={X} label="Close" onClick={handleClose} className="ml-auto" />
         </div>
 
@@ -74,10 +100,10 @@ export default function BugReportDialog({ open, onClose }: Props) {
           {saved ? (
             <div className="flex flex-col gap-3">
               {/* The report is always saved on this computer first. Only a GitHub issue link means it was sent. */}
-              <div className="flex items-center gap-2 text-sm font-medium text-text">
+              <h3 ref={resultRef} tabIndex={-1} className="flex items-center gap-2 text-sm font-medium text-text">
                 <StatusMark state={saved.error && !saved.issueUrl ? 'warning' : 'working'} label="" />
                 {saved.issueUrl ? 'Posted to GitHub' : 'Saved on this computer'}
-              </div>
+              </h3>
               <div className="text-slate-400 text-xs break-all bg-slate-800 rounded px-3 py-2 border border-slate-600">
                 {saved.issueUrl ?? saved.filePath ?? 'The file path was not reported.'}
               </div>
@@ -98,6 +124,7 @@ export default function BugReportDialog({ open, onClose }: Props) {
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium text-slate-300" htmlFor="bug-report-title">Title *</label>
                 <input
+                  ref={titleRef}
                   id="bug-report-title"
                   type="text"
                   value={title}
@@ -122,7 +149,7 @@ export default function BugReportDialog({ open, onClose }: Props) {
               </div>
 
               {submitState === 'error' && (
-                <div className="text-red-400 text-xs bg-red-950/30 border border-red-800/40 rounded px-3 py-2">
+                <div role="alert" className="text-red-400 text-xs bg-red-950/30 border border-red-800/40 rounded px-3 py-2">
                   {resultMessage}
                 </div>
               )}

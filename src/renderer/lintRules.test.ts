@@ -37,3 +37,9 @@ it('allows icons from one file only', async () => {
   expect(await rules(code)).toContain('no-restricted-imports')
   expect(await rules(code, 'components/visual/icons.ts')).toEqual([])
 })
+
+it.each(['services/flowSteps.ts', 'stores/traceStore.ts'])('keeps %s off the StatusMark component', async (file) => {
+  expect(await rules("import type { StatusState } from '../components/visual/StatusMark'\nexport type A = StatusState", file)).toContain('no-restricted-imports')
+  expect(await rules("import type { StatusState } from '../components/visual/statusState'\nexport type A = StatusState", file)).toEqual([])
+  expect(await rules("export { Play } from 'lucide-react'", file)).toContain('no-restricted-imports')
+})

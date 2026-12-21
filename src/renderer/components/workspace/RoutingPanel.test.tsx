@@ -136,3 +136,9 @@ it('tells loading, empty and a failed read of recent choices apart', async () =>
   expect(screen.queryByText('None yet')).toBeNull()
   expect(screen.queryByText('Loading')).toBeNull()
 })
+
+it('announces a failed read of the routing log', async () => {
+  Object.assign(window.electron, { routingGetEntries: vi.fn(async () => ({ success: false, entries: [], error: 'EACCES' })) })
+  render(<RoutingPanel />)
+  expect((await screen.findByRole('alert')).textContent).toBe('Could not read the routing log: EACCES')
+})
