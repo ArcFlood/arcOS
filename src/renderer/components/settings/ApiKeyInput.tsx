@@ -1,5 +1,10 @@
 import { useState } from 'react'
 import { useSettingsStore } from '../../stores/settingsStore'
+import { useServiceViews } from '../../stores/serviceStore'
+import IconButton from '../visual/IconButton'
+import { Eye, EyeOff, KeyRound } from '../visual/icons'
+import StatusMark from '../visual/StatusMark'
+import Tooltip from '../visual/Tooltip'
 
 /**
  * Write-only API key input.
@@ -9,6 +14,7 @@ import { useSettingsStore } from '../../stores/settingsStore'
 export default function ApiKeyInput() {
   const hasApiKey = useSettingsStore((s) => s.hasApiKey)
   const setApiKey = useSettingsStore((s) => s.setApiKey)
+  const claude = useServiceViews().find((view) => view.id === 'claude')
 
   const [draft, setDraft] = useState('')
   const [visible, setVisible] = useState(false)
@@ -24,6 +30,7 @@ export default function ApiKeyInput() {
   }
 
   const handleClear = async () => {
+    if (!window.confirm('Clear the saved Claude API key? Claude stops answering until you save a key again.')) return
     setStatus('saving')
     const ok = await setApiKey('')
     setStatus(ok ? 'saved' : 'error')
@@ -32,53 +39,52 @@ export default function ApiKeyInput() {
 
   return (
     <div className="space-y-2">
-      <label className="text-xs font-medium text-text-muted uppercase tracking-wider">Claude API Key</label>
+      <p className="text-xs font-medium text-text-muted uppercase tracking-wider">Claude API Key</p>
+      {/* Write-only input for setting a new key */}
+      <div className="relative">
+        <Tooltip text="Paste a key and press Enter or Save Key. ARCOS never shows a saved key.">
+          <input
+            type={visible ? 'text' : 'password'}
+            aria-label="Claude API Key"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleSave() }}
+            placeholder={hasApiKey ? 'Enter new key to replace…' : 'sk-ant-api03-…'}
+            className="input-base w-full pr-10"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+        </Tooltip>
+        <span className="absolute right-1.5 top-1/2 -translate-y-1/2">
+          <IconButton icon={visible ? EyeOff : Eye} label={visible ? 'Hide key' : 'Show key'} onClick={() => setVisible((v) => !v)} />
+        </span>
+      </div>
 
-      {/* Current status indicator */}
-      <div className={`flex items-center gap-2 text-xs px-3 py-2 rounded-lg border ${
-        hasApiKey
-          ? 'bg-success/10 border-success/30 text-success'
-          : 'bg-warning/10 border-warning/30 text-warning'
-      }`}>
-        <span>{hasApiKey ? '✓ API key configured' : '⚠ No API key set'}</span>
+      <div className="flex items-center gap-2 text-xs text-text-muted">
+        {claude?.state === 'key-saved'
+          ? <KeyRound size={14} aria-hidden className="shrink-0" />
+          : claude && <StatusMark state={claude.state} label="" />}
+        <span>{claude?.detail}</span>
         {hasApiKey && (
-          <button onClick={handleClear} className="ml-auto text-text-muted hover:text-danger text-xs transition-colors">
-            Clear
-          </button>
+          <Tooltip text="Deletes the saved key, after you confirm">
+            <button type="button" onClick={handleClear} className="ml-auto text-text-muted hover:text-danger text-xs transition-colors">
+              Clear
+            </button>
+          </Tooltip>
         )}
       </div>
 
-      {/* Write-only input for setting a new key */}
-      <div className="relative">
-        <input
-          type={visible ? 'text' : 'password'}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') handleSave() }}
-          placeholder={hasApiKey ? 'Enter new key to replace…' : 'sk-ant-api03-…'}
-          className="input-base w-full pr-20"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-        />
-        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setVisible((v) => !v)}
-            className="text-text-muted hover:text-text text-xs"
-          >
-            {visible ? '🙈' : '👁'}
-          </button>
-        </div>
-      </div>
-
-      <button
-        onClick={handleSave}
-        disabled={!draft.trim() || status === 'saving'}
-        className="btn-primary text-xs w-full disabled:opacity-40"
-      >
-        {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved!' : status === 'error' ? 'Error — try again' : 'Save Key'}
-      </button>
+      <Tooltip text="Saves the key on this computer">
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={!draft.trim() || status === 'saving'}
+          className="btn-primary text-xs w-full disabled:opacity-40"
+        >
+          {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved!' : status === 'error' ? 'Error — try again' : 'Save Key'}
+        </button>
+      </Tooltip>
 
       <p className="text-[11px] text-text-muted">
         Key is stored securely in the app — never sent to any server other than Anthropic.
