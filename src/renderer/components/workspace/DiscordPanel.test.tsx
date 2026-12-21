@@ -175,3 +175,15 @@ it('ignores a late history failure for a channel that is no longer open', async 
   await act(async () => answers.c1({ success: false, error: 'Missing access' }))
   expect(screen.queryByText(/Could not load messages/)).toBeNull()
 })
+
+it('ignores a late history error for a channel that is no longer open', async () => {
+  const answers: Record<string, { resolve: (value: unknown) => void; reject: (e: Error) => void }> = {}
+  electron.discordChannelHistory = vi.fn((id: string) => new Promise((resolve, reject) => { answers[id] = { resolve, reject } }))
+  render(<DiscordPanel />)
+  fireEvent.click(await screen.findByRole('button', { name: /general/ }))
+  fireEvent.click(screen.getByRole('button', { name: /builds/ }))
+  await act(async () => answers.c2.resolve({ success: true, messages: [msg('5', 'c2', 'builds history')] }))
+  await act(async () => answers.c1.reject(new Error('IPC gone')))
+  expect(screen.queryByText(/Could not load messages/)).toBeNull()
+  expect(screen.getByText('builds history')).toBeTruthy()
+})

@@ -212,3 +212,21 @@ it('keeps a download running when the Models tab is left, and shows it again on 
   fireEvent.click(screen.getByRole('button', { name: 'Cancel llama3.2:3b download' }))
   expect(window.electron.streamAbort).toHaveBeenCalled()
 })
+
+it('starts only one download when asked twice before the screen updates', async () => {
+  await act(async () => {
+    void useModelPullStore.getState().start('llama3.2:3b')
+    void useModelPullStore.getState().start('phi4:14b')
+  })
+  expect(ollamaPullModel).toHaveBeenCalledTimes(1)
+  expect(useModelPullStore.getState().pull?.name).toBe('llama3.2:3b')
+})
+
+it('does not show a cancelled download as failed when its request ends with an error', async () => {
+  let reject: (e: Error) => void = () => {}
+  ollamaPullModel.mockImplementation(() => new Promise((_, r) => { reject = r }))
+  await pull()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel llama3.2:3b download' }))
+  await act(async () => reject(new Error('aborted')))
+  expect(screen.queryByRole('img', { name: 'llama3.2:3b download failed' })).toBeNull()
+})

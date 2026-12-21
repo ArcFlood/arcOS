@@ -33,17 +33,16 @@ export const useModelPullStore = create<ModelPullStore>((set, get) => ({
   start: async (name) => {
     if (get().cancel) return
     const streamId = crypto.randomUUID()
-    const setPull = (pull: PullState | null) => set({ pull })
     const finish = (pull: PullState | null) => {
       unsubscribe()
       set({ pull, cancel: null })
     }
 
-    setPull({ name, status: 'Starting download', done: false })
+    set({ pull: { name, status: 'Starting download', done: false } })
     const unsubscribe = window.electron.onStreamEvent(streamId, (raw: unknown) => {
       const data = raw as { type: string; status?: string; total?: number; completed?: number; error?: string }
       if (data.type === 'progress') {
-        setPull({ name, status: data.status ?? '', total: data.total, completed: data.completed, done: false })
+        set({ pull: { name, status: data.status ?? '', total: data.total, completed: data.completed, done: false } })
       } else if (data.type === 'done') {
         // Main sends done only after Ollama's own success line.
         finish({ name, status: '', done: true })
@@ -54,7 +53,7 @@ export const useModelPullStore = create<ModelPullStore>((set, get) => ({
         services.fetchOllamaModelDetails().catch(() => {})
         setTimeout(() => {
           const current = get().pull
-          if (current?.done && current.name === name) setPull(null)
+          if (current?.done && current.name === name) set({ pull: null })
         }, 2000)
       } else if (data.type === 'error') {
         finish({ name, status: '', error: data.error ?? 'Pull failed', done: false })
