@@ -13,6 +13,8 @@ import type { HookEvent, HookEventType, HookStage, HookRegistryEntry } from './h
 interface HookStoreState {
   events: HookEvent[]
   registeredHooks: HookRegistryEntry[]
+  /** Whether the registry was read, so an empty list is never shown for one that failed or has not arrived. */
+  registryLoad: { state: 'loading' | 'ok' } | { state: 'failed'; error: string }
   stats: {
     totalEvents: number
     byType: Record<string, number>
@@ -41,6 +43,7 @@ const MAX_EVENTS = 200
 export const useHookStore = create<HookStoreState>((set, get) => ({
   events: [],
   registeredHooks: [],
+  registryLoad: { state: 'loading' },
   stats: { totalEvents: 0, byType: {}, byStatus: {}, recentFailures: 0 },
   isListening: false,
 
@@ -72,11 +75,12 @@ export const useHookStore = create<HookStoreState>((set, get) => ({
         set({ events: result.events.slice(-MAX_EVENTS) })
       }
     })
-    void window.electron.hookGetRegistry?.().then((result) => {
-      if (result.success && result.hooks) {
-        set({ registeredHooks: result.hooks })
-      }
-    })
+    const failed = (error: string) => set({ registryLoad: { state: 'failed', error } })
+    if (!window.electron.hookGetRegistry) failed('This build has no hook registry')
+    else window.electron.hookGetRegistry().then(
+      (result) => result.success ? set({ registeredHooks: result.hooks ?? [], registryLoad: { state: 'ok' } }) : failed(result.error ?? 'No reason given'),
+      (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
+    )
     void window.electron.hookGetStats?.().then((result) => {
       if (result.success && result.stats) {
         set({ stats: result.stats })

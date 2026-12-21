@@ -224,3 +224,58 @@ test('a reply still finishes when a hidden tab slows its timers', async (t) => {
   assert.equal(last(await chat('hidden-tab', 'Summarize my week')).type, 'done')
   assert.ok(Date.now() - started < 4000)
 })
+
+test('the demo declares hooks and records their events, with a failure in the failed preset', async () => {
+  assert.ok((await fakeElectron.hookGetRegistry!()).hooks!.length > 0)
+  assert.ok((await fakeElectron.hookGetRecent!()).events!.length > 0)
+  assert.equal((await fakeElectron.hookGetStats!()).stats!.recentFailures, 0)
+  openDemo('?demo=failed')
+  assert.ok((await fakeElectron.hookGetRecent!()).events!.some((event) => event.status === 'failed'))
+  assert.equal((await fakeElectron.hookGetStats!()).stats!.recentFailures, 1)
+})
+
+test('Discord starts signed out, connects with any token, and loads a channel', async () => {
+  assert.equal((await fakeElectron.discordStatus!()).status!.state, 'disconnected')
+  let reported = ''
+  const stop = fakeElectron.discordOnStatus!((status) => void (reported = status.state))
+  assert.equal((await fakeElectron.discordConnect!('demo-token')).success, true)
+  stop()
+  assert.equal(reported, 'connected')
+  const { status } = await fakeElectron.discordStatus!()
+  assert.ok(status!.monitoredChannels.length > 0)
+  assert.ok((await fakeElectron.discordChannelHistory!(status!.channels[0].id)).messages!.length > 0)
+  assert.equal((await fakeElectron.discordSend!(status!.channels[0].id, 'hi')).success, true)
+  await fakeElectron.discordDisconnect!()
+  assert.equal((await fakeElectron.discordStatus!()).status!.state, 'disconnected')
+})
+
+test('Discord refuses the token in the degraded preset', async () => {
+  openDemo('?demo=degraded')
+  assert.equal((await fakeElectron.discordConnect!('demo-token')).success, false)
+})
+
+test('Discord sends and saves fail in the failed preset', async () => {
+  openDemo('?demo=failed')
+  assert.equal((await fakeElectron.discordConnect!('demo-token')).success, true)
+  assert.equal((await fakeElectron.discordSend!('c', 'hi')).success, false)
+  assert.equal((await fakeElectron.discordSaveConfig!({ projectMapping: {}, monitoredChannels: [], autoRespond: false })).success, false)
+  await fakeElectron.discordDisconnect!()
+})
+
+test('Hestia reads normally, fails with a reason, is old in degraded, and waits in unknown', async () => {
+  const normal = await fakeElectron.hestiaSystemMetrics!()
+  assert.equal(normal.success, true)
+  assert.ok(Date.now() - normal.sampledAt < 1000)
+  assert.ok(normal.cpu.cores.length > 0 && normal.disks.length > 0 && normal.sensors.available)
+  openDemo('?demo=failed')
+  const failed = await fakeElectron.hestiaSystemMetrics!()
+  assert.equal(failed.success, false)
+  assert.match(failed.error!, /Demo/)
+  openDemo('?demo=degraded')
+  const old = await fakeElectron.hestiaSystemMetrics!()
+  assert.ok(old.success && Date.now() - old.sampledAt > 60_000)
+  assert.equal(old.sensors.available, false)
+  openDemo('?demo=unknown')
+  const waiting = await Promise.race([fakeElectron.hestiaSystemMetrics!(), new Promise((resolve) => setTimeout(() => resolve('waiting'), 50))])
+  assert.equal(waiting, 'waiting')
+})

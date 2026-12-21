@@ -36,6 +36,7 @@ export default function StatusMark({ state, size = 14, label }: Props) {
       viewBox="0 0 24 24"
       width={size}
       height={size}
+      data-state={state}
       className={`shrink-0 ${color}`}
       {...(spoken ? { role: 'img', 'aria-label': spoken } : { 'aria-hidden': true })}
     >
