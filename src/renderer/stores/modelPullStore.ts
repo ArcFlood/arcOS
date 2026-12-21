@@ -59,17 +59,17 @@ export const useModelPullStore = create<ModelPullStore>((set, get) => ({
         finish({ name, status: '', error: data.error ?? 'Pull failed', done: false })
       }
     })
-    set({
-      cancel: () => {
-        finish(null)
-        window.electron.streamAbort(streamId)
-      },
-    })
+    const cancel = () => {
+      finish(null)
+      window.electron.streamAbort(streamId)
+    }
+    set({ cancel })
 
     try {
       await window.electron.ollamaPullModel({ streamId, modelName: name })
     } catch (e) {
-      if (get().cancel) finish({ name, status: '', error: String(e), done: false })
+      // Only while this pull still runs: a cancelled one may fail after a newer one started.
+      if (get().cancel === cancel) finish({ name, status: '', error: String(e), done: false })
     }
   },
 }))

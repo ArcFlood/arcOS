@@ -186,6 +186,22 @@ describe('after a download finishes', () => {
     expect(autoFixOllamaModel).toHaveBeenCalledWith(['llama3.2:3b'])
   })
 
+  it('finishes a download while the Models tab is closed, and clears its card 2 s after done', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    const autoFixOllamaModel = vi.fn()
+    useSettingsStore.setState({ autoFixOllamaModel })
+    useServiceStore.setState({ fetchOllamaModels: vi.fn(async () => ['llama3.2:3b']) } as never)
+    await pull()
+    cleanup()
+    await act(async () => { emit({ type: 'done' }) })
+    expect(autoFixOllamaModel).toHaveBeenCalledWith(['llama3.2:3b'])
+    render(<ModelManager />)
+    act(() => { vi.advanceTimersByTime(1999) })
+    expect(screen.getByRole('img', { name: 'llama3.2:3b downloaded' })).toBeTruthy()
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(screen.queryByRole('img', { name: 'llama3.2:3b downloaded' })).toBeNull()
+  })
+
   it('does not go back to downloading when a progress event arrives after done', async () => {
     await pull()
     await act(async () => { emit({ type: 'done' }) })
@@ -229,4 +245,15 @@ it('does not show a cancelled download as failed when its request ends with an e
   fireEvent.click(screen.getByRole('button', { name: 'Cancel llama3.2:3b download' }))
   await act(async () => reject(new Error('aborted')))
   expect(screen.queryByRole('img', { name: 'llama3.2:3b download failed' })).toBeNull()
+})
+
+it('keeps a newer download cancellable when a cancelled one fails late', async () => {
+  const rejects: ((e: Error) => void)[] = []
+  ollamaPullModel.mockImplementation(() => new Promise((_, r) => { rejects.push(r) }))
+  await pull()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel llama3.2:3b download' }))
+  await pullAnother('phi4:14b')
+  await act(async () => rejects[0](new Error('aborted')))
+  expect(screen.getByRole('img', { name: 'Downloading phi4:14b' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Cancel phi4:14b download' })).toBeTruthy()
 })
