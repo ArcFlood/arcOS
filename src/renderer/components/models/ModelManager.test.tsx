@@ -1,14 +1,16 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModelManager from './ModelManager'
 import { useServiceStore } from '../../stores/serviceStore'
 import { useSettingsStore } from '../../stores/settingsStore'
+import { useModelPullStore } from '../../stores/modelPullStore'
 
 let emit: (data: object) => void
 const ollamaPullModel = vi.fn()
 const ollamaDeleteModel = vi.fn()
 
 beforeEach(() => {
+  useModelPullStore.setState({ pull: null, cancel: null })
   ollamaPullModel.mockReset().mockResolvedValue(undefined)
   ollamaDeleteModel.mockReset().mockResolvedValue({ success: true })
   Object.assign(window, {
@@ -197,4 +199,16 @@ it('does not print two full stops when the Ollama detail already ends with one',
   useServiceStore.setState({ services: [ollama({ running: false, needsSetup: true, problem: 'Install Ollama first.' })] } as never)
   render(<ModelManager />)
   expect(screen.getByText(/Install Ollama first/).textContent).not.toContain('..')
+})
+
+it('keeps a download running when the Models tab is left, and shows it again on return', async () => {
+  await pull()
+  cleanup()
+  expect(window.electron.streamAbort).not.toHaveBeenCalled()
+  act(() => emit({ type: 'progress', status: 'pulling layer', total: 10, completed: 6 }))
+  render(<ModelManager />)
+  expect(screen.getByRole('img', { name: 'Downloading llama3.2:3b' })).toBeTruthy()
+  expect(screen.getByRole('meter', { name: 'pulling layer' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel llama3.2:3b download' }))
+  expect(window.electron.streamAbort).toHaveBeenCalled()
 })

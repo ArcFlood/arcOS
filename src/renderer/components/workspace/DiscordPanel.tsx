@@ -71,6 +71,8 @@ export default function DiscordPanel() {
   const [sendError, setSendError] = useState<string | null>(null)
   const [tab, setTab] = useState<'messages' | 'config'>('messages')
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  // The last channel asked for: the live listener and history answers check it, since they outlive renders.
+  const channelRef = useRef<string | null>(null)
 
   const loadStatus = useCallback(async () => {
     try {
@@ -85,6 +87,7 @@ export default function DiscordPanel() {
 
     const statusCleanup = window.electron.discordOnStatus?.((s: DiscordGatewayStatus) => setStatus(s))
     const messageCleanup = window.electron.discordOnMessage?.((data: { message: DiscordMessage; projectName: string }) => {
+      if (data.message.channelId !== channelRef.current) return
       setMessages((prev) => {
         const exists = prev.some((m) => m.id === data.message.id)
         if (exists) return prev
@@ -123,17 +126,19 @@ export default function DiscordPanel() {
   }
 
   const handleLoadHistory = async (channelId: string) => {
+    channelRef.current = channelId
     setActiveChannelId(channelId)
     setMessages([])
     setSendError(null)
     setHistory({ state: 'loading' })
     try {
       const result = await window.electron.discordChannelHistory?.(channelId, 50)
+      if (channelRef.current !== channelId) return
       if (!result?.success) return setHistory({ state: 'failed', error: result?.error ?? 'No answer' })
       setMessages((result.messages ?? []).sort((a, b) => a.id < b.id ? -1 : 1))
       setHistory({ state: 'ok' })
     } catch (e) {
-      setHistory({ state: 'failed', error: String(e) })
+      if (channelRef.current === channelId) setHistory({ state: 'failed', error: String(e) })
     }
   }
 
