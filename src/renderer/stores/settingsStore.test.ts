@@ -64,3 +64,21 @@ it('leaves the Claude key not checked yet when the check fails', async () => {
   await useSettingsStore.getState().loadFromDb()
   expect(useSettingsStore.getState().hasApiKey).toBeNull()
 })
+
+it('loads an old settings file that still has the removed Extended Thinking setting, and drops it', async () => {
+  get.mockResolvedValue({ success: true, value: '{"extendedThinking":true,"routingMode":"auto","ollamaModel":"llama3"}', permissionPolicy: 'workspace-only' })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await useSettingsStore.getState().loadFromDb()
+  const { settings } = useSettingsStore.getState()
+  expect(settings.routingMode).toBe('auto')
+  expect(settings.ollamaModel).toBe('llama3')
+  expect(settings).not.toHaveProperty('extendedThinking')
+})
+
+it('loads an old settings file that still has the removed Start Ollama switch, and drops it', async () => {
+  get.mockResolvedValue({ success: true, value: '{"autoStartOllama":true,"routingMode":"haiku"}', permissionPolicy: 'workspace-only' })
+  await useSettingsStore.getState().loadFromDb()
+  const { settings } = useSettingsStore.getState()
+  expect(settings.routingMode).toBe('haiku')
+  expect(settings).not.toHaveProperty('autoStartOllama')
+})

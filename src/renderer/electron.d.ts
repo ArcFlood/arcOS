@@ -338,7 +338,7 @@ declare global {
         dateAfter?: string
       }) => Promise<MemoryQueryResponse>
       memoryIngest: (force?: boolean) => Promise<{ success: boolean; status?: string; message?: string; error?: string }>
-      memoryStatus: () => Promise<{ success: boolean; indexed_docs?: number; indexed_chunks?: number; db_size_mb?: number; last_indexed?: string; ingest_running?: boolean }>
+      memoryStatus: () => Promise<{ success: boolean; indexed_docs?: number; indexed_chunks?: number; db_size_mb?: number; last_indexed?: string; ingest_running?: boolean; error?: string }>
       memoryVaultWrite: (params: {
         conversationId: string
         title: string
@@ -537,6 +537,8 @@ type CodingRuntimeStatus = {
   verificationCommands: string[]
   openClawControlUrl: string | null
   environment: 'development' | 'packaged'
+  /** What the git commands that decide merge readiness said when they failed. */
+  gitError: string | null
 }
 
 type PlatformUpdateTarget = {

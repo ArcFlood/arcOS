@@ -586,7 +586,6 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
         settings: {
           ollamaModel: assignedLocalModel,
           ollamaContextTokens: LOCAL_CONTEXT_BUDGET_TOKENS,
-          extendedThinking: settings.extendedThinking,
         },
         // Plugin system prompt override
         prebuiltSystemPrompt: canonicalChain.usesPaiSystemPrompt ? canonicalChain.rebuiltSystemPrompt : undefined,
@@ -803,7 +802,6 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
     settings.routingMode,
     settings.routingAggressiveness,
     settings.dailyBudgetLimit,
-    settings.extendedThinking,
     settings.voiceReadSections,
     fastTestMode,
     activePlugin,

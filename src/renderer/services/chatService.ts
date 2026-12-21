@@ -17,7 +17,6 @@ export interface SendOptions {
   settings: {
     ollamaModel: string
     ollamaContextTokens: number
-    extendedThinking: boolean
   }
   onToken: (token: string) => void
   onThinking?: (token: string) => void

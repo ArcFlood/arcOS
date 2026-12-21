@@ -6,10 +6,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   dailyBudgetLimit: 3.0,             // PRD v2: $15-20/month target → ~$3/day
   monthlyBudgetLimit: 15.0,          // PRD v2: updated from $5 to $15
   budgetWarnLimit: 10.0,             // PRD v2: warn at $10/month
-  autoStartOllama: false,
   routingMode: 'ollama',
   routingAggressiveness: 'balanced',
-  extendedThinking: false,
   showRoutingReasons: true,
   appearanceTheme: 'default',
   appearanceFont: 'IBM Plex Sans',
@@ -39,7 +37,6 @@ interface SettingsStore {
   setOllamaModel: (model: string) => void
   setRoutingMode: (mode: RoutingMode) => void
   setRoutingAggressiveness: (a: RoutingAggressiveness) => void
-  toggleExtendedThinking: () => void
   openSettingsPanel: () => void
   closeSettingsPanel: () => void
   resetToDefaults: () => void
@@ -106,9 +103,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       adoptPolicy(result.permissionPolicy)
       if (result.success && result.value) {
         const saved = JSON.parse(result.value) as Partial<AppSettings>
-        // Strip any legacy claudeApiKey that may have been stored in the blob.
-        const rest = { ...(saved as Partial<AppSettings> & { claudeApiKey?: string }) }
+        // Strip any legacy claudeApiKey that may have been stored in the blob, and settings that were removed.
+        const rest = { ...(saved as Partial<AppSettings> & { claudeApiKey?: string; extendedThinking?: boolean; autoStartOllama?: boolean }) }
         delete rest.claudeApiKey
+        delete rest.extendedThinking
+        delete rest.autoStartOllama
         set({
           settings: {
             ...DEFAULT_SETTINGS,
@@ -184,14 +183,6 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setRoutingAggressiveness: (routingAggressiveness) => {
     set((s) => {
       const settings = { ...s.settings, routingAggressiveness }
-      persistSettings(settings)
-      return { settings }
-    })
-  },
-
-  toggleExtendedThinking: () => {
-    set((s) => {
-      const settings = { ...s.settings, extendedThinking: !s.settings.extendedThinking }
       persistSettings(settings)
       return { settings }
     })

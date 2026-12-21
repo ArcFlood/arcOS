@@ -190,10 +190,8 @@ export interface AppSettings {
   dailyBudgetLimit: number
   monthlyBudgetLimit: number
   budgetWarnLimit: number        // PRD v2: warn at this monthly spend
-  autoStartOllama: boolean
   routingMode: RoutingMode
   routingAggressiveness: RoutingAggressiveness
-  extendedThinking: boolean
   showRoutingReasons: boolean
   appearanceTheme: AppearanceTheme
   appearanceFont: string
@@ -258,6 +256,8 @@ export interface CodingRuntimeStatus {
   verificationCommands: string[]
   openClawControlUrl: string | null
   environment: 'development' | 'packaged'
+  /** What the git commands that decide merge readiness said when they failed. */
+  gitError: string | null
 }
 
 // ── Cost ──────────────────────────────────────────────────────────
