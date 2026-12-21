@@ -1,188 +1,147 @@
-import { useTraceStore } from '../../stores/traceStore'
 import { useState } from 'react'
+import { latestFlowSteps } from '../../services/flowSteps'
+import { TraceEntry, useTraceStore } from '../../stores/traceStore'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
-import { chainPathLabel, lifecycleLabel, requestTokensLabel } from '../../utils/summaryLabels'
-
-const LEVEL_STYLES = {
-  info: 'border-slate-700/60 bg-slate-900/40 text-slate-200',
-  success: 'border-emerald-700/50 bg-emerald-950/20 text-emerald-300',
-  warn: 'border-amber-700/50 bg-amber-950/20 text-amber-300',
-  error: 'border-red-700/50 bg-red-950/20 text-red-300',
-} as const
+import { chainPathLabel, lifecycleLabel } from '../../utils/summaryLabels'
+import Gauge from '../visual/Gauge'
+import IconButton from '../visual/IconButton'
+import { ChevronDown, ChevronUp, Trash2 } from '../visual/icons'
+import RequestFlow from '../visual/RequestFlow'
+import StatusMark, { StatusState } from '../visual/StatusMark'
+import Tooltip from '../visual/Tooltip'
 
 type Verbosity = 'minimal' | 'standard' | 'detailed' | 'debug'
 
-const VERBOSITY_OPTIONS: Array<{ value: Verbosity; label: string }> = [
-  { value: 'minimal', label: 'Minimal — successes, warnings, and errors' },
-  { value: 'standard', label: 'Standard — useful checkpoints, less chat noise' },
-  { value: 'detailed', label: 'Detailed — more service and orchestration activity' },
-  { value: 'debug', label: 'Debug — every in-memory trace entry' },
+const VERBOSITY: Array<{ value: Verbosity; label: string; description: string }> = [
+  { value: 'minimal', label: 'Minimal', description: 'Successes, warnings and errors only' },
+  { value: 'standard', label: 'Standard', description: 'Useful checkpoints, less chat noise' },
+  { value: 'detailed', label: 'Detailed', description: 'Adds service and orchestration activity' },
+  { value: 'debug', label: 'Debug', description: 'Every entry ARCOS keeps in memory' },
 ]
+
+/** Info has no mark: it reports, it does not judge. */
+const LEVEL_STATES: Record<TraceEntry['level'], StatusState | null> = { info: null, success: 'working', warn: 'warning', error: 'failed' }
+
+const shown = (verbosity: Verbosity) => (entry: TraceEntry) => {
+  if (verbosity === 'debug') return true
+  if (verbosity === 'detailed') return entry.level !== 'info' || entry.source !== 'service'
+  if (verbosity === 'standard') return entry.level !== 'info' || entry.source !== 'chat'
+  return entry.level !== 'info'
+}
 
 export default function TracePanel() {
   const entries = useTraceStore((s) => s.entries)
   const clearEntries = useTraceStore((s) => s.clearEntries)
   const executionSummary = useTraceStore((s) => s.executionSummary)
-  const showPanel = useWorkspaceStore((s) => s.showPanel)
   const [verbosity, setVerbosity] = useState<Verbosity>('standard')
   const summary = executionSummary()
-
-  const filteredEntries = entries.filter((entry) => {
-    if (verbosity === 'debug') return true
-    if (verbosity === 'detailed') return entry.level !== 'info' || entry.source !== 'service'
-    if (verbosity === 'standard') return entry.level !== 'info' || entry.source !== 'chat'
-    return entry.level === 'success' || entry.level === 'warn' || entry.level === 'error'
-  })
-
-  const panelTitle = (panelId: string) => WORKSPACE_PANELS.find((panel) => panel.id === panelId)?.title ?? panelId
-  const latestOpenClaw = entries.find((entry) => entry.stage === 'OpenClaw' && entry.level === 'success')
-  const latestFabric = entries.find((entry) => entry.stage === 'Fabric' && (entry.level === 'success' || entry.level === 'error'))
-  const latestComposer = entries.find((entry) => entry.stage === 'Response Composer')
+  const filteredEntries = entries.filter(shown(verbosity))
+  const facts = [
+    `Lifecycle: ${lifecycleLabel(summary.lifecycleState)}`,
+    `Last good checkpoint: ${summary.lastSuccessfulCheckpoint}`,
+    `Path: ${chainPathLabel(summary.chainPath)}`,
+  ].join('. ')
 
   return (
-    <div className="space-y-4 p-4">
-      <div className="space-y-3">
-        <div>
-          <p className="arcos-kicker mb-1">Observability</p>
-          <p className="text-sm font-semibold text-text">Transparency Feed</p>
-          <p className="text-xs text-text-muted">
-            Live request lifecycle, service actions, and routing checkpoints. Current Phase is the stage ARCOS believes the active request is in. Lifecycle is the current state, such as idle, routing, tool running, model dispatch, completed, or degraded.
-          </p>
+    <div className="space-y-3 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="radiogroup" aria-label="Feed detail" className="inline-flex flex-wrap rounded-md border border-border text-xs">
+          {VERBOSITY.map(({ value, label, description }) => (
+            <Tooltip key={value} text={description}>
+              <label className={`cursor-pointer px-2 py-1 focus-within:outline focus-within:outline-2 focus-within:outline-accent ${verbosity === value ? 'arcos-tab-active text-text' : 'text-text-muted'}`}>
+                <input type="radio" name="trace-verbosity" value={value} checked={verbosity === value} onChange={() => setVerbosity(value)} aria-description={description} className="sr-only" />
+                {label}
+              </label>
+            </Tooltip>
+          ))}
         </div>
-        <div className="space-y-2">
-          <select
-            value={verbosity}
-            onChange={(event) => setVerbosity(event.target.value as Verbosity)}
-            className="arcos-input w-full rounded-md px-2 py-1 text-xs"
-            title="Choose how much of the Transparency feed to show."
-            aria-label="Feed detail"
-          >
-            {VERBOSITY_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-          <button
-            onClick={clearEntries}
-            title="Clears the in-memory Transparency feed. It does not erase persisted History, routing logs, or saved learnings."
-            className="arcos-action w-full rounded-md px-2.5 py-1 text-xs"
-          >
-            Reset
-          </button>
-        </div>
+        <IconButton
+          icon={Trash2}
+          label="Clear the feed"
+          tooltip="Clear the feed. History, routing logs and saved learnings stay."
+          onClick={clearEntries}
+        />
       </div>
 
-      <div className="space-y-2">
-        <div className="rounded-xl border border-border bg-[#12161b] px-3 py-3">
-          <p className="arcos-kicker mb-2">Execution Summary</p>
-          <div className="arcos-fit-grid gap-2 [--fit:14rem]">
-            <SummaryStat label="Current Phase" value={summary.currentPhase} />
-            <SummaryStat label="Lifecycle" value={lifecycleLabel(summary.lifecycleState)} />
-            <SummaryStat label="Last Good Checkpoint" value={summary.lastSuccessfulCheckpoint} />
-            <SummaryStat label="Mode" value={summary.degradedMode ? 'Degraded' : 'Normal'} />
-            <SummaryStat label="Chain Path" value={chainPathLabel(summary.chainPath)} />
-            <SummaryStat label="Request Tokens" value={requestTokensLabel(summary.requestTokens)} />
-          </div>
-          {(summary.activeBlocker || summary.recommendedRecoveryAction) && (
-            <div className="mt-3 rounded-lg border border-amber-700/40 bg-amber-950/10 px-3 py-2">
-              {summary.activeBlocker && <p className="text-xs font-medium text-amber-300">{summary.activeBlocker}</p>}
-              {summary.recommendedRecoveryAction && (
-                <p className="mt-1 text-[11px] leading-5 text-text-muted">{summary.recommendedRecoveryAction}</p>
-              )}
+      <RequestFlow steps={latestFlowSteps(entries)} />
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <Tooltip text={facts}>
+          <span tabIndex={0} className="rounded text-text">{summary.currentPhase}</span>
+        </Tooltip>
+        {summary.degradedMode && (
+          <span className="inline-flex items-center gap-1 text-text"><StatusMark state="warning" label="" />Degraded</span>
+        )}
+      </div>
+      {summary.requestTokens && <Gauge label="Request tokens (estimate)" value={summary.requestTokens.used} limit={summary.requestTokens.max} />}
+
+      {filteredEntries.length === 0 ? (
+        <p className="text-xs text-text-muted">No events yet</p>
+      ) : (
+        <ol aria-label="Timeline" className="border-l border-border">
+          {filteredEntries.map((entry) => <TimelineEntry key={entry.id} entry={entry} />)}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+function TimelineEntry({ entry }: { entry: TraceEntry }) {
+  const showPanel = useWorkspaceStore((s) => s.showPanel)
+  const [open, setOpen] = useState(false)
+  const state = LEVEL_STATES[entry.level]
+  // Errors and warnings keep their detail and next step in sight.
+  const problem = entry.level === 'error' || entry.level === 'warn'
+  const meta = [
+    `source: ${entry.source}`,
+    entry.status && `status: ${entry.status}`,
+    entry.stage && `stage: ${entry.stage}`,
+    entry.executionState && `state: ${lifecycleLabel(entry.executionState)}`,
+    entry.failureType && `failure: ${entry.failureType}`,
+    entry.chainPath && `path: ${chainPathLabel(entry.chainPath)}`,
+    entry.entityLabel,
+  ].filter(Boolean).join(' · ')
+  const panels = (entry.relatedPanels ?? []).filter((panelId) => panelId !== 'transparency')
+  const expanded = problem || open
+
+  return (
+    <li className="relative py-1 pl-4 text-xs">
+      <span className="absolute -left-[7px] top-2 flex h-3.5 w-3.5 items-center justify-center bg-background">
+        {state ? <StatusMark state={state} /> : <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-text-muted" />}
+      </span>
+      <div className="flex flex-wrap items-start gap-x-2">
+        <p className={`min-w-[8rem] flex-1 break-words font-medium leading-5 ${problem ? 'text-text' : 'text-text-muted'}`}>{entry.title}</p>
+        <span className="shrink-0 leading-5 tabular-nums text-text-muted">{new Date(entry.timestamp).toLocaleTimeString()}</span>
+        {!problem && (
+          <IconButton
+            icon={open ? ChevronUp : ChevronDown}
+            label={`${open ? 'Hide' : 'Show'} details of ${entry.title}`}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="-my-1"
+          />
+        )}
+      </div>
+      {expanded && (
+        <div className="mt-0.5 space-y-1 text-text-muted">
+          {entry.detail && <p className="whitespace-pre-wrap break-words">{entry.detail}</p>}
+          {entry.recoveryAction && <p className="break-words text-text">Next: {entry.recoveryAction}</p>}
+          <p className="break-words text-[11px]">{meta}</p>
+          {panels.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {panels.map((panelId) => {
+                const title = WORKSPACE_PANELS.find((panel) => panel.id === panelId)?.title ?? panelId
+                return (
+                  <Tooltip key={panelId} text={`Open ${title}`}>
+                    <button type="button" onClick={() => showPanel(panelId)} className="arcos-action rounded px-1.5 py-0.5 text-[11px]">{title}</button>
+                  </Tooltip>
+                )
+              })}
             </div>
           )}
         </div>
-
-        <div className="rounded-xl border border-border bg-[#12161b] px-3 py-3">
-          <p className="arcos-kicker mb-2">Latest Chain Outputs</p>
-          <div className="arcos-fit-grid gap-3 [--fit:14rem]">
-            <ChainOutputCard
-              label="OpenClaw"
-              title={latestOpenClaw?.title ?? 'No successful OpenClaw analysis yet'}
-              detail={latestOpenClaw?.detail}
-            />
-            <ChainOutputCard
-              label="Fabric"
-              title={latestFabric?.title ?? 'No Fabric execution recorded yet'}
-              detail={latestFabric?.detail}
-            />
-            <ChainOutputCard
-              label="Response Composer"
-              title={latestComposer?.title ?? 'No Response Composer checkpoint yet'}
-              detail={latestComposer?.detail}
-            />
-          </div>
-        </div>
-
-        {filteredEntries.length === 0 ? (
-          <div className="arcos-subpanel rounded-xl px-4 py-6 text-xs text-text-muted">
-            No trace entries yet. Send a message or start/stop a service to populate the feed.
-          </div>
-        ) : (
-          <div className="space-y-1.5">
-            {filteredEntries.map((entry) => (
-              <div
-                key={entry.id}
-                className={`rounded-lg border px-2.5 py-1.5 ${LEVEL_STYLES[entry.level]}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="min-w-0 break-words text-xs font-semibold leading-5">{entry.title}</p>
-                  <span className="shrink-0 text-[10px] opacity-70">
-                    {new Date(entry.timestamp).toLocaleTimeString()}
-                  </span>
-                </div>
-                <div className="arcos-fit-grid mt-1 gap-x-3 gap-y-1 text-[10px] uppercase tracking-wider opacity-70">
-                  <p>source: {entry.source}</p>
-                  {entry.status && <p>status: {entry.status}</p>}
-                  {entry.stage && <p>stage: {entry.stage}</p>}
-                  {entry.executionState && <p>state: {lifecycleLabel(entry.executionState)}</p>}
-                  {entry.failureType && <p>failure: {entry.failureType}</p>}
-                  {entry.chainPath && <p>path: {chainPathLabel(entry.chainPath)}</p>}
-                  {entry.entityLabel && <p>{entry.entityLabel}</p>}
-                </div>
-                {entry.detail && (
-                  <p className="mt-1 whitespace-pre-wrap break-words text-[11px] leading-4 opacity-90">{entry.detail}</p>
-                )}
-                {entry.recoveryAction && (
-                  <p className="mt-1 text-[11px] leading-4 opacity-90">next: {entry.recoveryAction}</p>
-                )}
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {(entry.relatedPanels ?? []).filter((panelId) => panelId !== 'transparency').map((panelId) => (
-                    <button
-                      key={`${entry.id}-${panelId}`}
-                      onClick={() => showPanel(panelId)}
-                      className="arcos-action rounded px-1.5 py-0.5 text-[9px] uppercase tracking-wider"
-                    >
-                      {panelTitle(panelId)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function SummaryStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg border border-border bg-[#0f1318] px-3 py-2">
-      <p className="text-[10px] uppercase tracking-wider text-text-muted">{label}</p>
-      <p className="min-w-0 break-words text-xs font-medium text-text">{value}</p>
-    </div>
-  )
-}
-
-function ChainOutputCard({ label, title, detail }: { label: string; title: string; detail?: string }) {
-  return (
-    <div className="rounded-lg border border-border bg-[#0f1318] px-3 py-2">
-      <p className="text-[10px] uppercase tracking-wider text-text-muted">{label}</p>
-      <p className="mt-1 break-words text-xs font-medium text-text">{title}</p>
-      <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-5 text-text-muted">
-        {detail ?? 'No detail recorded.'}
-      </p>
-    </div>
+      )}
+    </li>
   )
 }

@@ -18,3 +18,8 @@ it('can be silent when the text beside it already says the state', () => {
   render(<StatusMark state="failed" label="" />)
   expect(screen.queryByRole('img')).toBeNull()
 })
+
+it('names its state on the drawing, so a test can read it without comparing shapes', () => {
+  render(<>{STATUS_STATES.map((state) => <StatusMark key={state} state={state} label="" />)}</>)
+  expect([...document.querySelectorAll('svg')].map((mark) => mark.getAttribute('data-state'))).toEqual(STATUS_STATES)
+})

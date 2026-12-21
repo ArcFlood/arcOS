@@ -195,7 +195,7 @@ it('the separate Discord settings channels are gone, so nothing can skip the che
 })
 
 const hookEvent = { id: 'h1', eventType: 'request.accepted', stage: 'intake', status: 'completed', timestamp: '2026-12-20T00:00:00.000Z', requestId: 'r1', summary: 'ok' }
-const routingEntry = { timestamp: '2026-12-20T00:00:00.000Z', queryPreview: 'q', chosenTier: 'ollama', reason: 'r', confidence: 1, wasOverridden: false }
+const routingEntry = { timestamp: '2026-12-20T00:00:00.000Z', queryPreview: 'q', chosenTier: 'ollama', reason: 'r', wasOverridden: false }
 const filesIn = (dir: string) => {
   const full = path.join(home, '.noah-ai-hub', dir)
   return fs.existsSync(full) ? fs.readdirSync(full) : []

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Tooltip from './visual/Tooltip'
 
 const ARCOS_ICON_URL = new URL('../../../build/icon.png', import.meta.url).href
 const STARTUP_AUDIO_URL = new URL('../assets/arcos_default_greeting.mp3', import.meta.url).href
@@ -55,18 +56,20 @@ export default function StartupSequence() {
       role="presentation"
       onClick={dismiss}
     >
-      <div className="flex flex-col items-center gap-6 rounded-[2rem] border border-white/10 bg-[#121820]/80 px-10 py-9 shadow-2xl">
-        <audio ref={audioRef} src={STARTUP_AUDIO_URL} preload="auto" />
-        <div className="arcos-startup-orb">
-          <img src={ARCOS_ICON_URL} alt="arcOS" className="h-28 w-28 rounded-[1.75rem] object-cover" />
-        </div>
-        <div className="text-center">
-          <p className="arcos-kicker mb-2">arcOS startup</p>
-          <h1 className="text-xl font-semibold tracking-[0.18em] text-text">ARCOS</h1>
-          <p className="mt-2 max-w-sm text-sm text-text-muted">Workspace ready</p>
-          <p className="mt-3 text-[11px] uppercase tracking-[0.18em] text-text-muted">Click to dismiss</p>
-        </div>
-      </div>
+      <Tooltip text="Close start screen. It also closes by itself.">
+        <button
+          type="button"
+          aria-label="ARCOS: close start screen"
+          onClick={dismiss}
+          className="flex flex-col items-center gap-6 rounded-[2rem] border border-white/10 bg-[#121820]/80 px-10 py-9 shadow-2xl"
+        >
+          <audio ref={audioRef} src={STARTUP_AUDIO_URL} preload="auto" />
+          <span className="arcos-startup-orb">
+            <img src={ARCOS_ICON_URL} alt="" className="h-28 w-28 rounded-[1.75rem] object-cover" />
+          </span>
+          <span className="text-xl font-semibold tracking-[0.18em] text-text">ARCOS</span>
+        </button>
+      </Tooltip>
     </div>
   )
 }

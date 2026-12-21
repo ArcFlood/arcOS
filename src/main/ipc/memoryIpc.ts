@@ -32,6 +32,19 @@ export function parseMemoryEnv(envPath: string): Record<string, string> {
   }
 }
 
+/** Only the status fields the renderer reads, coerced, so the local service cannot add or override others such as success or error. */
+function pickMemoryStatus(data: unknown) {
+  const raw = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
+  const status: Record<string, boolean | number | string> = {}
+  for (const key of ['running', 'ingest_running'] as const) if (raw[key] != null) status[key] = Boolean(raw[key])
+  for (const key of ['indexed_docs', 'indexed_chunks', 'db_size_mb'] as const) {
+    const value = Number(raw[key])
+    if (raw[key] != null && Number.isFinite(value)) status[key] = value
+  }
+  if (raw.last_indexed != null) status.last_indexed = String(raw.last_indexed)
+  return status
+}
+
 function slugify(title: string): string {
   return title
     .toLowerCase()
@@ -93,10 +106,14 @@ export function registerMemoryIpc(
   ipcMain.handle('memory-status', async () => {
     try {
       const res = await fetch('http://localhost:8082/status', { signal: AbortSignal.timeout(3000) })
-      if (!res.ok) return { success: false }
-      const data = await res.json()
-      return { success: true, ...data }
-    } catch { return { success: false } }
+      if (!res.ok) return { success: false, error: `HTTP ${res.status}` }
+      return { success: true, ...pickMemoryStatus(await res.json()) }
+    } catch (e) {
+      const code = (e as { cause?: { code?: unknown } }).cause?.code
+      // Nothing listens on the port: the service is stopped, which is a known answer, not a failed check.
+      if (code === 'ECONNREFUSED') return { success: true, running: false }
+      return { success: false, error: code ? `${String(e)} (${String(code)})` : String(e) }
+    }
   })
 
   ipcMain.handle('memory:hygiene-scan', () => {

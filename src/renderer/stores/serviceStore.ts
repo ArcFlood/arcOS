@@ -21,11 +21,17 @@ interface ServiceStore {
   modelListError?: string
   monitor: WatchdogStatus | null
   voice: { key: boolean; voiceId: boolean } | null
+  /** True while a Check now runs */
+  checking: boolean
+  /** Why the last Check now, or its monitor sweep, failed */
+  checkError?: string
   getService: (name: ServiceName) => ServiceStatus | undefined
   setServiceStatus: (name: ServiceName, updates: Partial<ServiceStatus>) => void
   setMonitor: (monitor: WatchdogStatus) => void
   dismissStopErrors: () => void
   checkAllServices: () => Promise<void>
+  /** Check now: clears old stop errors, asks the monitor to sweep and checks every service. */
+  checkNow: () => Promise<void>
   startService: (name: ServiceName) => Promise<void>
   stopService: (name: ServiceName) => Promise<void>
   fetchOllamaModels: () => Promise<string[]>
@@ -38,6 +44,7 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
   availableOllamaModelDetails: [],
   monitor: null,
   voice: null,
+  checking: false,
 
   getService: (name) => get().services.find((s) => s.name === name),
 
@@ -91,6 +98,22 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
       .catch(() => {})
     // A service with a start or stop under way is checked by that action alone, so a routine check cannot overtake it.
     await Promise.all([voice, ...get().services.filter((service) => !service.action).map((service) => checkService(service.name))])
+  },
+
+  checkNow: async () => {
+    if (get().checking) return
+    set({ checking: true, checkError: undefined })
+    try {
+      get().dismissStopErrors()
+      const [sweep, check] = await Promise.allSettled([window.electron?.watchdogSweep?.(), get().checkAllServices()])
+      const problems: string[] = []
+      if (sweep.status === 'rejected') problems.push(`Monitor sweep failed: ${String(sweep.reason)}`)
+      else if (sweep.value && !sweep.value.success) problems.push(`Monitor sweep failed: ${sweep.value.error ?? 'no reason given'}`)
+      if (check.status === 'rejected') problems.push(`Check failed: ${String(check.reason)}`)
+      set({ checkError: problems.length ? problems.join('. ') : undefined })
+    } finally {
+      set({ checking: false })
+    }
   },
 
   startService: async (name) => {

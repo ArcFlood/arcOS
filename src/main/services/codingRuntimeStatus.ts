@@ -24,6 +24,8 @@ export type CodingRuntimeStatus = {
   verificationCommands: string[]
   openClawControlUrl: string | null
   environment: 'development' | 'packaged'
+  /** What the git commands that decide merge readiness said when they failed. */
+  gitError: string | null
 }
 
 type CodingRuntimePaths = {
@@ -36,7 +38,9 @@ type CodingRuntimePaths = {
 async function runGit(repoPath: string, args: string[]): Promise<string> {
   const result = await runCommandAsync('git', ['-C', repoPath, ...args], { timeoutMs: 5000 })
   if (!result.success) {
-    throw new Error(result.error || result.stderr || `git ${args.join(' ')} failed`)
+    const stderr = result.stderr.trim()
+    const reasons = [...new Set([stderr, result.error].filter(Boolean))]
+    throw new Error(reasons.length === 2 ? `${reasons[0]} (${reasons[1]})` : reasons[0] || `git ${args.join(' ')} failed`)
   }
   return result.stdout
 }
@@ -87,16 +91,12 @@ function collectVerificationCommands(repoPath: string): string[] {
   return [...new Set(commands)]
 }
 
-async function getWorktreeCount(repoPath: string): Promise<number> {
-  const output = await tryGit(repoPath, ['worktree', 'list', '--porcelain'])
-  if (!output) return 0
+function getWorktreeCount(output: string): number {
   return output.split('\n').filter((line) => line.startsWith('worktree ')).length
 }
 
-async function getBranchCollisionDetails(repoPath: string, activeBranch: string | null): Promise<string[]> {
+function getBranchCollisionDetails(output: string, activeBranch: string | null): string[] {
   if (!activeBranch) return []
-  const output = await tryGit(repoPath, ['worktree', 'list', '--porcelain'])
-  if (!output) return []
 
   const normalizedBranchRef = `refs/heads/${activeBranch}`
   const entries: Array<{ path?: string; branch?: string }> = []
@@ -146,20 +146,33 @@ export async function getCodingRuntimeStatus(paths: CodingRuntimePaths): Promise
       verificationCommands: [],
       openClawControlUrl: openClawInfo.controlUrl,
       environment: paths.environment,
+      gitError: null,
     }
   }
 
-  const statusLines = ((await tryGit(repoPath, ['status', '--porcelain=v1'])) ?? '')
-    .split('\n')
-    .filter(Boolean)
-  const branch = await tryGit(repoPath, ['branch', '--show-current']) || null
+  const gitErrors: string[] = []
+  // A git command that failed leaves its counts at 0, which would read as clean, so its error is kept.
+  const checkedGit = async (args: string[]) => {
+    try {
+      return await runGit(repoPath, args)
+    } catch (error) {
+      gitErrors.push(`git ${args.join(' ')}: ${error instanceof Error ? error.message : String(error)}`)
+      return null
+    }
+  }
+
+  const statusOutput = await checkedGit(['status', '--porcelain=v1'])
+  const worktreeOutput = await checkedGit(['worktree', 'list', '--porcelain'])
+  const statusLines = (statusOutput ?? '').split('\n').filter(Boolean)
+  // Empty output on success means a detached HEAD; a failure is kept as an error.
+  const branch = await checkedGit(['branch', '--show-current']) || null
   const headShortSha = await tryGit(repoPath, ['rev-parse', '--short', 'HEAD']) || null
   const upstream = await tryGit(repoPath, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}']) || null
 
   let aheadCount = 0
   let behindCount = 0
   if (upstream) {
-    const counts = await tryGit(repoPath, ['rev-list', '--left-right', '--count', '@{upstream}...HEAD'])
+    const counts = await checkedGit(['rev-list', '--left-right', '--count', '@{upstream}...HEAD'])
     if (counts) {
       const [behindRaw, aheadRaw] = counts.split('\t')
       behindCount = Number.parseInt(behindRaw ?? '0', 10) || 0
@@ -174,10 +187,11 @@ export async function getCodingRuntimeStatus(paths: CodingRuntimePaths): Promise
   const conflictCount = statusLines.filter((line) => conflictStates.has(line.slice(0, 2))).length
   const dirty = statusLines.length > 0
   const staleBranch = branch === null || behindCount > 0 || conflictCount > 0
-  const branchCollisionDetails = await getBranchCollisionDetails(repoPath, branch)
+  const branchCollisionDetails = getBranchCollisionDetails(worktreeOutput ?? '', branch)
 
   let mergeReadiness: CodingRuntimeStatus['mergeReadiness'] = 'ready'
-  if (conflictCount > 0) mergeReadiness = 'conflicted'
+  if (gitErrors.length > 0) mergeReadiness = 'unknown'
+  else if (conflictCount > 0) mergeReadiness = 'conflicted'
   else if (branchCollisionDetails.length > 0) mergeReadiness = 'pending_local_changes'
   else if (behindCount > 0) mergeReadiness = 'needs_sync'
   else if (dirty) mergeReadiness = 'pending_local_changes'
@@ -190,7 +204,7 @@ export async function getCodingRuntimeStatus(paths: CodingRuntimePaths): Promise
     upstream,
     aheadCount,
     behindCount,
-    worktreeCount: await getWorktreeCount(repoPath),
+    worktreeCount: getWorktreeCount(worktreeOutput ?? ''),
     stagedChanges,
     unstagedChanges,
     untrackedFiles,
@@ -203,5 +217,6 @@ export async function getCodingRuntimeStatus(paths: CodingRuntimePaths): Promise
     verificationCommands: collectVerificationCommands(repoPath),
     openClawControlUrl: openClawInfo.controlUrl,
     environment: paths.environment,
+    gitError: gitErrors.join('; ') || null,
   }
 }

@@ -9,6 +9,9 @@ import PanelErrorBoundary from './PanelErrorBoundary'
 import Tooltip from '../visual/Tooltip'
 import useAppBootstrap from '../../hooks/useAppBootstrap'
 
+/** Panels whose data lives in the memory of the window that made it, so a detached copy misses the main window's. */
+const THIS_WINDOW_ONLY: WorkspacePanelId[] = ['transparency', 'routing', 'services', 'tools', 'prompt_inspector']
+
 interface DetachedPanelWindowProps {
   panelId: WorkspacePanelId
   moduleId: string
@@ -52,7 +55,16 @@ export default function DetachedPanelWindow({ panelId, moduleId }: DetachedPanel
       <header className="titlebar-drag arcos-toolbar flex h-14 min-h-14 items-center justify-between border-b px-4">
         <div className="min-w-0">
           <p className="arcos-kicker">Detached Panel</p>
-          <p className="truncate text-sm font-semibold text-text">{panel.title}</p>
+          <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-text">
+            <h2 className="truncate">{panel.title}</h2>
+            {THIS_WINDOW_ONLY.includes(panelId) && (
+              <Tooltip text="Shows only what happened in this window. The main window keeps its own requests, runs and feed.">
+                <span tabIndex={0} className="titlebar-no-drag shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] font-normal text-text-muted">
+                  This window only
+                </span>
+              </Tooltip>
+            )}
+          </div>
         </div>
         <div className="titlebar-no-drag ml-3 flex items-center gap-2">
           <Tooltip text="Close this window and put the module back on the grid">

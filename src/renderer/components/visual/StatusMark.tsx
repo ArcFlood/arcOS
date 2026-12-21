@@ -1,4 +1,7 @@
 import { ReactNode } from 'react'
+import { STATUS_STATES, type StatusState } from './statusState'
+
+export { STATUS_STATES, type StatusState }
 
 // Cut out of the filled shapes, so it stays readable on any panel.
 const cut = { stroke: 'var(--arcos-bg-0)', strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const
@@ -14,10 +17,8 @@ const MARKS = {
   setup: { name: 'Needs setup', color: 'text-text-muted', shape: <><rect x="2.5" y="2.5" width="19" height="19" rx="4" {...line} /><path d="M12 7.5v9M7.5 12h9" {...line} /></> },
   unknown: { name: 'Not checked', color: 'text-text-muted', shape: <path d="M7 8a5 5 0 1 1 7.5 4.3C12.8 13.3 12 14 12 16M12 21v.01" {...line} strokeWidth={3.25} /> },
   skipped: { name: 'Skipped', color: 'text-text-muted', shape: <path d="M3 12h17m-6.5-7 7 7-7 7" {...line} strokeWidth={3.25} /> },
-} satisfies Record<string, { name: string; color: string; shape: ReactNode }>
+} satisfies Record<StatusState, { name: string; color: string; shape: ReactNode }>
 
-export type StatusState = keyof typeof MARKS
-export const STATUS_STATES = Object.keys(MARKS) as StatusState[]
 /** For a control that draws a mark but has its own name. */
 export const STATE_NAMES = Object.fromEntries(STATUS_STATES.map((state) => [state, MARKS[state].name])) as Record<StatusState, string>
 
@@ -36,6 +37,7 @@ export default function StatusMark({ state, size = 14, label }: Props) {
       viewBox="0 0 24 24"
       width={size}
       height={size}
+      data-state={state}
       className={`shrink-0 ${color}`}
       {...(spoken ? { role: 'img', 'aria-label': spoken } : { 'aria-hidden': true })}
     >

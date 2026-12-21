@@ -1,3 +1,3 @@
 // The only file that imports lucide-react, so the app ships just the icons named here.
-export { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronUp, Copy, FoldHorizontal, FoldVertical, KeyRound, Move, Play, RefreshCw, RotateCw, Settings, Square, Trash2, UnfoldHorizontal, UnfoldVertical, Undo2, X } from 'lucide-react'
+export { Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bot, Box, Bug, ChartColumn, Check, ChevronDown, ChevronUp, CircleCheck, Copy, Cpu, Download, ExternalLink, Eye, EyeOff, FileText, FoldHorizontal, FoldVertical, FolderOpen, GitBranch, History, Info, KeyRound, Keyboard, MessageSquare, Move, Package, Palette, Pencil, Play, Plug, RefreshCw, RotateCw, Save, Search, Send, Server, Settings, SlidersHorizontal, Sparkles, Square, Star, Terminal, Trash2, TriangleAlert, Undo2, UnfoldHorizontal, UnfoldVertical, Upload, Volume2, X } from 'lucide-react'
 export type { LucideIcon } from 'lucide-react'

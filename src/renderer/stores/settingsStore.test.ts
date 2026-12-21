@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 
 const set = vi.fn()
 const get = vi.fn()
@@ -6,6 +6,9 @@ const apiKeyHas = vi.fn()
 vi.stubGlobal('window', { electron: { db: { settings: { get, set } }, apiKeyHas } })
 
 import { useSettingsStore } from './settingsStore'
+
+// Call counts would otherwise carry over from whichever test ran before.
+beforeEach(() => vi.clearAllMocks())
 
 it('shows the policy that was saved when the user declines a looser one', async () => {
   set.mockResolvedValue({ success: true, permissionPolicy: 'readonly' })
@@ -63,4 +66,22 @@ it('leaves the Claude key not checked yet when the check fails', async () => {
   useSettingsStore.setState({ hasApiKey: null })
   await useSettingsStore.getState().loadFromDb()
   expect(useSettingsStore.getState().hasApiKey).toBeNull()
+})
+
+it('loads an old settings file that still has the removed Extended Thinking setting, and drops it', async () => {
+  get.mockResolvedValue({ success: true, value: '{"extendedThinking":true,"routingMode":"auto","ollamaModel":"llama3"}', permissionPolicy: 'workspace-only' })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await useSettingsStore.getState().loadFromDb()
+  const { settings } = useSettingsStore.getState()
+  expect(settings.routingMode).toBe('auto')
+  expect(settings.ollamaModel).toBe('llama3')
+  expect(settings).not.toHaveProperty('extendedThinking')
+})
+
+it('loads an old settings file that still has the removed Start Ollama switch, and drops it', async () => {
+  get.mockResolvedValue({ success: true, value: '{"autoStartOllama":true,"routingMode":"haiku"}', permissionPolicy: 'workspace-only' })
+  await useSettingsStore.getState().loadFromDb()
+  const { settings } = useSettingsStore.getState()
+  expect(settings.routingMode).toBe('haiku')
+  expect(settings).not.toHaveProperty('autoStartOllama')
 })

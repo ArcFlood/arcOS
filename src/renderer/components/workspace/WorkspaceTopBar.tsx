@@ -8,6 +8,7 @@ import IconButton from '../visual/IconButton'
 import { Undo2 } from '../visual/icons'
 import Tooltip from '../visual/Tooltip'
 import AddModuleMenu from './AddModuleMenu'
+import HealthStrip from './HealthStrip'
 
 interface WorkspaceTopBarProps {
   onOpenSettings: () => void
@@ -91,9 +92,10 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
 
   return (
     <header className="titlebar-drag arcos-toolbar flex h-14 min-h-14 items-center justify-between border-b px-4">
-      <div className="min-w-0">
-        <p className="arcos-kicker">Personal AI Infrastructure</p>
-        <p className="mt-0.5 text-sm font-semibold text-text">ARCOS</p>
+      <h1 className="shrink-0 text-sm font-semibold text-text">ARCOS</h1>
+
+      <div className="flex min-w-0 flex-1 justify-center px-3">
+        <HealthStrip onOpenSettings={onOpenSettings} />
       </div>
 
       <div

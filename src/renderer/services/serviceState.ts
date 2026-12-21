@@ -1,4 +1,4 @@
-import type { StatusState } from '../components/visual/StatusMark'
+import type { StatusState } from '../components/visual/statusState'
 import type { WatchdogStatus } from '../electron'
 import type { ServiceName, ServiceStatus } from '../stores/types'
 

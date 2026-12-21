@@ -10,9 +10,16 @@ import type { HookEvent, HookEventType, HookStage, HookRegistryEntry } from './h
 
 // ── State shape ───────────────────────────────────────────────────
 
+type LoadState = { state: 'loading' } | { state: 'ok' } | { state: 'failed'; error: string }
+const reason = (error: unknown) => error instanceof Error ? error.message : String(error)
+
 interface HookStoreState {
   events: HookEvent[]
   registeredHooks: HookRegistryEntry[]
+  /** Whether the registry was read, so an empty list is never shown for one that failed or has not arrived. */
+  registryLoad: LoadState
+  /** Whether the past events and their stats were read, so a failed read never shows as an empty log. */
+  logLoad: LoadState
   stats: {
     totalEvents: number
     byType: Record<string, number>
@@ -41,6 +48,8 @@ const MAX_EVENTS = 200
 export const useHookStore = create<HookStoreState>((set, get) => ({
   events: [],
   registeredHooks: [],
+  registryLoad: { state: 'loading' },
+  logLoad: { state: 'loading' },
   stats: { totalEvents: 0, byType: {}, byStatus: {}, recentFailures: 0 },
   isListening: false,
 
@@ -67,21 +76,24 @@ export const useHookStore = create<HookStoreState>((set, get) => ({
     }) ?? (() => {})
 
     // Load existing events + registry from main
-    void window.electron.hookGetRecent?.().then((result) => {
-      if (result.success && result.events) {
-        set({ events: result.events.slice(-MAX_EVENTS) })
-      }
-    })
-    void window.electron.hookGetRegistry?.().then((result) => {
-      if (result.success && result.hooks) {
-        set({ registeredHooks: result.hooks })
-      }
-    })
-    void window.electron.hookGetStats?.().then((result) => {
-      if (result.success && result.stats) {
-        set({ stats: result.stats })
-      }
-    })
+    const failed = (error: string) => set({ registryLoad: { state: 'failed', error } })
+    if (!window.electron.hookGetRegistry) failed('This build has no hook registry')
+    else window.electron.hookGetRegistry().then(
+      (result) => result.success ? set({ registeredHooks: result.hooks ?? [], registryLoad: { state: 'ok' } }) : failed(result.error ?? 'No reason given'),
+      (error: unknown) => failed(reason(error)),
+    )
+    const logFailed = (error: string) => set({ logLoad: { state: 'failed', error } })
+    if (!window.electron.hookGetRecent || !window.electron.hookGetStats) logFailed('This build has no hook log')
+    else void Promise.all([
+      window.electron.hookGetRecent().then((result) => {
+        if (!result.success) throw new Error(result.error ?? 'No reason given')
+        if (result.events) set({ events: result.events.slice(-MAX_EVENTS) })
+      }),
+      window.electron.hookGetStats().then((result) => {
+        if (!result.success) throw new Error(result.error ?? 'No reason given')
+        if (result.stats) set({ stats: result.stats })
+      }),
+    ]).then(() => set({ logLoad: { state: 'ok' } }), (error: unknown) => logFailed(reason(error)))
 
     set({ isListening: true })
 

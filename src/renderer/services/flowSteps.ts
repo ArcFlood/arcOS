@@ -1,4 +1,4 @@
-import { StatusState } from '../components/visual/StatusMark'
+import type { StatusState } from '../components/visual/statusState'
 import { FlowStepId, StepResult, TraceEntry } from '../stores/traceStore'
 
 const STEPS: Array<{ id: FlowStepId; name: string }> = [
@@ -7,6 +7,9 @@ const STEPS: Array<{ id: FlowStepId; name: string }> = [
   { id: 'model', name: 'Model' },
   { id: 'reply', name: 'Reply' },
 ]
+
+/** Step results that are written out, not left in a tooltip. */
+export const PROBLEMS: StatusState[] = ['warning', 'failed', 'off', 'setup']
 
 export interface FlowStep {
   id: FlowStepId

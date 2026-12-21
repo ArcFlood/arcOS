@@ -148,6 +148,129 @@ function savedTerminals() {
   }))
 }
 
+type HookEvent = NonNullable<Awaited<ReturnType<NonNullable<Window['electron']['hookGetRecent']>>>['events']>[number]
+type DiscordStatus = NonNullable<Awaited<ReturnType<NonNullable<Window['electron']['discordStatus']>>>['status']>
+type DiscordMessage = NonNullable<Awaited<ReturnType<NonNullable<Window['electron']['discordChannelHistory']>>>['messages']>[number]
+
+const DEMO_HOOKS = [
+  { name: 'session-memory', description: 'Saves session state to the OpenClaw workspace memory files.', subscribedEvents: ['request.accepted', 'model.dispatch.completed'] },
+  { name: 'command-logger', description: 'Logs tool and file actions to the OpenClaw command log.', subscribedEvents: ['tool.action', 'file.action'] },
+  { name: 'boot-md', description: 'Adds boot-time markdown context to the first request.', subscribedEvents: ['request.accepted'] },
+] as const
+
+function hookEvents(): HookEvent[] {
+  const event = (id: string, fields: Pick<HookEvent, 'eventType' | 'stage' | 'status' | 'summary'> & Partial<HookEvent>): HookEvent =>
+    ({ id, timestamp: new Date(Date.now() - 60_000).toISOString(), requestId: 'demo-request', ...fields })
+  const events = [
+    event('h1', { eventType: 'request.accepted', stage: 'intake', status: 'completed', summary: 'Request accepted' }),
+    event('h2', { eventType: 'fabric.selected', stage: 'fabric', status: 'completed', summary: 'Fabric pattern chosen', selectedFabricPattern: 'summarize' }),
+    event('h3', { eventType: 'model.dispatch.completed', stage: 'dispatch', status: 'completed', summary: 'Reply finished', modelTarget: MODEL }),
+  ]
+  if (presetName() !== 'failed') return events
+  return [...events, event('h4', {
+    eventType: 'runtime.failed', stage: 'system', status: 'failed', summary: 'Memory did not answer',
+    failureClass: 'service_unavailable', recoveryHint: 'Demo: start ARC-Memory in Services.',
+  })]
+}
+
+const DISCORD_SIGNED_OUT: DiscordStatus = {
+  state: 'disconnected', botUserId: null, guilds: [], channels: [], projectMapping: {}, monitoredChannels: [], autoRespond: false, error: null,
+}
+let discord = DISCORD_SIGNED_OUT
+const discordListeners = new Set<(status: DiscordStatus) => void>()
+const discordMessageListeners = new Set<(data: { message: DiscordMessage; projectName: string }) => void>()
+const setDiscord = (next: DiscordStatus) => {
+  discord = next
+  discordListeners.forEach((listener) => listener(discord))
+}
+const discordMessage = (channelId: string, id: string, authorName: string, content: string, isBot = false): DiscordMessage =>
+  ({ id, channelId, authorId: authorName, authorName, content, isBot, timestamp: new Date().toISOString() })
+const discordFails = () => presetName() === 'failed'
+
+type HestiaMetrics = Awaited<ReturnType<NonNullable<Window['electron']['hestiaSystemMetrics']>>>
+const GB = 1024 ** 3
+
+/** Normal: a fresh reading. Unknown: still waiting. Degraded: an old reading without sensors. Failed: the sample failed. */
+function hestiaMetrics(): Promise<HestiaMetrics> {
+  const preset = presetName()
+  if (preset === 'unknown') return new Promise(() => {})
+  const sampledAt = Date.now() - (preset === 'degraded' ? 3 * 60_000 : 0)
+  const wobble = (base: number) => Math.round(base + Math.random() * 8)
+  const reading: HestiaMetrics = {
+    success: true, sampledAt, platform: 'darwin', hostname: 'demo-mac', uptimeSeconds: 3 * 86400 + 4 * 3600,
+    bootTimeIso: new Date(sampledAt - (3 * 86400 + 4 * 3600) * 1000).toISOString(),
+    cpu: { model: 'Demo CPU', coreCount: 8, loadAverage: [2.1, 1.8, 1.6], totalPercent: wobble(22), cores: [38, 30, 25, 18, 12, 9, 6, 4].map((percent, index) => ({ index, percent: wobble(percent) })) },
+    memory: { totalBytes: 32 * GB, freeBytes: 18 * GB, usedBytes: 14 * GB, usedPercent: 43.75 },
+    disks: [{ filesystem: '/dev/disk3s1', sizeBytes: 500 * GB, usedBytes: 212 * GB, availableBytes: 288 * GB, usedPercent: 42.4, mount: '/' }],
+    network: [{ interfaceName: 'en0', address: '192.168.1.20', bytesIn: 2.4 * GB + Date.now() % 1_000_000, bytesOut: 0.6 * GB }],
+    topProcesses: [
+      { pid: 412, cpuPercent: wobble(18), memoryPercent: 4, command: 'ollama' },
+      { pid: 901, cpuPercent: wobble(9), memoryPercent: 2, command: 'node' },
+      { pid: 77, cpuPercent: wobble(3), memoryPercent: 1, command: 'Finder' },
+    ],
+    sensors: { available: true, detail: 'Demo sensor readings.', temperatures: [{ name: 'CPU', valueCelsius: 52 }], fans: [], power: [], current: [], voltage: [], battery: [] },
+  }
+  if (preset === 'degraded') reading.sensors = { ...reading.sensors, available: false, detail: 'Demo: iSMC is not installed.', temperatures: [] }
+  if (preset !== 'failed') return Promise.resolve(reading)
+  // As main sends a failed sample: zeros that are not readings.
+  return Promise.resolve({
+    ...reading, success: false, uptimeSeconds: 0, cpu: { model: 'unknown', coreCount: 0, loadAverage: [], totalPercent: 0, cores: [] },
+    memory: { totalBytes: 0, freeBytes: 0, usedBytes: 0, usedPercent: 0 }, disks: [], network: [], topProcesses: [],
+    sensors: { ...reading.sensors, available: false, detail: 'Sensor data unavailable.', temperatures: [] }, error: 'Demo: the system sample could not be taken.',
+  })
+}
+
+type CodingRuntime = NonNullable<Awaited<ReturnType<Window['electron']['codingRuntimeStatus']>>['status']>
+type AuditReport = NonNullable<Awaited<ReturnType<NonNullable<Window['electron']['auditRead']>>>['report']>
+type PlatformUpdates = Awaited<ReturnType<NonNullable<Window['electron']['platformUpdatesCheck']>>>
+
+/** Normal: local changes. Unknown: no repository. Degraded: behind, and the branch is open twice. Failed: git failed. */
+function codingRuntime(): CodingRuntime {
+  const repo: CodingRuntime = {
+    linkedWorkspacePath: '~/.openclaw/workspace', activeRepositoryPath: '~/arcOS', branch: 'feat/visual-screens', headShortSha: '128bada',
+    upstream: 'origin/feat/visual-screens', aheadCount: 2, behindCount: 0, worktreeCount: 1, stagedChanges: 1, unstagedChanges: 3,
+    untrackedFiles: 1, conflictCount: 0, dirty: true, staleBranch: false, mergeReadiness: 'pending_local_changes', branchCollision: false,
+    branchCollisionDetails: [], verificationCommands: ['npm run lint'], openClawControlUrl: null, environment: 'development', gitError: null,
+  }
+  const preset = presetName()
+  if (preset === 'unknown') return { ...repo, activeRepositoryPath: null, branch: null, headShortSha: null, upstream: null, aheadCount: 0, stagedChanges: 0, unstagedChanges: 0, untrackedFiles: 0, dirty: false, mergeReadiness: 'unknown', verificationCommands: [] }
+  if (preset === 'failed') return { ...repo, aheadCount: 0, stagedChanges: 0, unstagedChanges: 0, untrackedFiles: 0, dirty: false, mergeReadiness: 'unknown', gitError: 'git status --porcelain=v1: fatal: not a git repository (demo)' }
+  if (preset === 'degraded') {
+    return { ...repo, behindCount: 3, worktreeCount: 2, staleBranch: true, branchCollision: true, branchCollisionDetails: ['~/arcOS', '~/arcOS-review'] }
+  }
+  return repo
+}
+
+function auditReport(): AuditReport {
+  const runAt = new Date(Date.now() - 3 * 3_600_000).toISOString()
+  const pass = (name: string, summary: string) => ({ name, status: 'pass' as const, summary })
+  const checks: AuditReport['checks'] = [
+    pass('workspace_integrity', 'All 6 workspace files present'),
+    pass('service_health', 'All 3 services reachable'),
+    pass('chain_quality', 'All chain paths are optimal'),
+    pass('memory_freshness', 'Memory index 2.0h old (184 docs)'),
+    pass('fabric_pattern_coverage', '212 patterns available, required patterns present'),
+    pass('log_anomalies', '0 errors in last 24h (40 entries, 2 warnings)'),
+    pass('recovery_effectiveness', 'No recovery attempts'),
+  ]
+  if (presetName() === 'degraded') {
+    checks[3] = { name: 'memory_freshness', status: 'warn', summary: 'Memory index 30.0h old', recommendation: 'Trigger a memory ingest to refresh the index.' }
+  }
+  return { id: 'demo-audit', date: runAt.slice(0, 10), runAt, durationMs: 412, overall: checks.some((check) => check.status === 'warn') ? 'warn' : 'pass', checks }
+}
+
+function platformUpdates(): PlatformUpdates {
+  const checkedAt = new Date().toISOString()
+  const target = (id: PlatformUpdates['targets'][number]['id'], name: string, manual: string): PlatformUpdates['targets'][number] => ({
+    id, name, status: 'ok', installed: true, detail: `${name} found.`, manualCheck: `${manual} --version`, manualUpdate: `${manual} update`, lastChecked: checkedAt,
+  })
+  const targets = [target('openclaw', 'OpenClaw', 'openclaw'), target('fabric', 'Fabric', 'fabric'), target('pai', 'PAI', 'git -C ~/pai')]
+  if (presetName() === 'degraded') targets[2] = { ...targets[2], status: 'warning', detail: 'Demo: the path exists, but it is not a Git repository.' }
+  if (presetName() === 'failed') return { success: false, checkedAt, policy: 'check-only-manual-approval', targets: [], error: 'Demo: the update check could not run.' }
+  if (presetName() === 'unknown') targets[1] = { ...targets[1], status: 'unknown', installed: false, detail: 'Demo: the check timed out. Check again.' }
+  return { success: true, checkedAt, policy: 'check-only-manual-approval', targets }
+}
+
 export const fakeElectron: Window['electron'] = {
   platform: 'demo',
   getPlatform: async () => 'demo',
@@ -167,7 +290,6 @@ export const fakeElectron: Window['electron'] = {
         recommended_tier: 'ollama',
         should_use_fabric: useFabric,
         fabric_pattern: useFabric ? 'summarize' : null,
-        confidence: 0.9,
       },
     }
   },
@@ -208,15 +330,15 @@ export const fakeElectron: Window['electron'] = {
     runningServices.delete(name)
     return { success: true }
   },
-  codingRuntimeStatus: async () => ({
-    success: true,
-    status: {
-      linkedWorkspacePath: 'demo workspace', activeRepositoryPath: null, branch: 'demo', headShortSha: null, upstream: null,
-      aheadCount: 0, behindCount: 0, worktreeCount: 0, stagedChanges: 0, unstagedChanges: 0, untrackedFiles: 0, conflictCount: 0,
-      dirty: false, staleBranch: false, mergeReadiness: 'ready', branchCollision: false, branchCollisionDetails: [],
-      verificationCommands: [], openClawControlUrl: null, environment: 'development',
-    },
-  }),
+  codingRuntimeStatus: async () => ({ success: true, status: codingRuntime() }),
+  auditList: async () => presetName() === 'failed'
+    ? { success: false, error: 'Demo: the audit folder could not be read.' }
+    : { success: true, reports: presetName() === 'unknown' ? [] : [{ date: auditReport().date, filePath: 'demo-audit.json', overall: auditReport().overall }] },
+  auditRead: async () => ({ success: true, report: auditReport() }),
+  auditRun: async () => ({ success: true, report: auditReport() }),
+  auditOpenDir: ok,
+  platformUpdatesCheck: async () => platformUpdates(),
+  hestiaSystemMetrics: hestiaMetrics,
   openExternal: async () => {},
   openPath: unavailable,
 
@@ -288,6 +410,57 @@ export const fakeElectron: Window['electron'] = {
         return { success: true }
       },
     },
+  },
+
+  hookGetRegistry: async () => ({ success: true, hooks: DEMO_HOOKS.map((hook) => ({ ...hook, subscribedEvents: [...hook.subscribedEvents], active: true })) }),
+  hookGetRecent: async () => ({ success: true, events: hookEvents() }),
+  hookGetStats: async () => {
+    const events = hookEvents()
+    const failures = events.filter((event) => event.status === 'failed').length
+    return { success: true, stats: { totalEvents: events.length, byType: {}, byStatus: {}, recentFailures: failures } }
+  },
+  hookEmit: ok,
+  hookOnEvent: noEvents,
+
+  discordStatus: async () => ({ success: true, status: discord }),
+  discordConnect: async () => {
+    if (presetName() === 'degraded') return { success: false, error: 'Demo: Discord refused the bot token.' }
+    setDiscord({
+      ...DISCORD_SIGNED_OUT, state: 'connected', botUserId: 'demo-bot',
+      guilds: [{ id: 'g1', name: 'Demo Studio' }],
+      channels: [{ id: '101', name: 'general', type: 0, guildId: 'g1' }, { id: '102', name: 'builds', type: 0, guildId: 'g1' }],
+      projectMapping: { 101: 'arcos' }, monitoredChannels: ['101'],
+    })
+    return { success: true }
+  },
+  discordDisconnect: async () => {
+    setDiscord(DISCORD_SIGNED_OUT)
+    return { success: true }
+  },
+  discordChannelHistory: async (channelId) => ({
+    success: true,
+    messages: [discordMessage(channelId, '1', 'sam', 'Is the build green?'), discordMessage(channelId, '2', 'A.R.C.', 'Yes. All checks passed.', true)],
+  }),
+  discordSend: async (channelId, content) => {
+    if (discordFails()) return { success: false, error: 'Demo: the bot may not post in this channel.' }
+    const message = discordMessage(channelId, String(Date.now()), 'A.R.C.', content, true)
+    discordMessageListeners.forEach((listener) => listener({ message, projectName: discord.projectMapping[channelId] ?? channelId }))
+    return { success: true }
+  },
+  discordSaveConfig: async (config) => {
+    if (discordFails()) return { success: false, error: 'Demo: the settings file is read-only.' }
+    setDiscord({ ...discord, ...config })
+    return { success: true }
+  },
+  discordSubscribe: ok,
+  discordUnsubscribe: ok,
+  discordOnStatus: (callback) => {
+    discordListeners.add(callback)
+    return () => void discordListeners.delete(callback)
+  },
+  discordOnMessage: (callback) => {
+    discordMessageListeners.add(callback)
+    return () => void discordMessageListeners.delete(callback)
   },
 
   mcpCheckHealth: async () => ({ healthy: false, error: 'Not available in demo mode.' }),

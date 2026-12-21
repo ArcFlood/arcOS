@@ -22,6 +22,8 @@ export interface ToolRun {
 interface ToolExecutionStore {
   patterns: string[]
   loadingPatterns: boolean
+  /** True while `patterns` is the built-in list because Fabric did not return its own. */
+  patternsAreSample: boolean
   runs: ToolRun[]
   loadPatterns: () => Promise<void>
   runPattern: (pattern: string, input: string, conversationId?: string | null) => string | null
@@ -45,6 +47,7 @@ const MAX_RUNS = 30
 export const useToolExecutionStore = create<ToolExecutionStore>((set, get) => ({
   patterns: [],
   loadingPatterns: false,
+  patternsAreSample: false,
   runs: [],
 
   loadPatterns: async () => {
@@ -52,7 +55,7 @@ export const useToolExecutionStore = create<ToolExecutionStore>((set, get) => ({
     set({ loadingPatterns: true })
     try {
       const patterns = await listFabricPatterns()
-      set({ patterns: patterns.length > 0 ? patterns : FALLBACK_PATTERNS })
+      set({ patterns: patterns.length > 0 ? patterns : FALLBACK_PATTERNS, patternsAreSample: patterns.length === 0 })
       useTraceStore.getState().appendEntry({
         source: 'fabric',
         level: 'info',
@@ -63,7 +66,7 @@ export const useToolExecutionStore = create<ToolExecutionStore>((set, get) => ({
         entityLabel: 'fabric',
       })
     } catch (error) {
-      set({ patterns: FALLBACK_PATTERNS })
+      set({ patterns: FALLBACK_PATTERNS, patternsAreSample: true })
       useTraceStore.getState().appendEntry({
         source: 'fabric',
         level: 'warn',

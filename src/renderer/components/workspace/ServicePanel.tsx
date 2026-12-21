@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import ServiceCard from '../services/ServiceCard'
 import { useServiceStore, useServiceViews } from '../../stores/serviceStore'
 import { ToolRun, useToolExecutionStore } from '../../stores/toolExecutionStore'
@@ -12,25 +12,18 @@ const RUN_NAMES: Record<ToolRun['status'], string> = { running: 'Running', compl
 export default function ServicePanel({ onOpenSettings }: { onOpenSettings: () => void }) {
   const services = useServiceStore((s) => s.services)
   const checkAllServices = useServiceStore((s) => s.checkAllServices)
-  const dismissStopErrors = useServiceStore((s) => s.dismissStopErrors)
+  const checkNow = useServiceStore((s) => s.checkNow)
+  const checking = useServiceStore((s) => s.checking)
+  const checkError = useServiceStore((s) => s.checkError)
   const monitor = useServiceStore((s) => s.monitor)
   const views = useServiceViews()
   const runs = useToolExecutionStore((s) => s.runs)
   const abortRun = useToolExecutionStore((s) => s.abortRun)
   const clearRuns = useToolExecutionStore((s) => s.clearRuns)
-  const [checking, setChecking] = useState(false)
 
   useEffect(() => {
     checkAllServices().catch(() => {})
   }, [checkAllServices])
-
-  const checkNow = async () => {
-    setChecking(true)
-    dismissStopErrors()
-    void window.electron.watchdogSweep?.()
-    await checkAllServices().catch(() => {})
-    setChecking(false)
-  }
 
   return (
     <div className="space-y-3 p-3">
@@ -44,6 +37,12 @@ export default function ServicePanel({ onOpenSettings }: { onOpenSettings: () =>
           onClick={() => void checkNow()}
         />
       </div>
+      {checkError && (
+        <p className="flex items-start gap-1.5 break-words text-xs text-danger">
+          <StatusMark state="failed" />
+          <span>{checkError}</span>
+        </p>
+      )}
 
       <div className="arcos-fit-grid gap-2 [--fit:12rem]">
         {views.map((view) => (

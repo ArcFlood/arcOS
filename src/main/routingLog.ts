@@ -1,7 +1,7 @@
 /**
  * routingLog.ts — JSONL logger for every routing decision.
  *
- * Per PRD v2 FR-11: Every tier selection is logged with reason, confidence,
+ * Per PRD v2 FR-11: Every tier selection is logged with its reason
  * and whether the user overrode it. Stored at:
  *   ~/.noah-ai-hub/history/routing/YYYY-MM-DD_routing.jsonl
  *
@@ -18,7 +18,7 @@ export interface RoutingEntry {
   queryPreview: string       // First 50 chars of query
   chosenTier: string         // 'ollama' | 'haiku' | 'arc-sonnet' | 'arc-opus'
   reason: string             // Human-readable routing rationale
-  confidence: number         // 0-1, how confident the router was
+  confidence?: number        // only in old logs: it was a fixed number, not a measure, and is no longer written
   wasOverridden: boolean     // true if user manually changed the tier
   conversationId?: string
   estimatedCost?: number     // USD estimate before send
