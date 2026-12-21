@@ -45,6 +45,8 @@ export type HestiaSystemMetrics = {
   }>
   sensors: {
     available: boolean
+    /** Why there are no readings: iSMC is not installed, or it is installed but failed. Unset when readings arrived. */
+    reason?: 'missing' | 'error'
     detail: string
     temperatures: Array<{ name: string; valueCelsius: number }>
     fans: Array<{ name: string; rpm: number }>
@@ -66,6 +68,8 @@ type ISMCSensorEntry = {
 
 let previousCpuSnapshot: CpuTimingSnapshot[] | null = null
 let lastISMCError: string | null = null
+/** Set once any iSMC candidate started, so a failure is told apart from a missing install. */
+let ismcFound = false
 
 function bytesFromKilobytes(value: string): number {
   const parsed = Number.parseInt(value, 10)
@@ -88,9 +92,9 @@ function cpuUsagePercent(cpu: os.CpuInfo, index: number, previous: CpuTimingSnap
   return Math.max(0, Math.min(100, ((total - cpu.times.idle) / total) * 100))
 }
 
-async function runLocalCommand(command: string, args: string[], cwd?: string): Promise<{ success: boolean; stdout: string; error?: string }> {
+async function runLocalCommand(command: string, args: string[], cwd?: string): Promise<{ success: boolean; stdout: string; error?: string; code?: number | string | null }> {
   const result = await runCommandAsync(command, args, { cwd, timeoutMs: 5000 })
-  return { success: result.success, stdout: result.stdout, error: result.error || result.stderr || undefined }
+  return { success: result.success, stdout: result.stdout, error: result.error || result.stderr || undefined, code: result.code }
 }
 
 async function getDiskMetrics(): Promise<HestiaSystemMetrics['disks']> {
@@ -178,6 +182,8 @@ async function runISMC(command: 'temp' | 'fans' | 'power' | 'all', projectRoot: 
   const errors: string[] = []
   for (const candidate of candidates) {
     const result = await runLocalCommand(candidate, [command, '-o', 'json'], projectRoot)
+    if (result.code === 'ENOENT') continue
+    ismcFound = true
     if (!result.success || !result.stdout) {
       const message = result.error || result.stdout
       if (message) errors.push(`${path.basename(candidate)} ${command}: ${message}`)
@@ -190,12 +196,13 @@ async function runISMC(command: 'temp' | 'fans' | 'power' | 'all', projectRoot: 
       continue
     }
   }
-  lastISMCError = errors[errors.length - 1] ?? 'iSMC command not found.'
+  lastISMCError = errors[errors.length - 1] ?? lastISMCError
   return null
 }
 
 async function getISMCSensors(projectRoot: string): Promise<HestiaSystemMetrics['sensors']> {
   lastISMCError = null
+  ismcFound = false
   const all = await runISMC('all', projectRoot) as Record<string, Record<string, ISMCSensorEntry>> | null
   const temperatures = all?.Temperature ?? await runISMC('temp', projectRoot) as Record<string, ISMCSensorEntry> | null
   const fans = all?.Fans ?? await runISMC('fans', projectRoot) as Record<string, ISMCSensorEntry> | null
@@ -243,10 +250,11 @@ async function getISMCSensors(projectRoot: string): Promise<HestiaSystemMetrics[
     batteryReadings.length > 0
   return {
     available,
+    reason: available ? undefined : ismcFound ? 'error' : 'missing',
     detail: available
       ? 'Sensor data loaded from the local iSMC CLI backend.'
-      : lastISMCError
-        ? `iSMC is installed but unavailable: ${lastISMCError}`
+      : ismcFound
+        ? `iSMC is installed but unavailable: ${lastISMCError ?? 'it returned no readings.'}`
         : 'iSMC was not available as a built local binary or installed CLI. Build arcos/iSMC or install iSMC to enable sensor telemetry.',
     temperatures: temperatureReadings,
     fans: fanReadings,

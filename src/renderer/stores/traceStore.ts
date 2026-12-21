@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { StatusState } from '../components/visual/StatusMark'
+import type { StatusState } from '../components/visual/statusState'
 import { latestRequestEntries } from '../services/flowSteps'
 import { WorkspacePanelId } from '../workspace/types'
 

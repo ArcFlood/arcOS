@@ -277,3 +277,47 @@ it('lets a routine check pass over a service while it starts', async () => {
   await start
   expect(titles().filter((title) => title.startsWith('ARC-Memory'))).toEqual(['ARC-Memory started'])
 })
+
+describe('checkNow', () => {
+  it('flags the check while it runs, clears old stop errors and asks the monitor too', async () => {
+    const watchdogSweep = vi.fn(async () => ({ success: true }))
+    vi.stubGlobal('window', { electron: { ...electron, watchdogSweep } })
+    useServiceStore.getState().setServiceStatus('fabric', { failed: { action: 'stop', error: 'old' } })
+    const done = useServiceStore.getState().checkNow()
+    expect(useServiceStore.getState().checking).toBe(true)
+    await done
+    expect(useServiceStore.getState().checking).toBe(false)
+    expect(watchdogSweep).toHaveBeenCalled()
+    expect(useServiceStore.getState().getService('fabric')!.failed).toBeUndefined()
+    expect(useServiceStore.getState().checkError).toBeUndefined()
+  })
+
+  it('records a failed sweep, and a check that throws, instead of hiding them', async () => {
+    vi.stubGlobal('window', { electron: { ...electron, watchdogSweep: async () => ({ success: false, error: 'monitor down' }) } })
+    await useServiceStore.getState().checkNow()
+    expect(useServiceStore.getState().checkError).toMatch(/monitor down/)
+
+    vi.stubGlobal('window', { electron: { ...electron, watchdogSweep: async () => ({ success: true }) } })
+    useServiceStore.setState({ checkAllServices: async () => { throw new Error('IPC gone') } })
+    await useServiceStore.getState().checkNow()
+    expect(useServiceStore.getState().checking).toBe(false)
+    expect(useServiceStore.getState().checkError).toMatch(/IPC gone/)
+  })
+
+  it('records a sweep that throws, and clears the error once a check passes', async () => {
+    vi.stubGlobal('window', { electron: { ...electron, watchdogSweep: async () => { throw new Error('no handler') } } })
+    await useServiceStore.getState().checkNow()
+    expect(useServiceStore.getState().checkError).toMatch(/Monitor sweep failed: .*no handler/)
+
+    vi.stubGlobal('window', { electron: { ...electron, watchdogSweep: async () => ({ success: true }) } })
+    await useServiceStore.getState().checkNow()
+    expect(useServiceStore.getState().checkError).toBeUndefined()
+  })
+
+  it('runs once while a check is under way', async () => {
+    const checkAllServices = vi.fn(async () => {})
+    useServiceStore.setState({ checkAllServices })
+    await Promise.all([useServiceStore.getState().checkNow(), useServiceStore.getState().checkNow()])
+    expect(checkAllServices).toHaveBeenCalledTimes(1)
+  })
+})

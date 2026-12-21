@@ -38,7 +38,9 @@ type CodingRuntimePaths = {
 async function runGit(repoPath: string, args: string[]): Promise<string> {
   const result = await runCommandAsync('git', ['-C', repoPath, ...args], { timeoutMs: 5000 })
   if (!result.success) {
-    throw new Error(result.stderr.trim() || result.error || `git ${args.join(' ')} failed`)
+    const stderr = result.stderr.trim()
+    const reasons = [...new Set([stderr, result.error].filter(Boolean))]
+    throw new Error(reasons.length === 2 ? `${reasons[0]} (${reasons[1]})` : reasons[0] || `git ${args.join(' ')} failed`)
   }
   return result.stdout
 }
@@ -162,7 +164,8 @@ export async function getCodingRuntimeStatus(paths: CodingRuntimePaths): Promise
   const statusOutput = await checkedGit(['status', '--porcelain=v1'])
   const worktreeOutput = await checkedGit(['worktree', 'list', '--porcelain'])
   const statusLines = (statusOutput ?? '').split('\n').filter(Boolean)
-  const branch = await tryGit(repoPath, ['branch', '--show-current']) || null
+  // Empty output on success means a detached HEAD; a failure is kept as an error.
+  const branch = await checkedGit(['branch', '--show-current']) || null
   const headShortSha = await tryGit(repoPath, ['rev-parse', '--short', 'HEAD']) || null
   const upstream = await tryGit(repoPath, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}']) || null
 

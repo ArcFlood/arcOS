@@ -107,3 +107,42 @@ it('shows an unknown age, never NaN, for a report with an unreadable run time', 
   expect(age.getAttribute('aria-description')).toBe('Run time not recorded, took 412 ms')
   expect(document.body.textContent).not.toMatch(/NaN|Invalid Date/)
 })
+
+it('keeps Run audit focusable while it runs, says why it is off, and runs once', async () => {
+  const auditRun = vi.fn(() => new Promise<never>(() => {}))
+  electron({ auditList: vi.fn(async () => ({ success: true, reports: [] })), auditRun })
+  render(<AuditPanel />)
+  await screen.findByText('No reports yet')
+  fireEvent.click(screen.getByRole('button', { name: 'Run audit' }))
+  const running = screen.getByRole('button', { name: 'Running…' })
+  expect(running.hasAttribute('disabled')).toBe(false)
+  expect(running.getAttribute('aria-disabled')).toBe('true')
+  expect(running.getAttribute('aria-description')).toBe('Already running')
+  fireEvent.click(running)
+  expect(auditRun).toHaveBeenCalledTimes(1)
+})
+
+it('clears an old error after a good read, and never shows an old report as current after a failed one', async () => {
+  const auditRead = vi.fn(async () => ({ success: true, report: report() }))
+  electron({
+    auditList: vi.fn(async () => ({ success: true, reports: [
+      { date: '2026-12-20', filePath: '/audits/a1.json', overall: 'warn' as const },
+      { date: '2026-12-19', filePath: '/audits/a0.json', overall: 'pass' as const },
+    ] })),
+    auditRead,
+  })
+  render(<AuditPanel />)
+  const earlier = await screen.findByRole('button', { name: 'Report of 2026-12-19: Working' })
+  auditRead.mockResolvedValueOnce({ success: false, error: 'Bad JSON in a0.json' } as never)
+  await act(async () => fireEvent.click(earlier))
+  expect(screen.getByText('Bad JSON in a0.json')).toBeTruthy()
+  expect(screen.queryByRole('img', { name: /^Overall/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'workspace-files: Working' })).toBeNull()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Report of 2026-12-20: Working, with a problem' })))
+  expect(screen.queryByText('Bad JSON in a0.json')).toBeNull()
+  expect(screen.getByRole('button', { name: 'workspace-files: Working' })).toBeTruthy()
+  auditRead.mockRejectedValueOnce(new Error('disk gone'))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Report of 2026-12-19: Working' })))
+  expect(screen.getByText(/disk gone/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'workspace-files: Working' })).toBeNull()
+})

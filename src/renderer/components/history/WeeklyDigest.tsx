@@ -15,6 +15,7 @@ export default function WeeklyDigest({ onDismiss }: Props) {
   const conversations = useConversationStore((s) => s.conversations)
   /** null until read, and when the read fails */
   const [sessionCount, setSessionCount] = useState<number | null>(null)
+  const [sessionError, setSessionError] = useState<string | null>(null)
   const week = thisWeek()
 
   const spent = records.filter((r) => r.date >= week.day).reduce((sum, r) => sum + r.amount, 0)
@@ -26,7 +27,8 @@ export default function WeeklyDigest({ onDismiss }: Props) {
     // The list is newest first. 500 is the most the main process returns.
     window.electron.sessionList?.(500).then((r) => {
       if (r?.success) setSessionCount(r.sessions.filter((session) => session.date >= week.day).length)
-    }, () => {})
+      else setSessionError(r?.error ?? 'no reason given')
+    }, (error) => setSessionError(String(error)))
   }, [week.day])
 
   return (
@@ -60,6 +62,8 @@ export default function WeeklyDigest({ onDismiss }: Props) {
             </div>
           ))}
         </div>
+
+        {sessionError && <p className="text-xs text-text-muted mb-3">Sessions could not be read: {sessionError}</p>}
 
         {spent === 0 && (
           <p className="text-xs text-text-muted italic text-center mb-3">No API spending this week — all local!</p>

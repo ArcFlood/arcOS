@@ -128,7 +128,7 @@ export async function getMemoryStatus(): Promise<MemoryStatus> {
     const result = await window.electron.memoryStatus()
     if (!result.success) return statusCheckFailed(result.error ?? 'No reason given')
     return {
-      running: true,
+      running: result.running !== false,
       indexed_docs: result.indexed_docs ?? 0,
       indexed_chunks: result.indexed_chunks ?? 0,
       db_size_mb: result.db_size_mb ?? 0,

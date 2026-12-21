@@ -1,4 +1,4 @@
-import { StatusState } from '../components/visual/StatusMark'
+import type { StatusState } from '../components/visual/statusState'
 import { FlowStepId, StepResult, TraceEntry } from '../stores/traceStore'
 
 const STEPS: Array<{ id: FlowStepId; name: string }> = [

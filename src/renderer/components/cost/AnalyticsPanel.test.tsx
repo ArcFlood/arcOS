@@ -48,10 +48,10 @@ it('draws spend by model over 30 days, naming each paid model and keeping amount
   useCostStore.setState({ records: [record({ model: 'haiku', amount: 1 }), record({ model: 'arc-opus', amount: 3 }), record({ model: 'arc-sonnet', date: daysAgo(40), amount: 9 })] })
   render(<AnalyticsPanel />)
   const month = screen.getByRole('group', { name: '30 days' })
-  expect(month.textContent).toContain('haiku')
-  expect(month.textContent).toContain('arc-opus')
-  expect(month.textContent).not.toContain('arc-sonnet')
-  expect(month.getAttribute('aria-description')).toBe('Exact: $4.00. arc-opus $3.00; haiku $1.00')
+  expect(month.textContent).toContain('Haiku')
+  expect(month.textContent).toContain('Opus')
+  expect(month.textContent).not.toMatch(/arc-|A\.R\.C\./)
+  expect(month.getAttribute('aria-description')).toBe('Exact: $4.00. Opus $3.00; Haiku $1.00')
 })
 
 it('keeps the budget warning as text, with a mark', () => {

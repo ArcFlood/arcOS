@@ -201,3 +201,21 @@ describe('Task 37', () => {
     expect(await screen.findByText('Could not read the voice status.')).toBeTruthy()
   })
 })
+
+it('lets Escape reach an overlay opened over Settings, even with unsaved edits', () => {
+  const behind = vi.fn()
+  window.addEventListener('keydown', behind)
+  render(<SettingsPanel covered />)
+  fireEvent.change(screen.getByRole('combobox', { name: 'Mode' }), { target: { value: 'haiku' } })
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(behind).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText(/Escape again discards/)).toBeNull()
+  window.removeEventListener('keydown', behind)
+})
+
+it('says a plugin chooses its own model before the daily budget rule', () => {
+  render(<SettingsPanel />)
+  const about = screen.getByRole('button', { name: 'About Routing Policy' }).getAttribute('aria-description') ?? ''
+  expect(about).not.toMatch(/Once the daily budget is reached, every mode/)
+  expect(about).toMatch(/plugin.*daily budget/i)
+})

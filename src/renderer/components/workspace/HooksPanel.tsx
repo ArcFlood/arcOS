@@ -20,6 +20,7 @@ export default function HooksPanel() {
   const events = useHookStore((s) => s.events)
   const registeredHooks = useHookStore((s) => s.registeredHooks)
   const stats = useHookStore((s) => s.stats)
+  const logLoad = useHookStore((s) => s.logLoad)
   const clearEvents = useHookStore((s) => s.clearEvents)
   const startListening = useHookStore((s) => s.startListening)
 
@@ -46,9 +47,9 @@ export default function HooksPanel() {
         <Tooltip text="Hooks as ARCOS declares them. ARCOS does not check whether they run.">
           <button type="button" onClick={() => setTab('hooks')} aria-pressed={tab === 'hooks'} className={tabClass(tab === 'hooks')}>Declared</button>
         </Tooltip>
-        <Tooltip text={`Hook events ARCOS recorded: ${stats.totalEvents}`}>
-          <button type="button" onClick={() => setTab('log')} aria-pressed={tab === 'log'} aria-label={`Log, ${stats.totalEvents} events`} className={tabClass(tab === 'log')}>
-            Log <span className="tabular-nums text-text-muted">{stats.totalEvents}</span>
+        <Tooltip text={logLoad.state === 'ok' ? `Hook events ARCOS recorded: ${stats.totalEvents}` : logLoad.state === 'loading' ? 'Reading the hook log' : `Could not read the hook log: ${logLoad.error}`}>
+          <button type="button" onClick={() => setTab('log')} aria-pressed={tab === 'log'} aria-label={logLoad.state === 'ok' ? `Log, ${stats.totalEvents} events` : logLoad.state === 'loading' ? 'Log, loading' : 'Log, not read'} className={tabClass(tab === 'log')}>
+            Log {logLoad.state === 'ok' ? <span className="tabular-nums text-text-muted">{stats.totalEvents}</span> : <StatusMark state={logLoad.state === 'loading' ? 'busy' : 'failed'} label="" />}
           </button>
         </Tooltip>
         {stats.recentFailures > 0 && (
@@ -99,8 +100,14 @@ export default function HooksPanel() {
           </div>
 
           <ol aria-label="Hook events" className="flex-1 space-y-1 overflow-y-auto px-2 py-2">
+            {logLoad.state === 'failed' && (
+              <li className="flex items-center gap-1.5 text-danger"><StatusMark state="failed" />Could not read the hook log: {logLoad.error}</li>
+            )}
             {filtered.length === 0 ? (
-              <li className="text-text-muted">{events.length === 0 ? 'No events yet' : 'No matches'}</li>
+              events.length > 0 ? <li className="text-text-muted">No matches</li>
+                : logLoad.state === 'failed' ? null
+                : logLoad.state === 'loading' ? <li className="flex items-center gap-1.5 text-text-muted"><StatusMark state="busy" label="" />Loading events</li>
+                : <li className="text-text-muted">No events yet</li>
             ) : (
               [...filtered].reverse().map((event) => <HookEventRow key={event.id} event={event} />)
             )}

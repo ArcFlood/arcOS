@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import MemoryWorkspacePanel from './MemoryWorkspacePanel'
 import { useTraceStore } from '../../stores/traceStore'
@@ -129,6 +129,14 @@ it('draws a running index as in progress, never as working', async () => {
   expect(screen.queryByRole('img', { name: 'Working' })).toBeNull()
 })
 
+it('draws an offline service as off, never in progress, even with a stale index flag', async () => {
+  electron({ memoryStatus: async () => ({ success: true, running: false, indexed_docs: 3, indexed_chunks: 9, db_size_mb: 1, ingest_running: true }) })
+  render(<MemoryWorkspacePanel />)
+  expect(await screen.findByText(/Offline/)).toBeTruthy()
+  expect(screen.getByRole('img', { name: 'Not running' })).toBeTruthy()
+  expect(screen.queryByRole('img', { name: 'In progress' })).toBeNull()
+})
+
 it('shows Indexing while a re-index call runs, then its error with a failed mark', async () => {
   let answer: (value: object) => void = () => {}
   electron({ memoryIngest: () => new Promise((resolve) => { answer = resolve }) })
@@ -157,4 +165,88 @@ it('shows a failed hygiene scan', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Scan' }))
   expect(await screen.findByText('vault locked')).toBeTruthy()
   expect(screen.getByRole('img', { name: 'Failed' })).toBeTruthy()
+})
+
+it('polls the status while an index runs, so Re-index unlocks when it ends, and stops polling on unmount', async () => {
+  vi.useFakeTimers()
+  try {
+    let running = true
+    const memoryStatus = vi.fn(async () => ({ success: true, indexed_docs: 3, indexed_chunks: 9, db_size_mb: 1, ingest_running: running }))
+    electron({ memoryStatus })
+    const { unmount } = render(<MemoryWorkspacePanel />)
+    await act(async () => {})
+    expect(screen.getByText('Indexing')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Re-index' }).getAttribute('aria-disabled')).toBe('true')
+    running = false
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+    expect(screen.queryByText('Indexing')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Re-index' }).getAttribute('aria-disabled')).toBeNull()
+    const calls = memoryStatus.mock.calls.length
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000) })
+    expect(memoryStatus.mock.calls.length).toBe(calls)
+    running = true
+    unmount()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(memoryStatus.mock.calls.length).toBe(calls)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('keeps Search, Scan and Move to Trash focusable when off, with a tooltip that says why', async () => {
+  const memoryQuery = vi.fn(async () => ({ success: true, chunks: [], citations: [], query_time_ms: 3, total_results: 0 }))
+  let scanned: (value: object) => void = () => {}
+  electron({ memoryQuery, memoryHygieneScan: () => new Promise((resolve) => { scanned = resolve }) })
+  render(<MemoryWorkspacePanel />)
+  await screen.findByRole('img', { name: 'Working' })
+
+  const searchButton = screen.getByRole('button', { name: 'Search' })
+  expect(searchButton.hasAttribute('disabled')).toBe(false)
+  expect(searchButton.getAttribute('aria-disabled')).toBe('true')
+  expect(searchButton.getAttribute('aria-description')).toBe('Type a search first')
+  fireEvent.click(searchButton)
+  expect(memoryQuery).not.toHaveBeenCalled()
+
+  const trash = screen.getByRole('button', { name: /Move to Trash/ })
+  expect(trash.hasAttribute('disabled')).toBe(false)
+  expect(trash.getAttribute('aria-disabled')).toBe('true')
+  expect(trash.getAttribute('aria-description')).toBe('Select files first')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Scan' }))
+  const scanning = screen.getByRole('button', { name: 'Scanning' })
+  expect(scanning.hasAttribute('disabled')).toBe(false)
+  expect(scanning.getAttribute('aria-disabled')).toBe('true')
+  expect(scanning.getAttribute('aria-description')).toBe('Already running')
+  await act(async () => scanned({ success: true, candidates: [] }))
+})
+
+it('runs Search, Scan and Move to Trash once when clicked again while they run', async () => {
+  const pending = <T,>() => { let done: (value: T) => void = () => {}; return { promise: new Promise<T>((resolve) => { done = resolve }), done: (value: T) => done(value) } }
+  const query = pending<object>()
+  const scan = pending<object>()
+  const trash = pending<object>()
+  const memoryQuery = vi.fn(() => query.promise)
+  const memoryHygieneScan = vi.fn(() => scan.promise)
+  const memoryHygieneDelete = vi.fn(() => trash.promise)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  electron({ memoryQuery, memoryHygieneScan, memoryHygieneDelete })
+  render(<MemoryWorkspacePanel />)
+  await screen.findByRole('img', { name: 'Working' })
+
+  search('notes')
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  expect(memoryQuery).toHaveBeenCalledTimes(1)
+  await act(async () => query.done({ success: true, chunks: [], citations: [], query_time_ms: 3, total_results: 0 }))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Scan' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Scanning' }))
+  expect(memoryHygieneScan).toHaveBeenCalledTimes(1)
+  const candidate = { id: 'a', title: 'a', filePath: '/vault/a.md', source: 'vault', reason: 'empty', sizeBytes: 0, preview: '', modifiedAt: '2026-12-01T10:00:00Z' }
+  await act(async () => scan.done({ success: true, candidates: [candidate] }))
+
+  fireEvent.click(screen.getByRole('button', { name: /Move to Trash/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Moving' }))
+  expect(memoryHygieneDelete).toHaveBeenCalledTimes(1)
+  await act(async () => trash.done({ success: true, deleted: ['/vault/a.md'] }))
+  confirm.mockRestore()
 })

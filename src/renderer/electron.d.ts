@@ -338,7 +338,7 @@ declare global {
         dateAfter?: string
       }) => Promise<MemoryQueryResponse>
       memoryIngest: (force?: boolean) => Promise<{ success: boolean; status?: string; message?: string; error?: string }>
-      memoryStatus: () => Promise<{ success: boolean; indexed_docs?: number; indexed_chunks?: number; db_size_mb?: number; last_indexed?: string; ingest_running?: boolean; error?: string }>
+      memoryStatus: () => Promise<{ success: boolean; indexed_docs?: number; indexed_chunks?: number; db_size_mb?: number; last_indexed?: string; ingest_running?: boolean; running?: boolean; error?: string }>
       memoryVaultWrite: (params: {
         conversationId: string
         title: string
@@ -604,6 +604,8 @@ type HestiaSystemMetrics = {
   }>
   sensors: {
     available: boolean
+    /** Why there are no readings: iSMC is not installed, or it is installed but failed. Unset when readings arrived. */
+    reason?: 'missing' | 'error'
     detail: string
     temperatures: Array<{ name: string; valueCelsius: number }>
     fans: Array<{ name: string; rpm: number }>

@@ -3,6 +3,7 @@ import { useConversationStore } from '../../stores/conversationStore'
 import { useCostStore } from '../../stores/costStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { formatCurrency, formatCurrencyExact } from '../../utils/formatCurrency'
+import { TIER_LABELS } from '../../utils/routing'
 import Gauge from '../visual/Gauge'
 import IconButton from '../visual/IconButton'
 import { Download } from '../visual/icons'
@@ -47,6 +48,7 @@ export default function AnalyticsPanel() {
   const days = getRecordsByDay(7)
   const busiestDay = Math.max(...days.map((day) => day.amount))
   const models = Object.entries(getRecordsByTier(30)).filter(([, amount]) => amount > 0).sort(([, a], [, b]) => b - a)
+    .map(([tier, amount]) => [TIER_LABELS[tier as keyof typeof TIER_LABELS], amount] as const)
 
   const totalMessages = conversations.reduce((sum, conversation) => (
     sum + conversation.messages.filter((message) => message.role !== 'system').length

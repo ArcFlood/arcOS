@@ -16,10 +16,10 @@ export default function HealthStrip({ onOpenSettings }: { onOpenSettings: () => 
   const views = useServiceViews()
   const services = useServiceStore((s) => s.services)
   const monitor = useServiceStore((s) => s.monitor)
-  const checkAllServices = useServiceStore((s) => s.checkAllServices)
-  const dismissStopErrors = useServiceStore((s) => s.dismissStopErrors)
+  const checkNow = useServiceStore((s) => s.checkNow)
+  const checking = useServiceStore((s) => s.checking)
+  const checkError = useServiceStore((s) => s.checkError)
   const [openId, setOpenId] = useState<string | null>(null)
-  const [checking, setChecking] = useState(false)
   const rootRef = useRef<HTMLUListElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
 
@@ -34,8 +34,14 @@ export default function HealthStrip({ onOpenSettings }: { onOpenSettings: () => 
     const onPointerDown = (event: MouseEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpenId(null)
     }
+    // Its place was measured for the old window size.
+    const onResize = () => setOpenId(null)
     window.addEventListener('mousedown', onPointerDown)
-    return () => window.removeEventListener('mousedown', onPointerDown)
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('resize', onResize)
+    }
   }, [openId])
 
   // Fixed and kept inside the window, so neither the bar nor the window edge cuts it off.
@@ -47,14 +53,6 @@ export default function HealthStrip({ onOpenSettings }: { onOpenSettings: () => 
     popover.style.left = `${Math.max(MARGIN, Math.min(anchor.left, window.innerWidth - width - MARGIN))}px`
     popover.style.top = `${anchor.bottom + MARGIN}px`
   }, [openId])
-
-  const checkNow = async () => {
-    setChecking(true)
-    dismissStopErrors()
-    void window.electron?.watchdogSweep?.()
-    await checkAllServices().catch(() => {})
-    setChecking(false)
-  }
 
   return (
     <ul
@@ -122,6 +120,12 @@ export default function HealthStrip({ onOpenSettings }: { onOpenSettings: () => 
                     onClick={() => void checkNow()}
                   />
                 </div>
+                {checkError && (
+                  <p className="flex items-start gap-1.5 break-words px-1 text-xs text-danger">
+                    <StatusMark state="failed" />
+                    <span>{checkError}</span>
+                  </p>
+                )}
               </div>
             )}
           </li>

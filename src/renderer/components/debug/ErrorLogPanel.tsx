@@ -5,14 +5,14 @@
  * Accessible via Help menu → "Error Log" or keyboard shortcut Cmd+Shift+L.
  */
 
-const LOG_FILE = '~/.noah-ai-hub/logs/arcos.log'
-
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { scrollBehavior } from '../../utils/motion'
 import IconButton from '../visual/IconButton'
 import { Bug, Check, Copy, FileText, Info, RefreshCw, X } from '../visual/icons'
 import StatusMark from '../visual/StatusMark'
 import Tooltip from '../visual/Tooltip'
+
+const LOG_FILE = '~/.noah-ai-hub/logs/arcos.log'
 
 type LogCategory =
   | 'prompt_delivery' | 'trust_gate' | 'compile' | 'plugin_startup'

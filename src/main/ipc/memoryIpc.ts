@@ -96,7 +96,12 @@ export function registerMemoryIpc(
       if (!res.ok) return { success: false, error: `HTTP ${res.status}` }
       const data = await res.json()
       return { success: true, ...data }
-    } catch (e) { return { success: false, error: String(e) } }
+    } catch (e) {
+      const code = (e as { cause?: { code?: unknown } }).cause?.code
+      // Nothing listens on the port: the service is stopped, which is a known answer, not a failed check.
+      if (code === 'ECONNREFUSED') return { success: true, running: false }
+      return { success: false, error: code ? `${String(e)} (${String(code)})` : String(e) }
+    }
   })
 
   ipcMain.handle('memory:hygiene-scan', () => {

@@ -14,7 +14,7 @@ const event = (fields: Partial<HookEvent>): HookEvent => ({
 beforeEach(() => {
   Object.assign(window, { electron: { openPath: vi.fn(async () => ({ success: true })) } })
   useHookStore.setState({
-    events: [], registeredHooks: [hook], registryLoad: { state: 'ok' }, stats: { totalEvents: 3, byType: {}, byStatus: {}, recentFailures: 0 },
+    events: [], registeredHooks: [hook], registryLoad: { state: 'ok' }, logLoad: { state: 'ok' }, stats: { totalEvents: 3, byType: {}, byStatus: {}, recentFailures: 0 },
     startListening: vi.fn(() => () => {}),
   })
 })
@@ -118,4 +118,22 @@ it('says None declared only after the registry was read', () => {
   useHookStore.setState({ registeredHooks: [] })
   render(<HooksPanel />)
   expect(screen.getByText('None declared')).toBeTruthy()
+})
+
+it('shows a failed hook log read as failed, never as Log 0 or No events yet', () => {
+  useHookStore.setState({ logLoad: { state: 'failed', error: 'hooks.jsonl is locked' }, stats: { totalEvents: 0, byType: {}, byStatus: {}, recentFailures: 0 } })
+  render(<HooksPanel />)
+  const log = screen.getByRole('button', { name: 'Log, not read' })
+  expect(log.textContent).not.toMatch(/0/)
+  act(() => fireEvent.click(log))
+  expect(screen.getByText(/Could not read the hook log: hooks\.jsonl is locked/)).toBeTruthy()
+  expect(screen.queryByText('No events yet')).toBeNull()
+})
+
+it('shows a hook log still loading as loading, never as Log 0', () => {
+  useHookStore.setState({ logLoad: { state: 'loading' }, stats: { totalEvents: 0, byType: {}, byStatus: {}, recentFailures: 0 } })
+  render(<HooksPanel />)
+  act(() => fireEvent.click(screen.getByRole('button', { name: 'Log, loading' })))
+  expect(screen.getByText('Loading events').querySelector('[data-state]')!.getAttribute('data-state')).toBe('busy')
+  expect(screen.queryByText('No events yet')).toBeNull()
 })

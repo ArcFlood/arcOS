@@ -28,7 +28,7 @@ const TAB_LABELS: Array<{ id: Tab; label: string; kicker: string; icon: LucideIc
   { id: 'about', label: 'About', kicker: 'Version and reference', icon: Info },
 ]
 
-const ROUTING_ABOUT = 'Auto picks a model for each request from its length and content. Cost first leans on the local model and Haiku, Quality first on Sonnet. Once the daily budget is reached, every mode uses the local model.'
+const ROUTING_ABOUT = 'Auto picks a model for each request from its length and content. Cost first leans on the local model and Haiku, Quality first on Sonnet. An active plugin\'s own model comes first. Otherwise, once the daily budget is reached, every mode uses the local model.'
 
 const PERMISSION_TEXT: Record<PermissionPolicy, string> = {
   readonly: 'Read Only blocks ARCOS write-back/export actions.',
@@ -142,7 +142,8 @@ function shortcutLabel(shortcut?: string): string {
     .join('')
 }
 
-export default function SettingsPanel() {
+/** `covered` is true while another overlay is open over Settings, so its Escape is left to that overlay. */
+export default function SettingsPanel({ covered = false }: { covered?: boolean }) {
   const { settings, updateSettings, closeSettingsPanel, resetToDefaults } = useSettingsStore()
   const availableModels = useServiceStore((s) => s.availableOllamaModels)
   const fetchOllamaModels = useServiceStore((s) => s.fetchOllamaModels)
@@ -173,7 +174,7 @@ export default function SettingsPanel() {
   // Unsaved edits survive one Escape. On document and bubbling, so an open tooltip (window, capturing) and a shortcut
   // field take Escape first, and the Escape that closes Settings (window, bubbling) comes after this.
   useEffect(() => {
-    if (!dirty || escapeWarned) return
+    if (!dirty || escapeWarned || covered) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.stopPropagation()
@@ -181,7 +182,7 @@ export default function SettingsPanel() {
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [dirty, escapeWarned])
+  }, [dirty, escapeWarned, covered])
 
   useEffect(() => {
     if (activeTab !== 'models') return

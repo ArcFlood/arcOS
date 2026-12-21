@@ -32,8 +32,8 @@ module.exports = {
     }],
   },
   overrides: [{
-    // Every screen is converted to visuals: no title attributes and no window breakpoints anywhere in components.
-    files: ['src/renderer/components/**/*.tsx'],
+    // Every screen is converted to visuals: no title attributes and no window breakpoints anywhere in the renderer.
+    files: ['src/renderer/**/*.tsx'],
     rules: {
       'no-restricted-syntax': ['error', noWindowBreakpoints, noTitleAttribute],
     },

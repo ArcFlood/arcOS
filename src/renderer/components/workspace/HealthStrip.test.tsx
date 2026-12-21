@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import HealthStrip from './HealthStrip'
 import { useServiceStore } from '../../stores/serviceStore'
@@ -18,7 +18,7 @@ const checkAllServices = vi.fn(async () => {})
 
 beforeEach(() => {
   vi.clearAllMocks()
-  useServiceStore.setState({ services, monitor: null, voice: { key: false, voiceId: false }, availableOllamaModels: [], modelListError: undefined, startService, stopService, checkAllServices })
+  useServiceStore.setState({ services, monitor: null, voice: { key: false, voiceId: false }, availableOllamaModels: [], modelListError: undefined, startService, stopService, checkAllServices, checking: false, checkError: undefined })
   useSettingsStore.setState({ hasApiKey: true })
 })
 
@@ -152,4 +152,21 @@ it('keeps every control out of the window drag area, so hover and clicks work in
   for (const control of screen.getAllByRole('button')) {
     expect(control.closest('.titlebar-drag, .titlebar-no-drag')!.classList.contains('titlebar-no-drag')).toBe(true)
   }
+})
+
+it('shows a failed check in the popover, from the same store action the Services panel uses', async () => {
+  Object.assign(window, { electron: { watchdogSweep: vi.fn(async () => ({ success: false, error: 'monitor down' })) } })
+  strip()
+  open(/^Fabric:/)
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Check now' })))
+  const popover = screen.getByRole('dialog', { name: 'Fabric' })
+  expect(within(popover).getByText(/monitor down/)).toBeTruthy()
+  expect(within(popover).getByRole('img', { name: 'Failed' })).toBeTruthy()
+})
+
+it('closes on a window resize, so it never sits where its service used to be', () => {
+  strip()
+  open(/^Fabric:/)
+  act(() => { window.dispatchEvent(new Event('resize')) })
+  expect(screen.queryByRole('dialog')).toBeNull()
 })

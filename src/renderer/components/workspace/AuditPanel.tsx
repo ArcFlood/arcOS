@@ -37,11 +37,17 @@ export default function AuditPanel() {
   const read = useCallback(async (filePath: string) => {
     try {
       const result = await window.electron.auditRead?.(filePath)
-      if (result?.success && result.report) setReport(result.report)
-      else setError(result?.error ?? 'Could not read the audit report.')
+      if (result?.success && result.report) {
+        setReport(result.report)
+        setError(null)
+        return
+      }
+      setError(result?.error ?? 'Could not read the audit report.')
     } catch (e) {
       setError(String(e))
     }
+    // An old report left on screen would read as the one that failed.
+    setReport(null)
   }, [])
 
   const loadLatest = useCallback(async () => {
@@ -63,6 +69,7 @@ export default function AuditPanel() {
   }, [loadLatest])
 
   const handleRunAudit = async () => {
+    if (running) return
     setRunning(true)
     setError(null)
     try {
@@ -92,12 +99,12 @@ export default function AuditPanel() {
         )}
         <div className="ml-auto flex gap-1.5">
           <IconButton icon={FolderOpen} label="Open the audit folder" onClick={() => void window.electron.auditOpenDir?.()} />
-          <Tooltip text="Run the workspace integrity and chain quality checks now">
+          <Tooltip text={running ? 'Already running' : 'Run the workspace integrity and chain quality checks now'}>
             <button
               type="button"
               onClick={() => void handleRunAudit()}
-              disabled={running}
-              className="arcos-action-primary rounded px-2 py-0.5 text-xs disabled:opacity-50"
+              aria-disabled={running || undefined}
+              className={`arcos-action-primary rounded px-2 py-0.5 text-xs ${running ? 'cursor-not-allowed opacity-50' : ''}`}
             >
               {running ? 'Running…' : 'Run audit'}
             </button>

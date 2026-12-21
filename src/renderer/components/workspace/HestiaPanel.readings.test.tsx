@@ -141,8 +141,17 @@ describe('Hestia marks', () => {
     expect(screen.getByRole('img', { name: /old reading/i }).getAttribute('data-state')).toBe('warning')
   })
 
-  it('draws missing sensors as failed, not as off', async () => {
-    await show(async () => reading({ sensors: { ...reading().sensors, available: false, detail: 'iSMC is not installed.', temperatures: [] } }))
+  it('draws failing sensors as failed, not as off', async () => {
+    await show(async () => reading({ sensors: { ...reading().sensors, available: false, reason: 'error', detail: 'iSMC is installed but unavailable: SMC open failed', temperatures: [] } }))
     expect(within(widget('sensors')).getByRole('img', { name: /failed/i }).getAttribute('data-state')).toBe('failed')
+    expect(within(widget('sensors')).getByText(/SMC open failed/)).toBeTruthy()
+  })
+
+  it('draws sensors that are not installed as needing setup, not as failed', async () => {
+    await show(async () => reading({ sensors: { ...reading().sensors, available: false, reason: 'missing', detail: 'iSMC is not installed.', temperatures: [] } }))
+    const mark = within(widget('sensors')).getByRole('img', { name: 'Sensors need setup' })
+    expect(mark.getAttribute('data-state')).toBe('setup')
+    expect(within(widget('sensors')).queryByRole('img', { name: /failed/i })).toBeNull()
+    expect(within(widget('sensors')).getByText('iSMC is not installed.')).toBeTruthy()
   })
 })

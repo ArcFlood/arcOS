@@ -57,11 +57,12 @@ it('shows under a cent as under a cent, with the exact amount in the tooltip', (
 })
 
 it('shows a dash, not 0, when the session count could not be read', async () => {
-  sessionList.mockResolvedValueOnce({ success: false, sessions: [] })
+  sessionList.mockResolvedValueOnce({ success: false, sessions: [], error: 'EACCES: sessions folder' } as never)
   render(<WeeklyDigest onDismiss={() => {}} />)
   await act(async () => {})
   expect(sessionList).toHaveBeenCalled()
   expect(within(card('Sessions')).getByText('—')).toBeTruthy()
+  expect(screen.getByText('Sessions could not be read: EACCES: sessions folder')).toBeTruthy()
 })
 
 it('shows a dash, not 0, when the session read throws', async () => {
@@ -69,6 +70,7 @@ it('shows a dash, not 0, when the session read throws', async () => {
   render(<WeeklyDigest onDismiss={() => {}} />)
   await act(async () => {})
   expect(within(card('Sessions')).getByText('—')).toBeTruthy()
+  expect(screen.getByText('Sessions could not be read: Error: gone')).toBeTruthy()
 })
 
 it('counts a message sent at Monday midnight as this week', () => {

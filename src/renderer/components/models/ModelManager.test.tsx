@@ -23,7 +23,9 @@ beforeEach(() => {
     },
   })
   useServiceStore.setState({
-    getService: () => ({ name: 'ollama', displayName: 'Ollama', running: true }),
+    services: [ollama({ running: true })],
+    monitor: null,
+    modelListError: undefined,
     availableOllamaModels: ['qwen3:14b', 'mistral:7b'],
     availableOllamaModelDetails: [{ name: 'qwen3:14b', sizeBytes: 9 * 1024 ** 3 } as never],
     fetchOllamaModels: vi.fn(async () => []),
@@ -31,6 +33,10 @@ beforeEach(() => {
   } as never)
   useSettingsStore.setState({ settings: { ...useSettingsStore.getState().settings, ollamaModel: 'qwen3:14b' } })
 })
+
+function ollama(fields: object) {
+  return { name: 'ollama', displayName: 'Ollama', running: null, ...fields }
+}
 
 const pull = async (name = 'llama3.2:3b') => {
   render(<ModelManager />)
@@ -93,16 +99,30 @@ it('marks the model in use once, with its size, and uses no title attributes', (
 })
 
 it('does not call Ollama off before a check has found out', () => {
-  useServiceStore.setState({ getService: () => ({ name: 'ollama', displayName: 'Ollama', running: null }) } as never)
+  useServiceStore.setState({ services: [ollama({ running: null })] } as never)
   const { unmount } = render(<ModelManager />)
   expect(screen.getByRole('img', { name: 'Not checked' })).toBeTruthy()
   expect(screen.queryByText(/Start Ollama/)).toBeNull()
   unmount()
 
-  useServiceStore.setState({ getService: () => ({ name: 'ollama', displayName: 'Ollama', running: false }) } as never)
+  useServiceStore.setState({ services: [ollama({ running: false })] } as never)
   render(<ModelManager />)
   expect(screen.getByRole('img', { name: 'Not running' })).toBeTruthy()
-  expect(screen.getByText('Start Ollama to manage local models')).toBeTruthy()
+  expect(screen.getByText(/Start Ollama to manage local models/)).toBeTruthy()
+})
+
+it.each([
+  ['a check that could not run', { running: null, checkedAt: 1, problem: 'spawn ollama ENOENT' }, 'Not checked', /The check could not run: spawn ollama ENOENT/],
+  ['a failed start', { running: false, failed: { action: 'start', error: 'port 11434 in use' } }, 'Failed', /port 11434 in use/],
+  ['Ollama needing setup', { running: false, needsSetup: true, problem: 'Install Ollama first' }, 'Needs setup', /Install Ollama first/],
+  ['Ollama starting', { running: false, action: 'starting' }, 'In progress', /Starting/],
+])('shows %s with its own mark and the reason, never as not checked yet', (_name, fields, mark, detail) => {
+  useServiceStore.setState({ services: [ollama(fields)] } as never)
+  render(<ModelManager />)
+  expect(screen.getByRole('img', { name: mark })).toBeTruthy()
+  expect(screen.getByText(detail)).toBeTruthy()
+  expect(screen.queryByText(/has not been checked yet/)).toBeNull()
+  expect(screen.queryByRole('textbox', { name: 'Model to download' })).toBeNull()
 })
 
 it('lets a failed download be dismissed and tried again', async () => {

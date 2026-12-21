@@ -35,9 +35,16 @@ export default function MemoryWorkspacePanel() {
     setTimeout(() => inputRef.current?.focus(), 80)
   }, [loadStatus])
 
+  // An index run ends on the server, so poll until it reports done.
+  useEffect(() => {
+    if (!status?.ingest_running) return
+    const timer = setInterval(() => { loadStatus().catch(() => {}) }, 3000)
+    return () => clearInterval(timer)
+  }, [status?.ingest_running, loadStatus])
+
   const handleSearch = async () => {
     const nextQuery = query.trim()
-    if (!nextQuery) return
+    if (!nextQuery || searching) return
     setSearching(true)
     setError(null)
     const res = await searchMemory(nextQuery, { limit: 20 })
@@ -94,6 +101,7 @@ export default function MemoryWorkspacePanel() {
   }
 
   const handleHygieneScan = async () => {
+    if (hygieneScanning || hygieneDeleting) return
     setHygieneScanning(true)
     setError(null)
     const res = await scanMemoryHygiene()
@@ -115,7 +123,7 @@ export default function MemoryWorkspacePanel() {
   }
 
   const handleHygieneDelete = async () => {
-    if (selectedHygienePaths.length === 0) return
+    if (hygieneDeleting || selectedHygienePaths.length === 0) return
     const confirmed = window.confirm(`Move ${selectedHygienePaths.length} selected low-value memory file${selectedHygienePaths.length === 1 ? '' : 's'} to Trash?`)
     if (!confirmed) return
     setHygieneDeleting(true)
@@ -138,6 +146,10 @@ export default function MemoryWorkspacePanel() {
     })
   }
 
+  const searchOff = searching ? 'Already running' : !query.trim() ? 'Type a search first' : undefined
+  const scanOff = hygieneScanning ? 'Already running' : hygieneDeleting ? 'Wait for the move to Trash to finish' : undefined
+  const trashOff = hygieneDeleting ? 'Already running' : selectedHygienePaths.length === 0 ? 'Select files first' : undefined
+
   return (
     <div className="space-y-4 p-4">
       <section className="arcos-subpanel rounded-xl p-3">
@@ -154,11 +166,11 @@ export default function MemoryWorkspacePanel() {
               className="arcos-input min-w-0 flex-[1_1_10rem] rounded-md px-3 py-2 text-sm"
             />
           </Tooltip>
-          <Tooltip text="Search the memory index">
+          <Tooltip text={searchOff ?? 'Search the memory index'}>
             <button
               onClick={handleSearch}
-              disabled={searching || !query.trim()}
-              className="arcos-action-primary rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-wider disabled:opacity-40"
+              aria-disabled={searchOff ? true : undefined}
+              className={`arcos-action-primary rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-wider ${searchOff ? 'cursor-not-allowed opacity-40' : ''}`}
             >
               Search
             </button>
@@ -206,20 +218,20 @@ export default function MemoryWorkspacePanel() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p className="arcos-kicker">Memory Hygiene</p>
           <div className="flex flex-wrap gap-2">
-            <Tooltip text="Finds empty, under-1KB, duplicate or placeholder memory files">
+            <Tooltip text={scanOff ?? 'Finds empty, under-1KB, duplicate or placeholder memory files'}>
               <button
                 onClick={handleHygieneScan}
-                disabled={hygieneScanning || hygieneDeleting}
-                className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider disabled:opacity-40"
+                aria-disabled={scanOff ? true : undefined}
+                className={`arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider ${scanOff ? 'cursor-not-allowed opacity-40' : ''}`}
               >
                 {hygieneScanning ? 'Scanning' : 'Scan'}
               </button>
             </Tooltip>
-            <Tooltip text="Moves the selected files to Trash, after you confirm">
+            <Tooltip text={trashOff ?? 'Moves the selected files to Trash, after you confirm'}>
               <button
                 onClick={handleHygieneDelete}
-                disabled={hygieneDeleting || selectedHygienePaths.length === 0}
-                className="btn-danger rounded px-2 py-1 text-[10px] uppercase tracking-wider disabled:opacity-40"
+                aria-disabled={trashOff ? true : undefined}
+                className={`btn-danger rounded px-2 py-1 text-[10px] uppercase tracking-wider ${trashOff ? 'cursor-not-allowed opacity-40' : ''}`}
               >
                 {hygieneDeleting ? 'Moving' : `Move to Trash ${selectedHygienePaths.length || ''}`}
               </button>
@@ -331,7 +343,8 @@ function MemoryChunkCard({ chunk, obsidianUri }: { chunk: MemoryChunk; obsidianU
 /** Offline, the counts are not known, so they show a dash and never a 0 that reads as an empty index. */
 function MemoryIndex({ status, ingesting, onIngest }: { status: MemoryStatus | null; ingesting: boolean; onIngest: () => void }) {
   const known = Boolean(status?.running)
-  const busy = !status || status.ingest_running || ingesting
+  // Failed or offline wins over busy: a stale ingest flag must not hide them.
+  const busy = !status || (status.running && (status.ingest_running || ingesting))
   const note = !status ? 'Checking'
     : status.error ? `Status check failed: ${status.error}. If ARC-Memory is stopped, start it in Services.`
     : !status.running ? 'Offline. Start it in Services.'

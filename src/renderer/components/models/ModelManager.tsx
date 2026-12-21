@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useServiceStore } from '../../stores/serviceStore'
+import { useServiceStore, useServiceViews } from '../../stores/serviceStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { LocalModelInfo } from '../../stores/types'
 import Gauge from '../visual/Gauge'
@@ -29,7 +29,9 @@ const SUGGESTED_MODELS = [
 ]
 
 export default function ModelManager() {
-  const ollamaRunning = useServiceStore((s) => s.getService('ollama')?.running ?? null)
+  const ollama = useServiceViews().find((view) => view.id === 'ollama')
+  // Working and warning both mean Ollama answers, so its models can be managed.
+  const ollamaRunning = ollama?.state === 'working' || ollama?.state === 'warning'
   const availableModels = useServiceStore((s) => s.availableOllamaModels)
   const availableModelDetails = useServiceStore((s) => s.availableOllamaModelDetails)
   const fetchOllamaModels = useServiceStore((s) => s.fetchOllamaModels)
@@ -132,11 +134,11 @@ export default function ModelManager() {
   if (!ollamaRunning) {
     return (
       <div className="flex items-center justify-center gap-2 rounded-lg bg-surface-elevated px-4 py-3 text-xs text-text-muted">
-        {ollamaRunning === false ? (
-          <><StatusMark state="off" />Start Ollama to manage local models</>
-        ) : (
-          <><StatusMark state="unknown" />Ollama has not been checked yet. Check it from the top bar.</>
-        )}
+        <StatusMark state={ollama?.state === 'key-saved' ? 'unknown' : ollama?.state ?? 'unknown'} />
+        <span>
+          Ollama: {ollama?.detail ?? 'Not checked yet'}.
+          {ollama?.state === 'off' ? ' Start Ollama to manage local models.' : ollama?.state === 'unknown' || !ollama ? ' Check it from the top bar.' : ''}
+        </span>
       </div>
     )
   }

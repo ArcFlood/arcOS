@@ -3,8 +3,9 @@ import { ESLint } from 'eslint'
 import { expect, it } from 'vitest'
 
 const eslint = new ESLint()
-async function rules(code: string, file = 'workspace/Sample.tsx'): Promise<string[]> {
-  const [result] = await eslint.lintText(code, { filePath: `src/renderer/components/${file}` })
+/** Lints code as if it were the file at this path under src/renderer. */
+async function rules(code: string, file = 'components/workspace/Sample.tsx'): Promise<string[]> {
+  const [result] = await eslint.lintText(code, { filePath: `src/renderer/${file}` })
   return result.messages.map((message: { ruleId: string }) => message.ruleId)
 }
 
@@ -25,7 +26,7 @@ it.each(["window.prompt('x')", "prompt('x')"])('rejects %s', async (code) => {
 it.each([
   'Layout.tsx', 'ChatArea.tsx', 'workspace/ServicePanel.tsx', 'services/ServiceCard.tsx', 'visual/Gauge.tsx', 'settings/SettingsPanel.tsx',
   'memory/MemoryPanel.tsx', 'history/WeeklyDigest.tsx', 'debug/ErrorLogPanel.tsx', 'models/ModelManager.tsx', 'messages/CopyButton.tsx', 'cost/AnalyticsPanel.tsx',
-])('keeps %s converted', async (file) => {
+].map((file) => `components/${file}`).concat('App.tsx', 'main.tsx'))('keeps %s converted', async (file) => {
   expect(await rules('export const a = <p title="x" />', file)).toContain('no-restricted-syntax')
   expect(await rules('export const a = <p className="flex md:grid" />', file)).toContain('no-restricted-syntax')
   expect(await rules('export const a = <p className="flex" />', file)).toEqual([])
@@ -34,5 +35,5 @@ it.each([
 it('allows icons from one file only', async () => {
   const code = "export { Play } from 'lucide-react'"
   expect(await rules(code)).toContain('no-restricted-imports')
-  expect(await rules(code, 'visual/icons.ts')).toEqual([])
+  expect(await rules(code, 'components/visual/icons.ts')).toEqual([])
 })

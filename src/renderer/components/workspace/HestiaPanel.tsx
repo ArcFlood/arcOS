@@ -251,8 +251,10 @@ export default function HestiaPanel() {
         <div className="space-y-2">
           <div className="flex items-start justify-between gap-2">
             {r.sensors.available ? <span /> : (
-              <p className="flex min-w-0 items-start gap-1 text-[11px] text-danger">
-                <StatusMark state="failed" label="Sensors failed" />
+              <p className={`flex min-w-0 items-start gap-1 text-[11px] ${r.sensors.reason === 'missing' ? 'text-text-muted' : 'text-danger'}`}>
+                {r.sensors.reason === 'missing'
+                  ? <StatusMark state="setup" label="Sensors need setup" />
+                  : <StatusMark state="failed" label="Sensors failed" />}
                 {r.sensors.detail}
               </p>
             )}

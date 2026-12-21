@@ -21,11 +21,17 @@ interface ServiceStore {
   modelListError?: string
   monitor: WatchdogStatus | null
   voice: { key: boolean; voiceId: boolean } | null
+  /** True while a Check now runs */
+  checking: boolean
+  /** Why the last Check now, or its monitor sweep, failed */
+  checkError?: string
   getService: (name: ServiceName) => ServiceStatus | undefined
   setServiceStatus: (name: ServiceName, updates: Partial<ServiceStatus>) => void
   setMonitor: (monitor: WatchdogStatus) => void
   dismissStopErrors: () => void
   checkAllServices: () => Promise<void>
+  /** Check now: clears old stop errors, asks the monitor to sweep and checks every service. */
+  checkNow: () => Promise<void>
   startService: (name: ServiceName) => Promise<void>
   stopService: (name: ServiceName) => Promise<void>
   fetchOllamaModels: () => Promise<string[]>
@@ -38,6 +44,7 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
   availableOllamaModelDetails: [],
   monitor: null,
   voice: null,
+  checking: false,
 
   getService: (name) => get().services.find((s) => s.name === name),
 
@@ -91,6 +98,19 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
       .catch(() => {})
     // A service with a start or stop under way is checked by that action alone, so a routine check cannot overtake it.
     await Promise.all([voice, ...get().services.filter((service) => !service.action).map((service) => checkService(service.name))])
+  },
+
+  checkNow: async () => {
+    if (get().checking) return
+    set({ checking: true, checkError: undefined })
+    get().dismissStopErrors()
+    const [sweep, check] = await Promise.allSettled([window.electron.watchdogSweep?.(), get().checkAllServices()])
+    const problems = [
+      sweep.status === 'rejected' ? `Monitor sweep failed: ${String(sweep.reason)}`
+        : sweep.value && !sweep.value.success ? `Monitor sweep failed: ${sweep.value.error ?? 'no reason given'}` : null,
+      check.status === 'rejected' ? `Check failed: ${String(check.reason)}` : null,
+    ].filter(Boolean)
+    set({ checking: false, checkError: problems.length ? problems.join('. ') : undefined })
   },
 
   startService: async (name) => {
