@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, test } from 'node:test'
 import { serviceViews } from '../services/serviceState.ts'
 import type { ServiceStatus } from '../stores/types.ts'
+import { loadWorkspace, saveWorkspace } from '../workspace/layoutStorage.ts'
 import { fakeElectron, seedWorkspace } from './fakeElectron.ts'
 
 type StreamEvent = { type: string; token?: string; fullText?: string; mode?: string; error?: string }
@@ -28,7 +29,7 @@ const analyze = (prompt: string) =>
 
 const last = <T>(items: T[]) => items[items.length - 1]
 
-const LAYOUT_KEY = 'arcos-workspace-v2'
+const OLD_KEY = 'arcos-workspace-v2'
 const storage = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
@@ -81,22 +82,46 @@ test('starting a service fails in the failed preset', async () => {
   assert.equal((await fakeElectron.serviceStart('arc-memory')).success, false)
 })
 
-test('a first visit opens Terminal, Routing and Transparency', () => {
+/** The modules of the first saved page, as name and place on the grid. */
+function firstPage() {
+  const loaded = loadWorkspace(localStorage)
+  assert.equal(loaded.status, 'ok')
+  if (loaded.status !== 'ok') return []
+  return loaded.workspace.pages[0].layout.modules.map(({ panelId, x, y, w, h }) => [panelId, x, y, w, h])
+}
+
+test('a first visit opens Terminal, Routing and Transparency, filling the window', () => {
   seedWorkspace()
-  const { layout } = JSON.parse(storage.get(LAYOUT_KEY)!)
-  assert.deepEqual(layout.modules.map((module: { panelId: string }) => module.panelId), ['chat', 'routing', 'transparency'])
+  assert.deepEqual(firstPage(), [['chat', 0, 0, 12, 32], ['routing', 12, 0, 6, 32], ['transparency', 18, 0, 6, 32]])
+  assert.equal(storage.has(OLD_KEY), false)
 })
 
 test('a rearranged workspace is kept', () => {
-  storage.set(LAYOUT_KEY, '{"layout":{"rows":3,"columns":2,"modules":[]}}')
+  const page = { id: 'p', label: 'Mine', createdAt: 0, layout: { modules: [{ id: 'a', panelId: 'tools' as const, x: 2, y: 3, w: 6, h: 11 }] } }
+  saveWorkspace(localStorage, { version: 3, activePageId: 'p', activeLayoutId: null, pages: [page], savedLayouts: [] })
   seedWorkspace()
-  assert.equal(JSON.parse(storage.get(LAYOUT_KEY)!).layout.rows, 3)
+  assert.deepEqual(firstPage(), [['tools', 2, 3, 6, 11]])
 })
 
-test('every Terminal in the saved workspace has a conversation after a reload', async () => {
-  storage.set(LAYOUT_KEY, JSON.stringify({
-    layout: { modules: [{ conversationId: 'a' }] },
-    pages: [{ layout: { modules: [{ conversationId: 'a' }, { conversationId: 'b' }] } }],
+test('an old saved layout is kept, and opens in the new grid with the same arrangement', () => {
+  const old = JSON.stringify({ layout: { rows: 3, columns: 2, modules: [{ id: 'a', panelId: 'routing', column: 2, row: 2, width: 1, height: 2 }] } })
+  storage.set(OLD_KEY, old)
+  seedWorkspace()
+  assert.equal(storage.get(OLD_KEY), old)
+  assert.deepEqual(firstPage(), [['routing', 12, 11, 12, 21]])
+})
+
+test('a Terminal saved in the new grid has a conversation after a reload', async () => {
+  seedWorkspace()
+  const { data } = await fakeElectron.db.conversations.list()
+  assert.deepEqual(data?.map((row) => row.id), ['demo-terminal'])
+})
+
+test('every Terminal in an old saved workspace has a conversation after a reload', async () => {
+  const terminal = (conversationId: string) => ({ panelId: 'chat', conversationId, column: 1, row: 1, width: 1, height: 1 })
+  storage.set(OLD_KEY, JSON.stringify({
+    layout: { modules: [terminal('a')] },
+    pages: [{ layout: { modules: [terminal('a'), terminal('b')] } }],
   }))
   const { data } = await fakeElectron.db.conversations.list()
   assert.deepEqual(data?.map((row) => row.id), ['a', 'b'])

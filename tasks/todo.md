@@ -144,39 +144,39 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 14: Grid maths (M)
 
-- [ ] Crossing, pushing, swapping, Tidy and first gap match the spec
-- [ ] 1,000s of random drags: no overlap, nothing lost, nothing off the sides
+- [x] Crossing, pushing, swapping, Tidy and first gap match the spec
+- [x] 1,000s of random drags: no overlap, nothing lost, nothing off the sides
 - Verify: Property tests, seen failing first
 - Files: `src/renderer/workspace/gridGeometry.ts`, `src/renderer/workspace/gridGeometry.test.ts`
 - Depends on: none
 
 ## Task 15: Convert saved layouts (M)
 
-- [ ] Every 1×1 to 8×8 layout converts with nothing lost
-- [ ] Damaged entries never affect the rest
-- [ ] The old data is never written to
+- [x] Every 1×1 to 8×8 layout converts with nothing lost
+- [x] Damaged entries never affect the rest
+- [x] The old data is never written to
 - Verify: **You review this one: it changes stored data.** Also run on a copy of your real layout
 - Files: `src/renderer/workspace/layoutStorage.ts`, `src/renderer/workspace/layoutStorage.test.ts`
 - Depends on: Task 14
 
 ## Checkpoint after Task 15
 
-- [ ] You review the layout conversion
+- [x] You review the layout conversion
 
 ## Task 16: Switch the workspace to the new grid (L)
 
-- [ ] Your pages open in the new grid, with the same arrangement
-- [ ] A new module always finds a place and scrolls into view; the "grid is full" alert is gone
-- [ ] Rows and Columns steppers and the button in every empty cell are gone, and the old handles already use the new grid maths
+- [x] Your pages open in the new grid, with the same arrangement
+- [x] A new module always finds a place and scrolls into view; the "grid is full" alert is gone
+- [x] Rows and Columns steppers and the button in every empty cell are gone, and the old handles already use the new grid maths
 - Verify: Store tests, updated demo check; open the demo with an old saved layout. Larger than the rest because these files must change together
 - Files: `src/renderer/stores/workspaceStore.ts`, `src/renderer/stores/workspaceStore.test.ts`, `src/renderer/workspace/types.ts`, `src/renderer/workspace/presets.ts`, `src/renderer/components/workspace/WorkspaceShell.tsx`, `src/renderer/components/workspace/WorkspaceTopBar.tsx`, `src/renderer/components/Layout.tsx`, `src/renderer/demo/fakeElectron.ts`, `src/renderer/demo/fakeElectron.check.ts`
 - Depends on: Task 10, Task 15
 
 ## Task 17: Unreadable data and layout files (M)
 
-- [ ] If nothing can be read, ARCOS offers Try again or Start empty, and saves nothing before that
-- [ ] Skipped entries are named
-- [ ] Exports are version 2; version 1 files are converted on import
+- [x] If nothing can be read, ARCOS offers Try again or Start empty, and saves nothing before that
+- [x] Skipped entries are named
+- [x] Exports are version 2; version 1 files are converted on import
 - Verify: Tests with damaged data and with both file versions
 - Files: `src/renderer/stores/workspaceStore.ts`, `src/renderer/stores/workspaceStore.test.ts`, `src/renderer/workspace/layoutStorage.ts`, `src/renderer/components/workspace/LayoutRecovery.tsx`, `src/renderer/components/workspace/WorkspaceShell.tsx`
 - Depends on: Task 16
@@ -187,10 +187,10 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 18: Drag to move, swap and resize (M)
 
-- [ ] Whole title bar moves; all edges and corners resize; right corner crosses to the left
-- [ ] The module follows the pointer and an outline shows the landing spot
-- [ ] A Terminal keeps its draft, scroll and running reply
-- [ ] Dragging near the top or bottom edge scrolls the page
+- [x] Whole title bar moves; all edges and corners resize; right corner crosses to the left
+- [x] The module follows the pointer and an outline shows the landing spot
+- [x] A Terminal keeps its draft, scroll and running reply
+- [x] Dragging near the top or bottom edge scrolls the page
 - Verify: Component tests; drag every handle in a full window
 - Files: `src/renderer/hooks/useGridGesture.ts`, `src/renderer/hooks/useGridGesture.test.tsx`, `src/renderer/components/workspace/GridModule.tsx`, `src/renderer/components/workspace/WorkspaceShell.tsx`
 - Depends on: Task 1, Task 16
@@ -201,26 +201,27 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 19: Cancel and undo (M)
 
-- [ ] Escape, lost pointer or any other layout change restores the start
-- [ ] Undo never adds or removes a Terminal, or changes a chat or title
+- [x] Escape, lost pointer or any other layout change restores the start
+- [x] Undo never adds or removes a Terminal, or changes a chat or title
+- [x] Reset, opening a saved layout and importing clear the page's undo steps (spec: deferred from Task 24)
 - Verify: Tests for New Terminal, next page and module shortcuts during a drag
 - Files: `src/renderer/stores/workspaceStore.ts`, `src/renderer/workspace/undo.ts`, `src/renderer/workspace/undo.test.ts`, `src/renderer/hooks/useGridGesture.ts`
 - Depends on: Task 18
 
 ## Task 20: Undo button and menu item (S)
 
-- [ ] The top bar button and Option+Cmd+Z undo the last layout change
-- [ ] Cmd+Z still undoes typing
+- [x] The top bar button and Option+Cmd+Z undo the last layout change
+- [x] Cmd+Z still undoes typing
 - Verify: In the real app: the demo has no native menu
-- Files: `src/main/windows/appMenu.ts`, `src/preload/preload.ts`, `src/renderer/components/Layout.tsx`, `src/renderer/components/workspace/WorkspaceTopBar.tsx`
+- Files: `src/main/windows/appMenu.ts`, `src/preload/preload.ts`, `src/renderer/components/visual/icons.ts`, `src/renderer/components/workspace/WorkspaceTopBar.tsx`
 - Depends on: Task 19
 
 ## Task 21: Arrange by keyboard (M)
 
-- [ ] Enter, arrows, Shift+arrows, Enter or Escape do everything the mouse can
-- [ ] Focus is never lost when a module appears or goes
-- [ ] Settings refuses shortcuts ARCOS already uses
-- [ ] Each result is announced to screen readers
+- [x] Enter, arrows, Shift+arrows, Enter or Escape do everything the mouse can
+- [x] Focus is never lost when a module appears or goes
+- [x] Settings refuses shortcuts ARCOS already uses
+- [x] Each result is announced to screen readers
 - Verify: Component tests for each key; try it with VoiceOver
 - Files: `src/renderer/hooks/useGridGesture.ts`, `src/renderer/components/workspace/GridModule.tsx`, `src/renderer/components/Layout.tsx`, `src/renderer/components/settings/SettingsPanel.tsx`, `src/renderer/hooks/useGridGesture.test.tsx`
 - Depends on: Task 19
@@ -231,33 +232,33 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 22: Add and Tidy (M)
 
-- [ ] One searchable Add list, plus "+" on empty space
-- [ ] Tidy closes gaps
+- [x] One searchable Add list, plus "+" on empty space
+- [x] Tidy closes gaps
 - Verify: Add, tidy and undo in the demo
 - Files: `src/renderer/components/workspace/AddModuleMenu.tsx`, `src/renderer/components/workspace/WorkspaceTopBar.tsx`, `src/renderer/components/workspace/WorkspaceShell.tsx`
 - Depends on: Task 5, Task 20
 
 ## Task 23: Detached windows stop overwriting (M)
 
-- [ ] A detached window never saves an old layout over a new one
-- [ ] Windows never jump to the front while you work
-- [ ] Re-docking always succeeds
+- [x] A detached window never saves an old layout over a new one
+- [x] Windows never jump to the front while you work
+- [x] Re-docking always succeeds
 - Verify: Tests first; then two windows in the real app
 - Files: `src/renderer/components/Layout.tsx`, `src/renderer/components/workspace/DetachedPanelWindow.tsx`, `src/renderer/stores/workspaceStore.ts`, `src/main/windows/windowManager.ts`, `src/main/windows/windowManager.test.ts`
 - Depends on: Task 16
 
 ## Task 24: Check files and ask before replacing (S)
 
-- [ ] Files are checked field by field, and a bad one gives a reason
-- [ ] Reset, open and import ask before replacing a page
+- [x] Files are checked field by field, and a bad one gives a reason
+- [x] Reset, open and import ask before replacing a page
 - Verify: Tests with broken files; cancel each question
 - Files: `src/renderer/workspace/layoutStorage.ts`, `src/renderer/stores/workspaceStore.ts`, `src/renderer/workspace/confirmReset.ts`, `src/renderer/components/workspace/WorkspaceTopBar.tsx`
 - Depends on: Task 17
 
 ## Task 25: Hestia uses the same grid (M)
 
-- [ ] Widgets resize and never overlap
-- [ ] Saved widget choices are kept
+- [x] Widgets resize and never overlap
+- [x] Saved widget choices are kept
 - Verify: Conversion test with nine overlapping widgets
 - Files: `src/renderer/components/workspace/HestiaPanel.tsx`, `src/renderer/workspace/hestiaLayout.ts`, `src/renderer/workspace/hestiaLayout.test.ts`
 - Depends on: Task 18

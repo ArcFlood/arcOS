@@ -9,6 +9,7 @@ import versionHistory from '../../data/versionHistory.json'
 import type { PaiVoiceSection, PermissionPolicy } from '../../stores/types'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
 import type { WorkspacePanelId } from '../../workspace/types'
+import { shortcutKey } from '../../utils/shortcutKey'
 
 type Tab = 'general' | 'response_tuner' | 'appearance' | 'connections' | 'models' | 'analytics' | 'about'
 
@@ -34,27 +35,43 @@ const PAI_VOICE_SECTIONS: Array<{ id: PaiVoiceSection; label: string; descriptio
   { id: 'COMPLETED', label: 'Completed', description: 'Completion summary.' },
 ]
 
-const SHORTCUT_ROWS = [
-  ['New Terminal Session', '⌘K'],
-  ['New Terminal Session', '⌘T'],
-  ['Settings', '⌘,'],
-  ['Error Log', '⌘⇧L'],
-  ['History', '⌘⇧H'],
-  ['Memory', '⌘⇧M'],
-  ['Close current overlay', 'Esc'],
-  ['Send Prompt', 'Enter'],
-  ['New Line', '⇧Enter'],
-  ['Terminal close: Save', '⌘S'],
-  ['Terminal close: Archive', '⌘↩'],
-  ['Terminal close: Don’t Save', '⌘⌫'],
-  ['Menu navigation', '↑ ↓ ← →'],
-  ['Activate focused button', 'Enter'],
-] as const
+/** Label, keys as shown, and the module shortcut ids they take, so Settings can refuse a shortcut ARCOS already uses. */
+const SHORTCUT_ROWS: Array<[string, string, string[]]> = [
+  ['New Terminal Session', '⌘K', ['mod+k']],
+  ['New Terminal Session', '⌘T', ['mod+t']],
+  ['Next page', '⌘E', ['mod+e']],
+  ['Settings', '⌘,', ['mod+,']],
+  ['Error Log', '⌘⇧L', ['mod+shift+l']],
+  ['History', '⌘⇧H', ['mod+shift+h']],
+  ['Memory', '⌘⇧M', ['mod+shift+m']],
+  ['Export Conversation', '⌘⇧E', ['mod+shift+e']],
+  ['Report a Bug', '⌘⇧B', ['mod+shift+b']],
+  ['Undo layout change', '⌥⌘Z', ['mod+alt+z']],
+  ['Undo and redo typing', '⌘Z ⌘⇧Z', ['mod+z', 'mod+shift+z']],
+  ['Cut', '⌘X', ['mod+x']],
+  ['Copy', '⌘C', ['mod+c']],
+  ['Paste', '⌘V', ['mod+v']],
+  ['Select all', '⌘A', ['mod+a']],
+  ['Close, hide, minimise or quit', '⌘W ⌘H ⌘M ⌘Q', ['mod+w', 'mod+h', 'mod+m', 'mod+q', 'mod+alt+h']],
+  ['Full screen', '⌃⌘F', ['mod+f']],
+  ['Zoom', '⌘0 ⌘+ ⌘-', ['mod+0', 'mod+=', 'mod++', 'mod+-', 'mod+shift+=', 'mod+shift++']],
+  ['Close current overlay', 'Esc', []],
+  ['Send Prompt', 'Enter', []],
+  ['New Line', '⇧Enter', ['shift+enter']],
+  ['Terminal close: Save', '⌘S', ['mod+s']],
+  ['Terminal close: Archive', '⌘↩', ['mod+enter']],
+  ['Terminal close: Don’t Save', '⌘⌫', ['mod+backspace']],
+  ['Menu navigation', '↑ ↓ ← →', []],
+  ['Activate focused button', 'Enter', []],
+  ['Arrange a module from its name', 'Enter, then ↑ ↓ ← →', []],
+  ['Resize while arranging', '⇧↑ ↓ ← →', ['shift+arrowup', 'shift+arrowdown', 'shift+arrowleft', 'shift+arrowright']],
+]
+const TAKEN_SHORTCUTS = new Map(SHORTCUT_ROWS.flatMap(([label, , ids]) => ids.map((id) => [id, label] as const)))
 
 const SHORTCUT_ASSIGNABLE_PANELS = WORKSPACE_PANELS.filter((panel) => panel.id !== 'chat')
 
 function shortcutFromKeyboardEvent(event: ReactKeyboardEvent<HTMLInputElement>): string | null {
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key.toLowerCase().replace(/\s+/g, '')
+  const key = shortcutKey(event)
   if (['meta', 'control', 'shift', 'alt', 'escape', 'tab'].includes(key)) return null
   if (!(event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)) return null
   const parts = [
@@ -93,6 +110,7 @@ export default function SettingsPanel() {
   const fetchOllamaModelDetails = useServiceStore((s) => s.fetchOllamaModelDetails)
   const [local, setLocal] = useState({ ...settings })
   const [activeTab, setActiveTab] = useState<Tab>('general')
+  const [shortcutRefusal, setShortcutRefusal] = useState('')
   const [voiceStatus, setVoiceStatus] = useState<{
     healthy: boolean
     port: number
@@ -166,10 +184,14 @@ export default function SettingsPanel() {
     event.stopPropagation()
     if (event.key === 'Backspace' || event.key === 'Delete' || event.key === 'Escape') {
       assignModuleShortcut(panelId, 'none')
+      setShortcutRefusal('')
       return
     }
     const shortcut = shortcutFromKeyboardEvent(event)
-    if (shortcut) assignModuleShortcut(panelId, shortcut)
+    if (!shortcut) return
+    const takenBy = TAKEN_SHORTCUTS.get(shortcut)
+    setShortcutRefusal(takenBy ? `${shortcutLabel(shortcut)} is already used by ${takenBy}` : '')
+    if (!takenBy) assignModuleShortcut(panelId, shortcut)
   }
 
   return (
@@ -276,7 +298,7 @@ export default function SettingsPanel() {
                     <p className="arcos-kicker mb-3">Keyboard Shortcuts</p>
                     <div className="grid grid-cols-1 gap-2 font-mono text-xs sm:grid-cols-2">
                       {SHORTCUT_ROWS.map(([label, shortcut]) => (
-                        <div key={label} className="flex justify-between gap-4 rounded-lg border border-border bg-[#0f1318] px-3 py-2">
+                        <div key={`${label} ${shortcut}`} className="flex justify-between gap-4 rounded-lg border border-border bg-[#0f1318] px-3 py-2">
                           <span>{label}</span>
                           <kbd className="rounded bg-surface-elevated px-1.5 py-0.5 text-text">{shortcut}</kbd>
                         </div>
@@ -303,6 +325,7 @@ export default function SettingsPanel() {
                         </Field>
                       ))}
                     </div>
+                    <p role="status" className="mt-2 text-xs text-warning empty:hidden">{shortcutRefusal}</p>
                   </section>
 
                   <section className="rounded-xl border border-border bg-[#12161b] px-4 py-4">

@@ -1,9 +1,26 @@
 import { app, dialog, type BrowserWindow, type IpcMain } from 'electron'
+import { requireObject, requireString } from './validation'
 
 type DetachedPanelPayload = {
   moduleId: string
   panelId: string
   title?: string
+}
+
+// shortcut: main has no runtime list of panel ids (the renderer's WorkspacePanelId is a type only), so check the shape.
+const PANEL_ID = /^[a-z_-]{1,40}$/
+const MAX_DETACHED_MODULES = 100
+
+function toDetachedPanel(value: unknown): DetachedPanelPayload {
+  const payload = requireObject(value, 'payload')
+  const panelId = payload.panelId
+  if (typeof panelId !== 'string' || !PANEL_ID.test(panelId)) throw new Error('panelId is invalid')
+  return {
+    moduleId: requireString(payload.moduleId, 'moduleId', 100),
+    panelId,
+    // Only the window's name: a bad one gets a safe fallback, never stops the module's window from opening.
+    title: typeof payload.title === 'string' ? payload.title.trim().slice(0, 200) || undefined : undefined,
+  }
 }
 
 type WindowIpcDeps = {
@@ -46,7 +63,13 @@ export function registerWindowIpc(ipcMain: IpcMain, deps: WindowIpcDeps): void {
     return { success: true }
   })
 
-  ipcMain.handle('workspace:detach-panel', (_event, payload: DetachedPanelPayload) => {
+  ipcMain.handle('workspace:detach-panel', (_event, value: unknown) => {
+    let payload: DetachedPanelPayload
+    try {
+      payload = toDetachedPanel(value)
+    } catch (e) {
+      return { success: false, error: String(e) }
+    }
     deps.detachPanel(payload.moduleId, payload.panelId, payload.title)
     return { success: true }
   })
@@ -56,7 +79,17 @@ export function registerWindowIpc(ipcMain: IpcMain, deps: WindowIpcDeps): void {
     return { success: true }
   })
 
-  ipcMain.handle('workspace:sync-detached-panels', (_event, modules: DetachedPanelPayload[]) => {
+  ipcMain.handle('workspace:sync-detached-panels', (_event, value: unknown) => {
+    if (!Array.isArray(value) || value.length > MAX_DETACHED_MODULES) {
+      return { success: false, error: `modules must be an array of at most ${MAX_DETACHED_MODULES}` }
+    }
+    const modules = value.flatMap((entry) => {
+      try {
+        return [toDetachedPanel(entry)]
+      } catch {
+        return []
+      }
+    })
     deps.syncDetachedPanels(modules)
     return { success: true }
   })

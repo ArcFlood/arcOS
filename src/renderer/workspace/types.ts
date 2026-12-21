@@ -19,15 +19,14 @@ export interface WorkspaceGridModule {
   title?: string
   conversationId?: string | null
   detached?: boolean
-  column: number
-  row: number
-  width: number
-  height: number
+  /** Place on the 24-column grid, in cells from the top left. See gridGeometry.ts. */
+  x: number
+  y: number
+  w: number
+  h: number
 }
 
 export interface WorkspaceLayout {
-  rows: number
-  columns: number
   modules: WorkspaceGridModule[]
 }
 
@@ -50,13 +49,4 @@ export interface WorkspacePanelDefinition {
   title: string
   description: string
   icon: string
-  defaultSize?: {
-    width: number
-    height: number
-  }
-}
-
-export interface WorkspacePlacementTarget {
-  column: number
-  row: number
 }

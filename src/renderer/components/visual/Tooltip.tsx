@@ -86,6 +86,8 @@ export default function Tooltip({ text, children }: Props) {
         clicked.current = true
         closeNow()
       }}
+      // A key used on the control, such as Enter to start arranging, hides the tooltip so it covers nothing and keeps no Escape.
+      onKeyDownCapture={closeNow}
       onFocus={() => {
         if (!clicked.current) schedule(true)
       }}

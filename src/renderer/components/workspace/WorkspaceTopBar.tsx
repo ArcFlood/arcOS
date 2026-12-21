@@ -1,16 +1,24 @@
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { WORKSPACE_PANELS } from '../../workspace/presets'
-import { confirmResetWorkspace } from '../../workspace/confirmReset'
-import { MAX_GRID_SIZE, MIN_GRID_SIZE, useWorkspaceStore } from '../../stores/workspaceStore'
+import { confirmImportLayout, confirmOpenLayout, confirmResetWorkspace } from '../../workspace/confirmReset'
+import { useWorkspaceStore } from '../../stores/workspaceStore'
+import { tidy } from '../../workspace/gridGeometry'
+import { reannounce } from '../../hooks/useGridGesture'
+import IconButton from '../visual/IconButton'
+import { Undo2 } from '../visual/icons'
+import Tooltip from '../visual/Tooltip'
+import AddModuleMenu from './AddModuleMenu'
 
 interface WorkspaceTopBarProps {
   onOpenSettings: () => void
 }
 
 export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps) {
-  const [openMenu, setOpenMenu] = useState<'pages' | 'layouts' | 'workspace' | null>(null)
+  const [openMenu, setOpenMenu] = useState<'add' | 'pages' | 'layouts' | 'workspace' | null>(null)
   // The page or layout being named: its id, or 'new-layout'.
   const [naming, setNaming] = useState<string | null>(null)
+  /** What the last Undo or Tidy did, for screen readers. */
+  const [result, setResult] = useState('')
   const menuRootRef = useRef<HTMLDivElement | null>(null)
   const layout = useWorkspaceStore((s) => s.layout)
   const pages = useWorkspaceStore((s) => s.pages)
@@ -24,13 +32,17 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
   const redockPanel = useWorkspaceStore((s) => s.redockPanel)
   const saveCurrentLayout = useWorkspaceStore((s) => s.saveCurrentLayout)
   const exportCurrentLayout = useWorkspaceStore((s) => s.exportCurrentLayout)
-  const importLayout = useWorkspaceStore((s) => s.importLayout)
-  const activateSavedLayout = useWorkspaceStore((s) => s.activateSavedLayout)
   const renameSavedLayout = useWorkspaceStore((s) => s.renameSavedLayout)
   const duplicateSavedLayout = useWorkspaceStore((s) => s.duplicateSavedLayout)
   const deleteSavedLayout = useWorkspaceStore((s) => s.deleteSavedLayout)
-  const setGridSize = useWorkspaceStore((s) => s.setGridSize)
   const redockAllPanels = useWorkspaceStore((s) => s.redockAllPanels)
+  const undo = useWorkspaceStore((s) => s.undo)
+  const canUndo = useWorkspaceStore((s) => (s.undoSteps[s.activePageId ?? '']?.length ?? 0) > 0)
+  const showPanel = useWorkspaceStore((s) => s.showPanel)
+  const arrangeModules = useWorkspaceStore((s) => s.arrangeModules)
+  const docked = useMemo(() => layout.modules.filter((module) => !module.detached), [layout.modules])
+  const tidied = useMemo(() => tidy(docked), [docked])
+  const canTidy = tidied.some((box, index) => box.y !== docked[index].y)
 
   const detachedModules = useMemo(() => layout.modules.filter((module) => module.detached), [layout.modules])
   const detachedPanelDefs = useMemo(() => detachedModules.map((module) => ({
@@ -52,10 +64,19 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
     setNaming(null)
   }
 
-  const toggleMenu = (menu: 'pages' | 'layouts' | 'workspace') => {
+  const toggleMenu = (menu: 'add' | 'pages' | 'layouts' | 'workspace') => {
     setNaming(null)
     setOpenMenu((current) => current === menu ? null : menu)
   }
+
+  const undoAndSay = useCallback(() => {
+    const { undoSteps, activePageId: page } = useWorkspaceStore.getState()
+    const could = (undoSteps[page ?? '']?.length ?? 0) > 0
+    undo()
+    setResult((previous) => reannounce(previous, could ? 'Undid layout change' : 'Nothing to undo on this page'))
+  }, [undo])
+
+  useEffect(() => window.electron?.onMenuEvent?.('menu:undo-layout', undoAndSay), [undoAndSay])
 
   useEffect(() => {
     if (!openMenu) return
@@ -78,6 +99,10 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
       <div
         ref={menuRootRef}
         className="titlebar-no-drag flex items-center gap-2"
+        // Tab out of an open menu closes it, as a click outside does.
+        onBlur={(event) => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpenMenu(null)
+        }}
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !openMenu) return
           event.stopPropagation()
@@ -85,6 +110,40 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
           else closeMenu()
         }}
       >
+        <p role="status" data-layout-status className="sr-only">{result}</p>
+        <IconButton
+          icon={Undo2}
+          label="Undo layout change"
+          tooltip="Undo layout change (Option+Cmd+Z)"
+          disabledReason={canUndo ? undefined : 'Nothing to undo on this page'}
+          onClick={() => {
+            setOpenMenu(null)
+            undoAndSay()
+          }}
+        />
+        <Tooltip text={canTidy ? 'Close the gaps by moving modules up' : 'No gaps to close on this page'}>
+          <button
+            type="button"
+            aria-disabled={canTidy ? undefined : true}
+            onClick={canTidy ? () => {
+              setOpenMenu(null)
+              const text = arrangeModules(tidied) ? 'Closed gaps' : 'Layout changed in another window'
+              setResult((previous) => reannounce(previous, text))
+            } : undefined}
+            className={`arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors ${canTidy ? '' : 'cursor-not-allowed opacity-50'}`}
+          >
+            Tidy
+          </button>
+        </Tooltip>
+        <MenuButton label="Add" data-workspace-add tooltip="Add a module to this page" open={openMenu === 'add'} onClick={() => toggleMenu('add')}>
+          <AddModuleMenu
+            onPick={(panelId) => {
+              // The new module takes focus, so focus does not go back to this button.
+              setOpenMenu(null)
+              showPanel(panelId)
+            }}
+          />
+        </MenuButton>
         <MenuButton label={`Pages: ${activePage?.label ?? 'Page 1'}`} open={openMenu === 'pages'} onClick={() => toggleMenu('pages')}>
           <MenuItem
             label="New Page"
@@ -124,7 +183,9 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
                   <MiniAction
                     label="Delete"
                     onClick={() => {
-                      if (window.confirm(`Delete "${page.label}"?`)) deletePage(page.id)
+                      if (!window.confirm(`Delete "${page.label}"?`)) return
+                      focusTrigger()
+                      deletePage(page.id)
                     }}
                   />
                 </div>
@@ -168,9 +229,9 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
           />
           <MenuItem
             label="Import Layout"
-            description="Load a portable ARCOS layout file into saved layouts"
+            description="Open an ARCOS layout file on this page and keep it in saved layouts"
             onClick={() => {
-              void importLayout()
+              void confirmImportLayout()
               closeMenu()
             }}
           />
@@ -198,7 +259,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
               <div key={savedLayout.id} className="rounded-lg border border-border bg-[#12161b] p-2">
                 <button
                   onClick={() => {
-                    activateSavedLayout(savedLayout.id)
+                    confirmOpenLayout(savedLayout.id)
                     closeMenu()
                   }}
                   className={`w-full rounded-md px-2 py-2 text-left text-xs transition-colors ${
@@ -224,7 +285,9 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
                     <MiniAction
                       label="Delete"
                       onClick={() => {
-                        if (window.confirm(`Delete "${savedLayout.label}"?`)) deleteSavedLayout(savedLayout.id)
+                        if (!window.confirm(`Delete "${savedLayout.label}"?`)) return
+                        focusTrigger()
+                        deleteSavedLayout(savedLayout.id)
                       }}
                     />
                   </div>
@@ -235,9 +298,6 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
         </MenuButton>
 
         <MenuButton label="Workspace" open={openMenu === 'workspace'} onClick={() => toggleMenu('workspace')}>
-          <GridStepper label="Rows" value={layout.rows} onChange={(rows) => setGridSize(rows, layout.columns)} />
-          <GridStepper label="Columns" value={layout.columns} onChange={(columns) => setGridSize(layout.rows, columns)} />
-          <MenuDivider />
           <MenuItem
             label="Re-dock All Windows"
             description="Return detached panels to the grid"
@@ -262,24 +322,32 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
 
 function MenuButton({
   label,
+  tooltip,
   open,
   onClick,
   children,
+  ...data
 }: {
   label: string
+  tooltip?: string
   open: boolean
   onClick: () => void
   children: ReactNode
+  'data-workspace-add'?: boolean
 }) {
+  const trigger = (
+    <button
+      {...data}
+      onClick={onClick}
+      aria-expanded={open}
+      className="arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors"
+    >
+      {label}
+    </button>
+  )
   return (
     <div className="relative">
-      <button
-        onClick={onClick}
-        aria-expanded={open}
-        className="arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors"
-      >
-        {label}
-      </button>
+      {tooltip ? <Tooltip text={tooltip}>{trigger}</Tooltip> : trigger}
       {open && (
         <div className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100vh-4.5rem)] w-[280px] overflow-y-auto rounded-xl border border-border bg-[#0f1318] p-2 shadow-xl">
           {children}
@@ -367,23 +435,5 @@ function NameForm({
         </button>
       </div>
     </form>
-  )
-}
-
-function GridStepper({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
-  const buttonClass = 'arcos-action h-6 w-6 rounded text-xs aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
-  return (
-    <div className="flex items-center justify-between px-3 py-1.5 text-xs text-text">
-      <span>{label}</span>
-      <div className="flex items-center gap-2">
-        <button onClick={() => { if (value > MIN_GRID_SIZE) onChange(value - 1) }} aria-disabled={value <= MIN_GRID_SIZE} aria-label={`Fewer ${label.toLowerCase()}`} className={buttonClass}>
-          −
-        </button>
-        <span aria-live="polite" aria-atomic="true" className="w-4 text-center"><span className="sr-only">{label} </span>{value}</span>
-        <button onClick={() => { if (value < MAX_GRID_SIZE) onChange(value + 1) }} aria-disabled={value >= MAX_GRID_SIZE} aria-label={`More ${label.toLowerCase()}`} className={buttonClass}>
-          +
-        </button>
-      </div>
-    </div>
   )
 }

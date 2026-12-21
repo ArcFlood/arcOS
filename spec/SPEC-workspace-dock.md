@@ -65,6 +65,9 @@ Start              Drag right corner left     Past the left edge
 - Each title bar holds one focusable move button, made of its icon and name. Enter starts arranging. Arrows move,
   Shift+arrows resize, Enter keeps, Escape cancels. The app-wide arrow keys that move focus (`Layout.tsx:237`) pause
   meanwhile. Each result is announced to screen readers.
+- A click on a module's (or Hestia widget's) name starts arranging and shows buttons to move, resize, keep or cancel, so
+  arranging never needs a drag (WCAG 2.5.7). Done and Cancel return focus to the name button. A drag from the title still
+  moves the module without showing the buttons.
 - Focus is never lost. Adding focuses the new module, and removing focuses the nearest one left.
 - Dragging near the top or bottom edge scrolls the page.
 

@@ -156,9 +156,10 @@ Implemented and usable:
 - workspace notices with a severity (information, warning, error), errors first
 - Services panel as one tile per service, with one button that checks every service
 - per-request step results (Plan, Fabric, Model, Reply), taken from what that request reported
+- a 24-column snap grid: drag any title bar to move or swap modules, drag any edge or corner (also past the opposite edge) to resize, or click a module's name for move and resize buttons; arrange by keyboard, undo with Option+Cmd+Z, Add and Tidy from the top bar, and older saved layouts converted on first open
 
 Still under active refinement:
-- visual workspace V1: new grid, layout conversion and drag behaviour ([capability map](spec/capability-map.md), [task list](tasks/todo.md))
+- visual workspace V1: the rest of the visual pass after the new grid ([capability map](spec/capability-map.md), [task list](tasks/todo.md))
 - Terminal edge cases and queue behavior under heavy use
 - Hestia widget polish and telemetry coverage
 - the hardening backlog in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md) (C12, permission dialogs that name the action but not its content, is the highest open item)

@@ -11,10 +11,12 @@ import StartupSequence from './StartupSequence'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useConversationStore } from '../stores/conversationStore'
 import { useWorkspaceStore } from '../stores/workspaceStore'
+import { WORKSPACE_KEY } from '../workspace/layoutStorage'
 import { useTraceStore } from '../stores/traceStore'
 import { WorkspacePanelId } from '../workspace/types'
 import { archiveConversationToMemory } from '../utils/exportConversation'
 import useAppBootstrap from '../hooks/useAppBootstrap'
+import { shortcutKey } from '../utils/shortcutKey'
 
 const ARCOS_TOTAL_APP_SECONDS_KEY = 'arcos-total-app-seconds'
 
@@ -30,7 +32,8 @@ function matchesModuleShortcut(event: KeyboardEvent, shortcutId?: string): boole
     (wantsMod ? event.metaKey || event.ctrlKey : !event.metaKey && !event.ctrlKey) &&
     event.altKey === wantsAlt &&
     event.shiftKey === wantsShift &&
-    event.key.toLowerCase() === key
+    // Also the symbol itself, so a shortcut saved before Option keys were named by their letter still works.
+    [shortcutKey(event), event.key.toLowerCase()].includes(key)
   )
 }
 
@@ -107,12 +110,14 @@ export default function Layout() {
   const deleteConversation = useConversationStore((s) => s.deleteConversation)
   const closeConversation = useConversationStore((s) => s.closeConversation)
   const hydrateWorkspace = useWorkspaceStore((s) => s.hydrate)
-  const detachedModules = useWorkspaceStore((s) => s.layout.modules.filter((module) => module.detached).map((module) => ({
+  const workspaceHydrated = useWorkspaceStore((s) => s.hydrated)
+  // Text, so the list is sent only when it changes: sending it again would bring every detached window to the front.
+  const detachedModules = useWorkspaceStore((s) => JSON.stringify(s.layout.modules.filter((module) => module.detached).map((module) => ({
     moduleId: module.id,
     panelId: module.panelId,
     title: module.title,
-  })))
-  const createTerminalInFirstAvailableSlot = useWorkspaceStore((s) => s.createTerminalInFirstAvailableSlot)
+  }))))
+  const createTerminal = useWorkspaceStore((s) => s.createTerminal)
   const cyclePage = useWorkspaceStore((s) => s.cyclePage)
   const layout = useWorkspaceStore((s) => s.layout)
   const showPanel = useWorkspaceStore((s) => s.showPanel)
@@ -130,12 +135,7 @@ export default function Layout() {
 
   useAppBootstrap()
 
-  const createTerminalSession = useCallback(() => {
-    const result = createTerminalInFirstAvailableSlot()
-    if (!result.success) {
-      window.alert('No 1x2 space is available. Make a 1x2 opening in the grid, then try again.')
-    }
-  }, [createTerminalInFirstAvailableSlot])
+  const createTerminalSession = useCallback(() => void createTerminal(), [createTerminal])
 
   useEffect(() => {
     const startedAt = Date.now()
@@ -164,12 +164,13 @@ export default function Layout() {
   }, [])
 
   useEffect(() => {
-    void window.electron.workspaceSyncDetachedPanels?.(detachedModules)
-  }, [detachedModules])
+    // Before the workspace is read the list is the default's empty one, which would close every open window.
+    if (workspaceHydrated) void window.electron.workspaceSyncDetachedPanels?.(JSON.parse(detachedModules))
+  }, [workspaceHydrated, detachedModules])
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === 'arcos-workspace-v2') {
+      if (event.key === WORKSPACE_KEY) {
         hydrateWorkspace()
       }
     }
