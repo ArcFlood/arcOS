@@ -29,7 +29,7 @@ export default function ToolsPanel() {
   const activeConversation = useConversationStore((s) => s.activeConversation())
   const fabricRunning = useServiceStore((s) => s.getService('fabric')?.running === true)
   const fabric = useServiceViews().find((view) => view.id === 'fabric')
-  const fabricState = fabric?.state === 'key-saved' || !fabric ? 'unknown' : fabric.state
+  const fabricState = !fabric || fabric.state === 'key-saved' ? 'unknown' : fabric.state
   const fabricDetail = fabric?.detail ?? 'Not checked yet'
 
   const [selectedPattern, setSelectedPattern] = useState<string | null>(null)

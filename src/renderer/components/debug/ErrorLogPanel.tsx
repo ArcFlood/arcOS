@@ -75,6 +75,12 @@ function LevelMark({ level, label }: { level: LogEntry['level']; label: string }
   return <StatusMark state={level === 'error' ? 'failed' : 'warning'} label={label} />
 }
 
+/** What the empty list says: why nothing is shown yet, or that the filter hides everything. */
+function emptyMessage(loaded: boolean, problem: string | null, total: number): string {
+  if (!loaded) return problem ? 'The log has not been read.' : 'Loading the log…'
+  return total === 0 ? 'No log entries yet.' : 'No entries match the current filter.'
+}
+
 const SOURCE_BADGE: Record<LogEntry['source'], string> = {
   main:     'bg-violet-700 text-white',
   renderer: 'bg-sky-700 text-white',
@@ -290,7 +296,7 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
       <div className="flex-1 overflow-y-auto font-mono text-xs px-2 py-2 space-y-1">
         {filtered.length === 0 ? (
           <div className="flex items-center justify-center h-full text-text-muted">
-            {!loaded ? (problem ? 'The log has not been read.' : 'Loading the log…') : entries.length === 0 ? 'No log entries yet.' : 'No entries match the current filter.'}
+            {emptyMessage(loaded, problem, entries.length)}
           </div>
         ) : (
           filtered.map((entry) => (

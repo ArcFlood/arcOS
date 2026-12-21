@@ -5,7 +5,7 @@ import { ARROW_STEPS, DRAG_AFTER_PX, reannounce, RESIZE_HANDLES, type Handle } f
 import Gauge from '../visual/Gauge'
 import IconButton from '../visual/IconButton'
 import { ArrowDown, ArrowUp, Info, SlidersHorizontal } from '../visual/icons'
-import StatusMark from '../visual/StatusMark'
+import StatusMark, { type StatusState } from '../visual/StatusMark'
 import Tooltip from '../visual/Tooltip'
 import ArrangeToolbar from './ArrangeToolbar'
 import {
@@ -119,6 +119,7 @@ export default function HestiaPanel() {
   const ageMs = systemMetrics ? Math.max(0, now - systemMetrics.sampledAt) : null
   // A later sample that failed also makes the reading on screen old.
   const old = ageMs !== null && (ageMs > OLD_AFTER_MS || metricsError !== null)
+  const readingStatus = readingStatusOf(ageMs, old, metricsError)
   const trend = history.length > 1 ? ` Trend from ${formatChartTime(history[0].sampledAt)} to ${formatChartTime(history[history.length - 1].sampledAt)}.` : ''
 
   const sensorReadings = useMemo(() => buildSensorReadings(systemMetrics), [systemMetrics])
@@ -428,9 +429,7 @@ export default function HestiaPanel() {
       <p role="status" className="sr-only">{announcement}</p>
       <header className="hestia-header">
         <p className="flex items-center gap-1.5 text-xs text-text-muted">
-          {ageMs === null
-            ? <><StatusMark state={metricsError ? 'failed' : 'busy'} label={metricsError ? 'No reading' : 'Waiting for the first reading'} />{metricsError ? 'No reading' : 'Waiting'}</>
-            : <><StatusMark state={old ? 'warning' : 'working'} label={old ? 'Old reading' : 'Current reading'} />{formatAge(ageMs)}</>}
+          <StatusMark state={readingStatus.state} label={readingStatus.label} />{readingStatus.text}
         </p>
         <IconButton
           icon={Info}
@@ -749,6 +748,11 @@ function formatDuration(seconds: number): string {
   const minutes = Math.floor((seconds % 3600) / 60)
   if (hours > 0) return `${hours}h ${minutes}m`
   return `${minutes}m`
+}
+
+function readingStatusOf(ageMs: number | null, old: boolean, error: string | null): { state: StatusState; label: string; text: string } {
+  if (ageMs !== null) return old ? { state: 'warning', label: 'Old reading', text: formatAge(ageMs) } : { state: 'working', label: 'Current reading', text: formatAge(ageMs) }
+  return error ? { state: 'failed', label: 'No reading', text: 'No reading' } : { state: 'busy', label: 'Waiting for the first reading', text: 'Waiting' }
 }
 
 function formatAge(ms: number): string {

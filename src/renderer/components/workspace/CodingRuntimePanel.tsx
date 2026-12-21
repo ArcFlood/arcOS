@@ -79,24 +79,7 @@ export default function CodingRuntimePanel() {
 
         {error && <p className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</p>}
 
-        {!status ? (
-          !error && (
-            <p className="flex items-center gap-2 text-xs text-text-muted">
-              <StatusMark state={loading ? 'busy' : 'unknown'} />
-              {loading ? 'Loading' : 'Not checked yet'}
-            </p>
-          )
-        ) : !status.activeRepositoryPath || status.mergeReadiness === 'unknown' ? (
-          <>
-            <p className="flex items-center gap-2 text-xs text-text-muted">
-              <StatusMark state="unknown" />
-              {status.activeRepositoryPath ? 'A git command failed, so this repository was not checked.' : 'No Git repository found, so nothing was checked.'}
-            </p>
-            {status.gitError && <p className="break-words font-mono text-xs text-warning">{status.gitError}</p>}
-          </>
-        ) : (
-          <Repository status={status} readiness={READINESS[status.mergeReadiness]} />
-        )}
+        <RepositoryState status={status} loading={loading} error={error} />
       </section>
 
       <section className="rounded-xl border border-border bg-[#12161b]">
@@ -106,6 +89,31 @@ export default function CodingRuntimePanel() {
       <PlatformUpdatesPanel />
     </div>
   )
+}
+
+function RepositoryState({ status, loading, error }: { status: CodingRuntimeStatus | null; loading: boolean; error: string | null }) {
+  if (!status) {
+    // The error above already says why there is no status.
+    if (error) return null
+    return (
+      <p className="flex items-center gap-2 text-xs text-text-muted">
+        <StatusMark state={loading ? 'busy' : 'unknown'} />
+        {loading ? 'Loading' : 'Not checked yet'}
+      </p>
+    )
+  }
+  if (!status.activeRepositoryPath || status.mergeReadiness === 'unknown') {
+    return (
+      <>
+        <p className="flex items-center gap-2 text-xs text-text-muted">
+          <StatusMark state="unknown" />
+          {status.activeRepositoryPath ? 'A git command failed, so this repository was not checked.' : 'No Git repository found, so nothing was checked.'}
+        </p>
+        {status.gitError && <p className="break-words font-mono text-xs text-warning">{status.gitError}</p>}
+      </>
+    )
+  }
+  return <Repository status={status} readiness={READINESS[status.mergeReadiness]} />
 }
 
 function Repository({ status, readiness }: { status: CodingRuntimeStatus; readiness: { state: StatusState; name: string } }) {

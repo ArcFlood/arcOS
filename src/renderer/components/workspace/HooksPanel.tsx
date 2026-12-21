@@ -10,6 +10,8 @@ import { ChevronDown, ChevronUp, Trash2 } from '../visual/icons'
 import StatusMark, { StatusState } from '../visual/StatusMark'
 import Tooltip from '../visual/Tooltip'
 
+type HookLoad = ReturnType<typeof useHookStore.getState>['logLoad']
+
 const STATUS_MARKS: Record<HookEventStatus, StatusState> = { started: 'busy', completed: 'working', skipped: 'skipped', failed: 'failed' }
 const STAGES: HookStage[] = ['intake', 'context', 'routing', 'fabric', 'dispatch', 'tool', 'system']
 const STATUSES = Object.keys(STATUS_MARKS) as HookEventStatus[]
@@ -41,14 +43,16 @@ export default function HooksPanel() {
     return true
   })
 
+  const logTab = logTabText(logLoad, stats.totalEvents)
+
   return (
     <div className="flex h-full flex-col text-xs text-text">
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         <Tooltip text="Hooks as ARCOS declares them. ARCOS does not check whether they run.">
           <button type="button" onClick={() => setTab('hooks')} aria-pressed={tab === 'hooks'} className={tabClass(tab === 'hooks')}>Declared</button>
         </Tooltip>
-        <Tooltip text={logLoad.state === 'ok' ? `Hook events ARCOS recorded: ${stats.totalEvents}` : logLoad.state === 'loading' ? 'Reading the hook log' : `Could not read the hook log: ${logLoad.error}`}>
-          <button type="button" onClick={() => setTab('log')} aria-pressed={tab === 'log'} aria-label={logLoad.state === 'ok' ? `Log, ${stats.totalEvents} events` : logLoad.state === 'loading' ? 'Log, loading' : 'Log, not read'} className={tabClass(tab === 'log')}>
+        <Tooltip text={logTab.tip}>
+          <button type="button" onClick={() => setTab('log')} aria-pressed={tab === 'log'} aria-label={logTab.label} className={tabClass(tab === 'log')}>
             Log {logLoad.state === 'ok' ? <span className="tabular-nums text-text-muted">{stats.totalEvents}</span> : <StatusMark state={logLoad.state === 'loading' ? 'busy' : 'failed'} label="" />}
           </button>
         </Tooltip>
@@ -104,10 +108,7 @@ export default function HooksPanel() {
               <li className="flex items-center gap-1.5 text-danger"><StatusMark state="failed" />Could not read the hook log: {logLoad.error}</li>
             )}
             {filtered.length === 0 ? (
-              events.length > 0 ? <li className="text-text-muted">No matches</li>
-                : logLoad.state === 'failed' ? null
-                : logLoad.state === 'loading' ? <li className="flex items-center gap-1.5 text-text-muted"><StatusMark state="busy" label="" />Loading events</li>
-                : <li className="text-text-muted">No events yet</li>
+              <EmptyLog load={logLoad} filteredOut={events.length > 0} />
             ) : (
               [...filtered].reverse().map((event) => <HookEventRow key={event.id} event={event} />)
             )}
@@ -116,6 +117,20 @@ export default function HooksPanel() {
       )}
     </div>
   )
+}
+
+function logTabText(load: HookLoad, total: number) {
+  if (load.state === 'ok') return { tip: `Hook events ARCOS recorded: ${total}`, label: `Log, ${total} events` }
+  if (load.state === 'loading') return { tip: 'Reading the hook log', label: 'Log, loading' }
+  return { tip: `Could not read the hook log: ${load.error}`, label: 'Log, not read' }
+}
+
+function EmptyLog({ load, filteredOut }: { load: HookLoad; filteredOut: boolean }) {
+  if (filteredOut) return <li className="text-text-muted">No matches</li>
+  // The failure line above the list already says why it is empty.
+  if (load.state === 'failed') return null
+  if (load.state === 'loading') return <li className="flex items-center gap-1.5 text-text-muted"><StatusMark state="busy" label="" />Loading events</li>
+  return <li className="text-text-muted">No events yet</li>
 }
 
 function HookEventRow({ event }: { event: HookEvent }) {

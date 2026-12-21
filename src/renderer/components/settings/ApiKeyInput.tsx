@@ -6,6 +6,8 @@ import { Eye, EyeOff, KeyRound } from '../visual/icons'
 import StatusMark from '../visual/StatusMark'
 import Tooltip from '../visual/Tooltip'
 
+const SAVE_LABELS = { idle: 'Save Key', saving: 'Saving…', saved: 'Saved!', error: 'Error — try again' }
+
 /**
  * Write-only API key input.
  * The raw key is sent directly to the main process for DB storage via IPC.
@@ -18,7 +20,7 @@ export default function ApiKeyInput() {
 
   const [draft, setDraft] = useState('')
   const [visible, setVisible] = useState(false)
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [status, setStatus] = useState<keyof typeof SAVE_LABELS>('idle')
 
   const handleSave = async () => {
     if (!draft.trim()) return
@@ -82,7 +84,7 @@ export default function ApiKeyInput() {
           disabled={!draft.trim() || status === 'saving'}
           className="btn-primary text-xs w-full disabled:opacity-40"
         >
-          {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved!' : status === 'error' ? 'Error — try again' : 'Save Key'}
+          {SAVE_LABELS[status]}
         </button>
       </Tooltip>
 

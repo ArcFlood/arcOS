@@ -16,7 +16,6 @@ import { scrollBehavior } from '../utils/motion'
 
 const BUSY: ConversationStatus[] = ['spawning', 'ready', 'sending', 'streaming', 'running']
 const FAILED: ConversationStatus[] = ['error', 'provider_failure', 'zero_output_failure']
-/** Plan and Fabric problems leave the reply standing, so they are said here. Model and reply errors are in the reply itself. */
 
 function terminalStatus(status: ConversationStatus | undefined, degraded: boolean): { state: StatusState; word: string } {
   if (status === 'queued') return { state: 'busy', word: 'Queued' }
@@ -62,6 +61,7 @@ export default function ChatArea({ moduleId }: ChatAreaProps) {
     () => latestRequestEntries(traceEntries.filter((entry) => entry.conversationId === selectedConversationId)),
     [traceEntries, selectedConversationId]
   )
+  // Plan and Fabric problems leave the reply standing, so they are said here. Model and reply errors are in the reply itself.
   const problems = (latestFlowSteps(ownRequest) ?? [])
     .filter((step) => (step.id === 'plan' || step.id === 'fabric') && PROBLEMS.includes(step.state))
   const requestTokens = ownRequest.find((entry) => entry.requestTokens)?.requestTokens

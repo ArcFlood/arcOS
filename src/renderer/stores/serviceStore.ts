@@ -105,11 +105,10 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
     set({ checking: true, checkError: undefined })
     get().dismissStopErrors()
     const [sweep, check] = await Promise.allSettled([window.electron.watchdogSweep?.(), get().checkAllServices()])
-    const problems = [
-      sweep.status === 'rejected' ? `Monitor sweep failed: ${String(sweep.reason)}`
-        : sweep.value && !sweep.value.success ? `Monitor sweep failed: ${sweep.value.error ?? 'no reason given'}` : null,
-      check.status === 'rejected' ? `Check failed: ${String(check.reason)}` : null,
-    ].filter(Boolean)
+    const problems: string[] = []
+    if (sweep.status === 'rejected') problems.push(`Monitor sweep failed: ${String(sweep.reason)}`)
+    else if (sweep.value && !sweep.value.success) problems.push(`Monitor sweep failed: ${sweep.value.error ?? 'no reason given'}`)
+    if (check.status === 'rejected') problems.push(`Check failed: ${String(check.reason)}`)
     set({ checking: false, checkError: problems.length ? problems.join('. ') : undefined })
   },
 

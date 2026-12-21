@@ -5,7 +5,7 @@ import { LocalModelInfo } from '../../stores/types'
 import Gauge from '../visual/Gauge'
 import IconButton from '../visual/IconButton'
 import { CircleCheck, Download, X } from '../visual/icons'
-import StatusMark from '../visual/StatusMark'
+import StatusMark, { type StatusState } from '../visual/StatusMark'
 import Tooltip from '../visual/Tooltip'
 
 interface PullState {
@@ -143,9 +143,6 @@ export default function ModelManager() {
     )
   }
 
-  const pullMark = pullState?.error ? 'failed' : pullState?.done ? 'working' : 'busy'
-  const pullMarkLabel = pullState?.error ? `${pullState.name} download failed` : pullState?.done ? `${pullState.name} downloaded` : `Downloading ${pullState?.name}`
-
   return (
     <div className="space-y-4">
       {/* Installed models */}
@@ -178,7 +175,7 @@ export default function ModelManager() {
         <div className="space-y-1.5 rounded-lg border border-border bg-surface-elevated px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex min-w-0 items-center gap-2 text-xs font-medium text-text">
-              <StatusMark state={pullMark} label={pullMarkLabel} />
+              <StatusMark {...pullMark(pullState)} />
               <span className="truncate">{pullState.name}</span>
               {pullState.done && <span className="font-normal text-text-muted">Downloaded</span>}
             </span>
@@ -257,6 +254,12 @@ export default function ModelManager() {
       </div>
     </div>
   )
+}
+
+function pullMark(pull: PullState): { state: StatusState; label: string } {
+  if (pull.error) return { state: 'failed', label: `${pull.name} download failed` }
+  if (pull.done) return { state: 'working', label: `${pull.name} downloaded` }
+  return { state: 'busy', label: `Downloading ${pull.name}` }
 }
 
 function InstalledModelCard({

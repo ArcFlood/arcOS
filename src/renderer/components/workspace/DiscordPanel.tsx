@@ -156,6 +156,8 @@ export default function DiscordPanel() {
   const signIn = status ? SIGN_IN[status.state] : { state: 'unknown' as const, name: STATE_NAMES.unknown }
   const servers = isConnected && status.guilds.length > 0 ? `. Servers: ${status.guilds.map((g) => g.name).join(', ')}` : ''
   const activeChannel = status?.channels.find((c) => c.id === activeChannelId)
+  const connectOff = !token.trim() || connecting
+  const sendOff = !compose.trim() || sending
 
   return (
     <div className="flex h-full flex-col text-xs text-text">
@@ -194,8 +196,8 @@ export default function DiscordPanel() {
               <button
                 type="button"
                 onClick={() => void handleConnect()}
-                aria-disabled={!token.trim() || connecting || undefined}
-                className={`arcos-action-primary rounded px-3 py-1.5 text-sm ${!token.trim() || connecting ? 'cursor-not-allowed opacity-50' : ''}`}
+                aria-disabled={connectOff || undefined}
+                className={`arcos-action-primary rounded px-3 py-1.5 text-sm ${connectOff ? 'cursor-not-allowed opacity-50' : ''}`}
               >
                 {connecting ? 'Connecting…' : 'Connect'}
               </button>
@@ -267,8 +269,8 @@ export default function DiscordPanel() {
                   <button
                     type="button"
                     onClick={() => void handleSend()}
-                    aria-disabled={!compose.trim() || sending || undefined}
-                    className={`arcos-action-primary rounded px-3 py-1 ${!compose.trim() || sending ? 'cursor-not-allowed opacity-50' : ''}`}
+                    aria-disabled={sendOff || undefined}
+                    className={`arcos-action-primary rounded px-3 py-1 ${sendOff ? 'cursor-not-allowed opacity-50' : ''}`}
                   >
                     {sending ? 'Sending…' : 'Send'}
                   </button>

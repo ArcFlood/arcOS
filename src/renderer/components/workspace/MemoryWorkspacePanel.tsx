@@ -8,7 +8,7 @@ import {
 import { useTraceStore } from '../../stores/traceStore'
 import IconButton from '../visual/IconButton'
 import { ExternalLink, X } from '../visual/icons'
-import StatusMark from '../visual/StatusMark'
+import StatusMark, { type StatusState } from '../visual/StatusMark'
 import Tooltip from '../visual/Tooltip'
 
 export default function MemoryWorkspacePanel() {
@@ -343,20 +343,12 @@ function MemoryChunkCard({ chunk, obsidianUri }: { chunk: MemoryChunk; obsidianU
 /** Offline, the counts are not known, so they show a dash and never a 0 that reads as an empty index. */
 function MemoryIndex({ status, ingesting, onIngest }: { status: MemoryStatus | null; ingesting: boolean; onIngest: () => void }) {
   const known = Boolean(status?.running)
-  // Failed or offline wins over busy: a stale ingest flag must not hide them.
-  const busy = !status || (status.running && (status.ingest_running || ingesting))
-  const note = !status ? 'Checking'
-    : status.error ? `Status check failed: ${status.error}. If ARC-Memory is stopped, start it in Services.`
-    : !status.running ? 'Offline. Start it in Services.'
-    : busy ? 'Indexing'
-    : status.last_indexed ? `Indexed ${new Date(status.last_indexed).toLocaleDateString()}`
-    : status.indexed_docs === 0 ? 'Never indexed' : 'Indexed, date not recorded'
-  const disabledReason = !status ? 'Checking the memory service' : status.error ? 'ARC-Memory could not be checked' : !status.running ? 'ARC-Memory is offline' : busy ? 'Indexing now' : undefined
+  const { state, note, disabledReason } = memoryIndexView(status, ingesting)
   return (
     <section className="arcos-subpanel rounded-xl p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-xs text-text">
-          <StatusMark state={busy ? 'busy' : status?.error ? 'failed' : !known ? 'off' : note === 'Never indexed' ? 'setup' : 'working'} />
+          <StatusMark state={state} />
           {note}
         </p>
         <Tooltip text={disabledReason ?? 'Re-index changed files'}>
@@ -376,6 +368,18 @@ function MemoryIndex({ status, ingesting, onIngest }: { status: MemoryStatus | n
       </div>
     </section>
   )
+}
+
+function memoryIndexView(status: MemoryStatus | null, ingesting: boolean): { state: StatusState; note: string; disabledReason?: string } {
+  if (!status) return { state: 'busy', note: 'Checking', disabledReason: 'Checking the memory service' }
+  // Failed or offline wins over busy: a stale ingest flag must not hide them.
+  const busy = status.running && (status.ingest_running || ingesting)
+  if (status.error) return { state: busy ? 'busy' : 'failed', note: `Status check failed: ${status.error}. If ARC-Memory is stopped, start it in Services.`, disabledReason: 'ARC-Memory could not be checked' }
+  if (!status.running) return { state: 'off', note: 'Offline. Start it in Services.', disabledReason: 'ARC-Memory is offline' }
+  if (busy) return { state: 'busy', note: 'Indexing', disabledReason: 'Indexing now' }
+  if (status.last_indexed) return { state: 'working', note: `Indexed ${new Date(status.last_indexed).toLocaleDateString()}` }
+  if (status.indexed_docs === 0) return { state: 'setup', note: 'Never indexed' }
+  return { state: 'working', note: 'Indexed, date not recorded' }
 }
 
 function MemoryStat({ label, value }: { label: string; value: string | null }) {

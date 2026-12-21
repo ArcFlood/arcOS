@@ -739,20 +739,14 @@ function Section({ title, about, children }: { title?: string; about?: string; c
   )
 }
 
-function Field({
-  label,
-  tip,
-  children,
-  className = '',
-}: {
+function Field({ label, tip, children }: {
   label: string
   /** The control's tooltip */
   tip: string
   children: ReactElement
-  className?: string
 }) {
   return (
-    <label className={`block ${className}`}>
+    <label className="block">
       <span className="mb-1.5 block text-xs text-text-muted">{label}</span>
       <Tooltip text={tip}>{children}</Tooltip>
     </label>

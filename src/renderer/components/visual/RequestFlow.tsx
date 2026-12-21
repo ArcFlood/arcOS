@@ -3,7 +3,6 @@ import { PROBLEMS, type FlowStep } from '../../services/flowSteps'
 import StatusMark, { STATE_NAMES } from './StatusMark'
 import Tooltip from './Tooltip'
 
-
 /** Plan, Fabric, Model, Reply, with the result of each. Problems are written out; the rest waits in tooltips. */
 export default function RequestFlow({ steps }: { steps: FlowStep[] | null }) {
   if (!steps) return <p className="text-xs text-text-muted">No request yet</p>
