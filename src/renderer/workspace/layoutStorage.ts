@@ -13,6 +13,10 @@ const OLD_DEFAULT_GRID = { columns: 4, rows: 3 }
 const MAX_ROWS = 10_000
 /** Terminals kept per page or file: a full 8 x 8 old grid. Others are unique, so this bounds the repair a crafted file causes. */
 const MAX_TERMINALS = 64
+/** Longest name or title kept from a file or saved data. */
+const MAX_TEXT = 120
+/** Left-out modules named one by one per page or file; the rest share one note. */
+const MAX_SKIP_NOTES = 200
 
 export type DockModule = WorkspaceGridModule
 
@@ -42,6 +46,8 @@ type ToPlace = (module: Raw) => Place | null
 const titles = new Map<string, string>(WORKSPACE_PANELS.map((panel) => [panel.id, panel.title]))
 const isObject = (value: unknown): value is Raw => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isCount = (value: unknown): value is number => Number.isInteger(value)
+/** Trims a name and cuts it to MAX_TEXT characters, as every name is read and typed. */
+export const cut = (text: string) => text.trim().slice(0, MAX_TEXT)
 
 /** Size of a new or repaired module, in cells. */
 export function startSize(panelId: WorkspacePanelId): { w: number; h: number } {
@@ -62,9 +68,11 @@ export function loadWorkspace(storage: Pick<Storage, 'getItem'>): LoadResult {
   }
 }
 
-/** Writes the workspace under the new key only. */
-export function saveWorkspace(storage: Pick<Storage, 'setItem'>, workspace: SavedWorkspace): void {
-  storage.setItem(WORKSPACE_KEY, JSON.stringify(workspace))
+/** Writes the workspace under the new key only, and returns the text written. */
+export function saveWorkspace(storage: Pick<Storage, 'setItem'>, workspace: SavedWorkspace): string {
+  const text = JSON.stringify(workspace)
+  storage.setItem(WORKSPACE_KEY, text)
+  return text
 }
 
 export type LayoutFileResult =
@@ -82,7 +90,7 @@ export function readLayoutFile(file: unknown): LayoutFileResult {
     return { status: 'unreadable', label: fallback, reason: 'This is not an ARCOS layout file.' }
   }
   if (file.label !== undefined && typeof file.label !== 'string') return { status: 'unreadable', label: fallback, reason: 'The layout name is not text.' }
-  const label = (typeof file.label === 'string' && file.label.trim()) || fallback
+  const label = (typeof file.label === 'string' && cut(file.label)) || fallback
   if (file.version !== 1 && file.version !== 2) return { status: 'unreadable', label, reason: `Unknown layout file version ${String(file.version)}.` }
   const layout = isObject(file.layout) ? file.layout : {}
   if (!Array.isArray(layout.modules)) return { status: 'unreadable', label, reason: 'The file holds no list of modules.' }
@@ -152,7 +160,7 @@ function readPages(list: unknown, kind: 'Page' | 'Saved layout', toPlace: (layou
       notes.skipped.push(`${kind} ${index + 1} could not be read.`)
       return
     }
-    const label = typeof page.label === 'string' && page.label.trim() ? page.label : `${kind === 'Page' ? 'Page' : 'Layout'} ${index + 1}`
+    const label = (typeof page.label === 'string' && cut(page.label)) || `${kind === 'Page' ? 'Page' : 'Layout'} ${index + 1}`
     const layout = isObject(page.layout) ? page.layout : {}
     pages.push({
       id: uniqueId(page.id, ids, kind === 'Page' ? 'page' : 'layout'),
@@ -181,14 +189,16 @@ function readModules(list: unknown, toPlace: ToPlace, scope: string, notes: Note
   const docked: Box[] = []
   const entries: { module: DockModule; place: Place | null }[] = []
   let terminals = 0
+  let skips = 0
+  const skip = (text: string) => void (++skips <= MAX_SKIP_NOTES && notes.skipped.push(text))
   for (const raw of list as unknown[]) {
     if (!isObject(raw) || typeof raw.panelId !== 'string') {
-      notes.skipped.push(`${scope}: left out an unreadable module.`)
+      skip(`${scope}: left out an unreadable module.`)
       continue
     }
     const title = titles.get(raw.panelId)
     if (!title) {
-      notes.skipped.push(`${scope}: left out a module of unknown type "${raw.panelId}".`)
+      skip(`${scope}: left out a module of unknown type "${raw.panelId}".`)
       continue
     }
     if (raw.panelId === 'chat' && ++terminals > MAX_TERMINALS) continue
@@ -197,7 +207,7 @@ function readModules(list: unknown, toPlace: ToPlace, scope: string, notes: Note
     if (place && !detached && !fits(docked, { id: '', ...place })) place = null
     const earlier = raw.panelId === 'chat' ? undefined : kept.get(raw.panelId)
     if (earlier !== undefined) {
-      notes.skipped.push(`${scope}: left out a second ${title} module.`)
+      skip(`${scope}: left out a second ${title} module.`)
       if (entries[earlier].place || !place) continue
     }
     if (raw.title !== undefined && typeof raw.title !== 'string') notes.repaired.push(`${scope}: left out the unreadable title of a ${title} module.`)
@@ -208,7 +218,7 @@ function readModules(list: unknown, toPlace: ToPlace, scope: string, notes: Note
       y: 0,
       w: 0,
       h: 0,
-      ...(typeof raw.title === 'string' && { title: raw.title }),
+      ...(typeof raw.title === 'string' && { title: cut(raw.title) }),
       ...((typeof raw.conversationId === 'string' || raw.conversationId === null) && { conversationId: raw.conversationId }),
       ...(typeof raw.detached === 'boolean' && { detached: raw.detached }),
     }
@@ -216,6 +226,7 @@ function readModules(list: unknown, toPlace: ToPlace, scope: string, notes: Note
     if (earlier !== undefined) entries[earlier] = { module, place }
     else kept.set(module.panelId, entries.push({ module, place }) - 1)
   }
+  if (skips > MAX_SKIP_NOTES) notes.skipped.push(`${scope}: left out ${skips - MAX_SKIP_NOTES} more modules.`)
   if (terminals > MAX_TERMINALS) notes.skipped.push(`${scope}: left out ${terminals - MAX_TERMINALS} Terminal modules over the limit of ${MAX_TERMINALS}.`)
   const settle = ({ module, place }: { module: DockModule; place: Place | null }): DockModule => {
     if (place) return { ...module, ...place }

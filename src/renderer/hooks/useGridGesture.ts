@@ -61,6 +61,8 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
   const [arranging, setArranging] = useState<string | null>(null)
   const stop = useRef<() => void>()
   const press = useRef<(key: string, shift: boolean) => void>()
+  /** The module being arranged, so activating its move button again only shows the buttons and keeps the moves. */
+  const active = useRef<string | null>(null)
   /** The last press became a drag, so the click that follows it must not start arranging. */
   const dragged = useRef(false)
   useEffect(() => () => stop.current?.(), [])
@@ -71,6 +73,7 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
     const status = frame?.querySelector('[role="status"]')
     const startLayout = useWorkspaceStore.getState().layout.modules.filter((module) => !module.detached)
     if (!frame || !status || !startLayout.some((module) => module.id === moduleId)) return
+    if (active.current === moduleId) return setArranging(moduleId)
     stop.current?.()
     // A click starts arranging without focus (mousedown is prevented), and the frame's focusout cancel needs it inside.
     button.focus()
@@ -90,6 +93,7 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
       setArranging(null)
       stop.current = undefined
       press.current = undefined
+      active.current = null
     }
     const cancel = () => {
       end()
@@ -103,8 +107,8 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
       if (key === 'Escape') return cancel()
       if (key === 'Enter') {
         end()
-        if (JSON.stringify(modules) !== JSON.stringify(startLayout)) useWorkspaceStore.getState().arrangeModules(modules)
-        return say(`${title} placed`)
+        const placed = JSON.stringify(modules) === JSON.stringify(startLayout) || useWorkspaceStore.getState().arrangeModules(modules)
+        return say(placed ? `${title} placed` : `${title} move cancelled: the layout changed in another window`)
       }
       const side = shift ? 1 : 0
       const box = modules.find((module) => module.id === moduleId)!
@@ -129,6 +133,7 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
     const unsubscribe = endOnOtherChange(cancel)
     stop.current = cancel
     press.current = step
+    active.current = moduleId
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', cancel)
     frame.addEventListener('focusout', onFocusOut)
@@ -151,7 +156,9 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
       return
     }
     dragged.current = false
-    if (event.button !== 0 || (event.target as HTMLElement).closest('button:not([data-move]), [data-keyboard-menu]')) return
+    const target = event.target as HTMLElement
+    // A press on the move button of the module being arranged is a click to come, not a drag that cancels the moves.
+    if (event.button !== 0 || target.closest('button:not([data-move]), [data-keyboard-menu]') || (active.current === moduleId && target.closest('[data-move]'))) return
     const frame = event.currentTarget.closest<HTMLElement>('[data-grid-module]')
     const grid = frame?.closest<HTMLElement>('[data-arcos-grid-shell]')
     const scroller = grid?.parentElement

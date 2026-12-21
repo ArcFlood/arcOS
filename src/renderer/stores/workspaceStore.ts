@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { useConversationStore } from './conversationStore'
 import { DEFAULT_WORKSPACE_LAYOUT, WORKSPACE_PANELS } from '../workspace/presets'
 import { COLUMNS, firstGap, fits, push, type Box } from '../workspace/gridGeometry'
-import { loadWorkspace, readLayoutFile, saveWorkspace, startSize } from '../workspace/layoutStorage'
+import { WORKSPACE_KEY, cut, loadWorkspace, readLayoutFile, saveWorkspace, startSize } from '../workspace/layoutStorage'
 import { addStep, undoLayout, undoStep, type UndoStep } from '../workspace/undo'
 import {
   WorkspaceGridModule,
@@ -48,8 +48,11 @@ interface WorkspaceStore {
   showPanel: (panelId: WorkspacePanelId, at?: { x: number; y: number }) => void
   hidePanel: (panelId: WorkspacePanelId) => void
   removeModule: (moduleId: string) => void
-  /** Gives modules the places and sizes of the boxes with the same id, as computed by gridGeometry. */
-  arrangeModules: (boxes: Box[]) => void
+  /**
+   * Gives modules the places and sizes of the boxes with the same id, as computed by gridGeometry. Returns false when
+   * it did not, because another window had moved this page's modules since the boxes were computed.
+   */
+  arrangeModules: (boxes: Box[]) => boolean
   detachPanel: (moduleId: string) => void
   redockPanel: (moduleId: string) => void
   handleDetachedWindowClosed: (moduleId: string) => void
@@ -153,13 +156,24 @@ function removePanel(layout: WorkspaceLayout, panelId: WorkspacePanelId): Worksp
 const DEFAULT_WORKSPACE_PAGE = createWorkspacePage('Page 1', DEFAULT_WORKSPACE_LAYOUT)
 
 export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
+  /** The saved workspace text as this window last read or wrote it. */
+  let lastSaved: string | null = null
+  /** The current page's docked places, which a drag is computed from. */
+  const places = () => JSON.stringify([get().activePageId, dockedModules(get().layout).map(({ id, x, y, w, h }) => [id, x, y, w, h])])
+  /** Re-reads the saved workspace if another window wrote it since; returns whether that moved the current page's modules. */
+  const refresh = () => {
+    if (!get().following && localStorage.getItem(WORKSPACE_KEY) === lastSaved) return false
+    const before = places()
+    get().hydrate()
+    return places() !== before
+  }
   /** Applies a change and writes the whole workspace. */
   const save = (patch: Partial<WorkspaceStore>) => {
     // While the saved workspace is unreadable, only Start empty may change it, so no edit is silently lost.
     if (get().unreadable !== null && patch.unreadable !== null) return
     set(patch)
     const { activeLayoutId, activePageId, pages, savedLayouts } = get()
-    saveWorkspace(localStorage, { version: 3, activeLayoutId, activePageId, pages, savedLayouts })
+    lastSaved = saveWorkspace(localStorage, { version: 3, activeLayoutId, activePageId, pages, savedLayouts })
   }
   /** Replaces the current page's layout and saves it. */
   const saveLayout = (layout: WorkspaceLayout, patch: Partial<WorkspaceStore> = {}) =>
@@ -204,6 +218,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     },
 
     hydrate: () => {
+      lastSaved = localStorage.getItem(WORKSPACE_KEY)
       const result = loadWorkspace(localStorage)
       if (result.status === 'empty') {
         set({ unreadable: null, hydrated: true })
@@ -224,6 +239,8 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
       }
       const { workspace, converted, skipped, repaired } = result
       const layout = cloneLayout(workspace.pages.find((page) => page.id === workspace.activePageId)?.layout ?? DEFAULT_WORKSPACE_LAYOUT)
+      const loaded = withNotices([], 'warning', ...skipped, ...repaired)
+      const { hydrated, notices } = get()
       set({
         hydrated: true,
         unreadable: null,
@@ -232,10 +249,11 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
         pages: workspace.pages,
         activePageId: workspace.activePageId,
         savedLayouts: workspace.savedLayouts,
-        notices: withNotices([], 'warning', ...skipped, ...repaired),
+        // Reading again after another window saved keeps what is shown, and adds only notices not shown yet.
+        notices: hydrated ? [...notices, ...loaded.filter((notice) => !notices.some((shown) => shown.text === notice.text))] : loaded,
       })
       // Converting once: later starts read the new key. The old key is never written.
-      if (converted) saveWorkspace(localStorage, workspace)
+      if (converted) lastSaved = saveWorkspace(localStorage, workspace)
     },
 
     startEmpty: () => {
@@ -246,7 +264,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     createTerminal: () => add('chat'),
 
     renameModule: (moduleId, title) => {
-      const trimmed = title.trim()
+      const trimmed = cut(title)
       const layout = cloneLayout(get().layout)
       const module = layout.modules.find((entry) => entry.id === moduleId)
       if (!module) return
@@ -287,6 +305,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
         }),
       }
       saveLayout(layout, remember(layout))
+      return get().layout === layout
     },
 
     detachPanel: (moduleId) => {
@@ -347,7 +366,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     },
 
     renamePage: (pageId, label) => {
-      const trimmed = label.trim()
+      const trimmed = cut(label)
       if (!trimmed) return
       save({ pages: get().pages.map((page) => (page.id === pageId ? { ...page, label: trimmed } : page)) })
     },
@@ -375,7 +394,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     },
 
     saveCurrentLayout: (label) => {
-      const trimmed = label.trim()
+      const trimmed = cut(label)
       if (!trimmed) return null
       const savedLayout: WorkspaceSavedLayout = {
         id: `layout-${crypto.randomUUID()}`,
@@ -429,6 +448,8 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
         return false
       }
       if (!confirmReplace(label)) return false
+      // Another window may have saved while the file was picked or the question was open.
+      refresh()
       // Chats are not part of the file, so each Terminal starts a new one.
       const layout = {
         modules: read.layout.modules.map((module) => ({
@@ -455,7 +476,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     },
 
     renameSavedLayout: (layoutId, label) => {
-      const trimmed = label.trim()
+      const trimmed = cut(label)
       if (!trimmed) return
       save({ savedLayouts: get().savedLayouts.map((savedLayout) => (savedLayout.id === layoutId ? { ...savedLayout, label: trimmed } : savedLayout)) })
     },
@@ -497,10 +518,12 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     },
   }
 
-  // A detached window re-reads the saved workspace before each change, so it never saves an old copy over a newer one.
+  // Every window re-reads the saved workspace before each change if another window wrote it since, so it never
+  // saves an old copy over a newer one. A detached window re-reads it every time.
   return Object.fromEntries(Object.entries(store).map(([name, value]) => [name, typeof value === 'function' && name !== 'hydrate'
     ? (...args: unknown[]) => {
-        if (get().following) get().hydrate()
+        // A drop is computed from the places at its start; if they changed, it is dropped, as any layout change cancels a drag.
+        if (refresh() && name === 'arrangeModules') return false
         return (value as (...args: unknown[]) => unknown)(...args)
       }
     : value])) as unknown as WorkspaceStore

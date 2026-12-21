@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import WorkspaceTopBar from './WorkspaceTopBar'
+import { WORKSPACE_KEY } from '../../workspace/layoutStorage'
 
 const renamePageTo = (name: string) => {
   render(<WorkspaceTopBar onOpenSettings={() => {}} />)
@@ -217,6 +218,19 @@ describe('Tidy', () => {
     expect(document.querySelector('[data-layout-status]')!.textContent).toBe('Closed gaps')
     fireEvent.click(screen.getByRole('button', { name: 'Undo layout change' }))
     expect(tops()).toEqual([4, 20])
+  })
+
+  it('says the layout changed instead of "Closed gaps" when another window moved this page\'s modules first', () => {
+    showPage(4, 20)
+    const { activePageId, pages, layout } = useWorkspaceStore.getState()
+    const other = layout.modules.map((module) => ({ ...module, y: module.y + 1 }))
+    localStorage.setItem(WORKSPACE_KEY, JSON.stringify({
+      version: 3, activePageId, activeLayoutId: null, savedLayouts: [],
+      pages: pages.map((page) => (page.id === activePageId ? { ...page, layout: { modules: other } } : page)),
+    }))
+    fireEvent.click(tidyButton())
+    expect(tops()).toEqual([5, 21])
+    expect(document.querySelector('[data-layout-status]')!.textContent).toBe('Layout changed in another window')
   })
 
   it('says why it does nothing when there are no gaps', () => {

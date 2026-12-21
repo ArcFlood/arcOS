@@ -313,7 +313,9 @@ export default function HestiaPanel() {
   const startGesture = (event: React.MouseEvent<HTMLElement>, id: HestiaWidgetId, sideX: Side, sideY: Side) => {
     const grid = gridRef.current
     dragged.current = false
-    if (event.button !== 0 || !grid || (event.target as HTMLElement).closest('button:not([data-move]), input')) return
+    const target = event.target as HTMLElement
+    // A press on the move button of the widget being arranged is a click to come, not a drag that cancels the moves.
+    if (event.button !== 0 || !grid || target.closest('button:not([data-move]), input') || (keyMove.current?.id === id && target.closest('[data-move]'))) return
     event.preventDefault()
     stopGesture.current?.()
     keyMove.current = null
@@ -416,6 +418,8 @@ export default function HestiaPanel() {
     return true
   }
   const startArranging = (id: HestiaWidgetId, title: string, withButtons: boolean) => {
+    // Activating the move button again mid-arrange only shows the buttons, so the moves so far are kept.
+    if (keyMove.current?.id === id) return setButtonsFor(id)
     stopGesture.current?.()
     keyMove.current = { id, start: preview ?? visibleBoxes(settings) }
     setButtonsFor(withButtons ? id : null)

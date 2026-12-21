@@ -435,6 +435,11 @@ describe('review fixes for new data', () => {
 
   it('repairs a module with huge numbers quickly instead of freezing', () => {
     const modules = [{ id: 'a', panelId: 'chat', x: 0, y: 0, w: 24, h: 1e300 }, { id: 'c', panelId: 'cost', x: 0, y: 1e300, w: 6, h: 11 }, { id: 'b', panelId: 'memory' }]
+    // Without the row limit the huge modules count as sound and the gap search for 'b' never ends, which no timeout
+    // can stop. So check the huge ones first, without 'b', where a missing limit fails at once instead of hanging.
+    const huge = loadWorkspace(store(v3(modules.slice(0, 2))))
+    if (huge.status !== 'ok') throw new Error('expected ok')
+    for (const m of huge.workspace.pages[0].layout.modules) expect(m.y + m.h).toBeLessThanOrEqual(10_000)
     const started = Date.now()
     const result = loadWorkspace(store(v3(modules)))
     expect(Date.now() - started).toBeLessThan(500)
@@ -589,5 +594,24 @@ describe('review fixes for layout files', () => {
     if (result.status !== 'ok') throw new Error('expected ok')
     expect(result.layout.modules.map((module) => module.title)).toEqual(['First'])
     expect(result.skipped).toContain('Layout file "Mine": left out a second Hestia module.')
+  })
+  it('cuts the layout name, page names and module titles to 120 characters, trimmed', () => {
+    const long = `  ${'x'.repeat(500)}  `
+    const result = readLayoutFile({ ...file([{ id: 'a', panelId: 'tools', x: 0, y: 0, w: 6, h: 11, title: long }]), label: long })
+    if (result.status !== 'ok') throw new Error('expected ok')
+    expect(result.label).toBe('x'.repeat(120))
+    expect(result.layout.modules[0].title).toBe('x'.repeat(120))
+    const saved = JSON.stringify({ version: 3, activePageId: 'p', activeLayoutId: null, savedLayouts: [], pages: [{ id: 'p', label: long, createdAt: 1, layout: { modules: [] } }] })
+    const loaded = loadWorkspace(fakeStorage({ [NEW_KEY]: saved }))
+    if (loaded.status !== 'ok') throw new Error('expected ok')
+    expect(loaded.workspace.pages[0].label).toBe('x'.repeat(120))
+  })
+
+  it('names at most 200 left-out modules, then one note for the rest', () => {
+    const result = readLayoutFile(file(Array.from({ length: 1000 }, (_, index) => ({ panelId: `unknown-${index}` }))))
+    if (result.status !== 'ok') throw new Error('expected ok')
+    expect(result.skipped).toHaveLength(201)
+    expect(result.skipped[199]).toBe('Layout file "Mine": left out a module of unknown type "unknown-199".')
+    expect(result.skipped[200]).toBe('Layout file "Mine": left out 800 more modules.')
   })
 })

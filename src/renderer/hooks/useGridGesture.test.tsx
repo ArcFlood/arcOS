@@ -19,6 +19,7 @@ Object.assign(window, { electron: { db: { conversations: { save: async () => {} 
 const { default: WorkspaceShell } = await import('../components/workspace/WorkspaceShell')
 const { useWorkspaceStore } = await import('../stores/workspaceStore')
 const { useConversationStore } = await import('../stores/conversationStore')
+const { WORKSPACE_KEY } = await import('../workspace/layoutStorage')
 
 // A fake layout: cells are 10px square, title bars 20px high, and the visible page runs from -100px to 400px,
 // so only a pointer near those edges scrolls it.
@@ -368,6 +369,30 @@ describe('cancelling a drag', () => {
     expect(modules()).toEqual([a, b])
   })
 
+  it('cancels the drag when another window saves a new layout, keeps that layout, and the release writes nothing', () => {
+    const saved = new Map<string, string>()
+    const setItem = vi.fn((key: string, value: string) => { saved.set(key, value) })
+    const before = localStorage
+    vi.stubGlobal('localStorage', { getItem: (key: string) => saved.get(key) ?? null, setItem })
+    try {
+      startDrag()
+      // Another window moves B to the left; its save reaches this one as a storage event, which Layout answers with hydrate.
+      const { activePageId, pages } = useWorkspaceStore.getState()
+      const other = [{ ...b, x: 0 }, { ...a, x: 6 }]
+      saved.set(WORKSPACE_KEY, JSON.stringify({
+        version: 3, activePageId, activeLayoutId: null, savedLayouts: [],
+        pages: pages.map((page) => (page.id === activePageId ? { ...page, layout: { modules: other } } : page)),
+      }))
+      act(() => useWorkspaceStore.getState().hydrate())
+      expectCancelled()
+      drop(68, 35)
+      expect(setItem).not.toHaveBeenCalled()
+      expect(modules()).toEqual(other)
+    } finally {
+      vi.stubGlobal('localStorage', before)
+    }
+  })
+
   it('keeps dragging when a title or chat changes, because places and sizes did not', () => {
     startDrag()
     act(() => useWorkspaceStore.getState().renameModule('b', 'Renamed'))
@@ -404,6 +429,29 @@ describe('arranging by keyboard', () => {
     expect(outline()).toBeNull()
     expect(status()).toBe('Tools placed')
     expect(document.activeElement).toBe(moveButton())
+  })
+
+  it('says the move was cancelled, not placed, when another window moved this page\'s modules first', () => {
+    const saved = new Map<string, string>()
+    const before = localStorage
+    vi.stubGlobal('localStorage', { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value) })
+    try {
+      show(a, b)
+      begin()
+      key('ArrowDown')
+      // Another window moves B; this one has not heard yet.
+      const { activePageId, pages } = useWorkspaceStore.getState()
+      const other = [a, { ...b, x: 12 }]
+      saved.set(WORKSPACE_KEY, JSON.stringify({
+        version: 3, activePageId, activeLayoutId: null, savedLayouts: [],
+        pages: pages.map((page) => (page.id === activePageId ? { ...page, layout: { modules: other } } : page)),
+      }))
+      key('Enter')
+      expect(modules()).toEqual(other)
+      expect(status()).toBe('Tools move cancelled: the layout changed in another window')
+    } finally {
+      vi.stubGlobal('localStorage', before)
+    }
   })
 
   it('puts back a module it pushed once it moves off it, and writes nothing when it ends where it started', () => {
@@ -641,6 +689,25 @@ describe('arranging by click', () => {
     expect(modules()).toEqual([a, b])
   })
 
+  it('arranges the same module again after Done and after Cancel', () => {
+    show(a, b)
+    begin()
+    fireEvent.click(tool('Move down'))
+    fireEvent.click(tool('Done'))
+    begin()
+    fireEvent.click(tool('Move down'))
+    fireEvent.click(tool('Done'))
+    expect(modules()[0]).toMatchObject({ y: 2 })
+    begin()
+    act(() => tool('Cancel').focus())
+    fireEvent.click(tool('Cancel'))
+    begin()
+    fireEvent.click(tool('Move down'))
+    fireEvent.click(tool('Done'))
+    expect(modules()[0]).toMatchObject({ y: 3 })
+    expect(status()).toBe('Tools placed')
+  })
+
   it('keeps arranging while focus is on its buttons, and cancels once focus leaves them', () => {
     show(a, b)
     begin()
@@ -682,6 +749,26 @@ describe('arranging by click', () => {
     drop(71, 40)
     fireEvent.click(moveButton())
     expect(screen.getByRole('group', { name: 'Arrange Tools' })).toBeTruthy()
+  })
+
+  it.each([
+    ['a click', () => fireEvent.click(moveButton())],
+    ['a mouse press and release', () => {
+      press(moveButton(), 5, 5)
+      drop(5, 5)
+      fireEvent.click(moveButton())
+    }],
+  ])('keeps the moves so far when %s on the move button comes mid-arrange, and only shows the buttons', (_, activate) => {
+    show(a, b)
+    act(() => moveButton().focus())
+    fireEvent.keyDown(moveButton(), { key: 'Enter' })
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+    activate()
+    expect(screen.getByRole('group', { name: 'Arrange Tools' })).toBeTruthy()
+    expect(status()).toBe('Tools: column 1, row 2, 6 by 11')
+    fireEvent.click(tool('Done'))
+    expect(modules()).toEqual([{ ...a, y: 1 }, { ...b }])
+    expect(status()).toBe('Tools placed')
   })
 
   it('starts no drag when one of its buttons is pressed', () => {

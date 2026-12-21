@@ -172,6 +172,24 @@ describe('Hestia widgets by click', () => {
     expect(document.activeElement).toBe(moveButton())
   })
 
+  it.each([
+    ['a click', () => fireEvent.click(moveButton())],
+    ['a mouse press and release', () => {
+      fireEvent.mouseDown(moveButton(), { button: 0, clientX: 10, clientY: 5 })
+      fireEvent.mouseUp(window, { clientX: 10, clientY: 5 })
+      fireEvent.click(moveButton())
+    }],
+  ])('keeps the moves so far when %s on the move button comes mid-arrange, and only shows the buttons', (_, activate) => {
+    fireEvent.keyDown(moveButton(), { key: 'Enter' })
+    fireEvent.keyDown(moveButton(), { key: 'ArrowRight' })
+    activate()
+    expect(screen.getByRole('group', { name: 'Arrange CPU' })).toBeTruthy()
+    expect(status()).toBe('CPU: column 2, row 1, 3 by 8')
+    fireEvent.keyDown(moveButton(), { key: 'Enter' })
+    expect(cpu()).toEqual({ x: 1, y: 0, w: 3, h: 8 })
+    expect(status()).toBe('CPU placed')
+  })
+
   it('shows no buttons when Enter starts arranging, or after a drag', () => {
     fireEvent.keyDown(moveButton(), { key: 'Enter' })
     expect(screen.queryByRole('group')).toBeNull()

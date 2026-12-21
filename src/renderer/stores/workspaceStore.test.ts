@@ -317,6 +317,17 @@ describe('importing a layout file', () => {
     expect(store().notices).toEqual([{ level: 'error', text: 'Layout "Imported Layout" could not be read: The layout name is not text.' }])
   })
 
+  it('keeps what another window saved between the file pick and the answer to the question', async () => {
+    const theirs = { id: 'theirs', label: 'Theirs', createdAt: 1, layout: { modules: [] } }
+    const workspace = (savedLayouts: unknown[]) =>
+      JSON.stringify({ version: 3, activePageId: 'p', activeLayoutId: null, savedLayouts, pages: [{ id: 'p', label: 'Lab', createdAt: 1, layout: { modules: [] } }] })
+    storage.set('arcos-workspace-v3', workspace([]))
+    store().hydrate()
+    Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: { label: 'Mine', version: 2, layout: { modules: [box('a', 'tools', 0, 0, 6, 11)] } } }) })
+    expect(await store().importLayout(() => (storage.set('arcos-workspace-v3', workspace([theirs])), true))).toBe(true)
+    expect(JSON.parse(storage.get('arcos-workspace-v3')!).savedLayouts.map((layout: { label: string }) => layout.label)).toEqual(['Theirs', 'Mine'])
+  })
+
   it('refuses a file of any other version, with the reason', async () => {
     page(box('keep', 'tools', 0, 0, 6, 11))
     Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: { label: 'Mine', layout: { modules: [] }, version: 3 } }) })
@@ -382,6 +393,74 @@ describe('detached windows', () => {
     store().createPage('Lab')
     store().resetWorkspace()
     expect(sync).not.toHaveBeenCalled()
+  })
+})
+
+describe('the main window', () => {
+  const workspace = (modules: WorkspaceGridModule[]) =>
+    JSON.stringify({ version: 3, activePageId: 'p', activeLayoutId: null, savedLayouts: [], pages: [{ id: 'p', label: 'Lab', createdAt: 1, layout: { modules } }] })
+  const t = box('t', 'chat', 0, 0, 6, 21, { detached: true, conversationId: 'c1' })
+  const b = box('b', 'routing', 6, 0, 6, 11)
+  const saved = () => JSON.parse(storage.get('arcos-workspace-v3')!).pages[0].layout.modules as WorkspaceGridModule[]
+
+  it('keeps notices already shown when another window\'s change is read again', () => {
+    storage.set('arcos-workspace-v3', workspace([b]))
+    store().hydrate()
+    store().recordPanelFailure('tools')
+    store().hydrate()
+    expect(store().notices).toHaveLength(1)
+  })
+
+  it('adds a load notice once when the same damaged data is read again', () => {
+    storage.set('arcos-workspace-v3', workspace([b, box('x', 'gone' as WorkspaceGridModule['panelId'], 0, 0, 6, 11)]))
+    store().hydrate()
+    store().recordPanelFailure('tools')
+    store().hydrate()
+    expect(store().notices.map((notice) => notice.level)).toEqual(['warning', 'error'])
+  })
+
+  it('reads a newer save from another window before changing anything, even before its storage event arrives', () => {
+    storage.set('arcos-workspace-v3', workspace([t, b]))
+    store().hydrate()
+    // A detached Terminal picks another chat and saves; the main window has not heard yet.
+    storage.set('arcos-workspace-v3', workspace([{ ...t, conversationId: 'c2' }, b]))
+    expect(store().arrangeModules([{ ...b, x: 12 }])).toBe(true)
+    expect(saved().map(({ id, x, conversationId }) => [id, x, conversationId ?? null])).toEqual([['t', 0, 'c2'], ['b', 12, null]])
+    store().undo()
+    expect(saved().map(({ id, x, conversationId }) => [id, x, conversationId ?? null])).toEqual([['t', 0, 'c2'], ['b', 6, null]])
+  })
+
+  it('drops a drop computed from places another window has since changed, as a layout change cancels a drag', () => {
+    storage.set('arcos-workspace-v3', workspace([b]))
+    store().hydrate()
+    storage.set('arcos-workspace-v3', workspace([{ ...b, y: 30 }]))
+    expect(store().arrangeModules([{ ...b, x: 12 }])).toBe(false)
+    expect(saved()).toEqual([{ ...b, y: 30 }])
+  })
+
+  it('reads storage only once per change when nothing else wrote', () => {
+    storage.set('arcos-workspace-v3', workspace([b]))
+    store().hydrate()
+    const getItem = vi.spyOn(localStorage, 'getItem')
+    store().arrangeModules([{ ...b, x: 12 }])
+    store().arrangeModules([{ ...b, x: 18 }])
+    expect(getItem).toHaveBeenCalledTimes(2)
+    getItem.mockRestore()
+  })
+})
+
+describe('names typed in the app', () => {
+  it('are trimmed and cut to 120 characters, as names read from a file are', () => {
+    const long = `  ${'n'.repeat(130)}  `
+    const cut = 'n'.repeat(120)
+    page(box('a', 'tools', 0, 0, 6, 11))
+    store().renameModule('a', long)
+    store().renamePage(store().activePageId!, long)
+    const saved = store().saveCurrentLayout(long)!
+    expect([store().layout.modules[0].title, store().pages.find((p) => p.id === store().activePageId)!.label, store().savedLayouts.find((l) => l.id === saved)!.label])
+      .toEqual([cut, cut, cut])
+    store().renameSavedLayout(saved, `${long}x`)
+    expect(store().savedLayouts.find((l) => l.id === saved)!.label).toBe(cut)
   })
 })
 

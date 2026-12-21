@@ -127,8 +127,8 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
             aria-disabled={canTidy ? undefined : true}
             onClick={canTidy ? () => {
               setOpenMenu(null)
-              arrangeModules(tidied)
-              setResult((previous) => reannounce(previous, 'Closed gaps'))
+              const text = arrangeModules(tidied) ? 'Closed gaps' : 'Layout changed in another window'
+              setResult((previous) => reannounce(previous, text))
             } : undefined}
             className={`arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors ${canTidy ? '' : 'cursor-not-allowed opacity-50'}`}
           >
