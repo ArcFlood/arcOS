@@ -266,14 +266,18 @@ describe('random layouts', () => {
   })
 
   it('a new module placed in the first gap never overlaps', () => {
+    const wrong: string[] = []
     for (let run = 0; run < 1000; run++) {
       const start = run % 2 ? randomSparseLayout(next) : randomLayout(next)
       const w = MIN_W + Math.floor(next() * 22)
       const h = MIN_H + Math.floor(next() * 20)
       const gap = firstGap(start, w, h)
-      expect(fits(start, { id: 'new', ...gap, w, h })).toBe(true)
+      if (!fits(start, { id: 'new', ...gap, w, h })) wrong.push(`run ${run}: gap ${gap.x},${gap.y} overlaps`)
+      // One expect for the whole test, not per cell: thousands of expects made it time out on slower CI runners.
       for (let y = 0; y <= gap.y; y++)
-        for (let x = 0; x + w <= COLUMNS && (y < gap.y || x < gap.x); x++) expect(fits(start, { id: 'new', x, y, w, h })).toBe(false)
+        for (let x = 0; x + w <= COLUMNS && (y < gap.y || x < gap.x); x++)
+          if (fits(start, { id: 'new', x, y, w, h })) wrong.push(`run ${run}: ${x},${y} fits before gap ${gap.x},${gap.y}`)
     }
+    expect(wrong).toEqual([])
   })
 })
