@@ -1,7 +1,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Box } from '../../workspace/gridGeometry'
-import { drag, swap } from '../../workspace/gridGeometry'
-import { DRAG_AFTER_PX } from '../../hooks/useGridGesture'
+import { drag, swap, type Side } from '../../workspace/gridGeometry'
+import { ARROW_STEPS, DRAG_AFTER_PX, RESIZE_HANDLES, type Handle } from '../../hooks/useGridGesture'
 import Tooltip from '../visual/Tooltip'
 import {
   HESTIA_COLUMNS,
@@ -34,8 +34,6 @@ type HestiaWidgetDefinition = {
   description: string
   render: () => ReactNode
 }
-
-type Side = -1 | 0 | 1
 
 export default function HestiaPanel() {
   const [systemMetrics, setSystemMetrics] = useState<LocalHestiaSystemMetrics | null>(null)
@@ -518,15 +516,6 @@ function WidgetShell({
     </section>
   )
 }
-
-const ARROW_STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
-
-type Handle = 'left' | 'right' | 'top' | 'bottom' | 'top_left' | 'top_right' | 'bottom_left' | 'bottom_right'
-
-const RESIZE_HANDLES: Array<[Handle, Side, Side]> = [
-  ['left', -1, 0], ['right', 1, 0], ['top', 0, -1], ['bottom', 0, 1],
-  ['top_left', -1, -1], ['top_right', 1, -1], ['bottom_left', -1, 1], ['bottom_right', 1, 1],
-]
 
 /** As on modules: edges are 8 px and corners 24 px, and the bottom-right corner always shows its grip. */
 const HANDLE_CLASS: Record<Handle, string> = {

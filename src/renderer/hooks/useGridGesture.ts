@@ -1,10 +1,9 @@
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useWorkspaceStore } from '../stores/workspaceStore'
-import { drag, MIN_H, MIN_W, span, swap } from '../workspace/gridGeometry'
+import { drag, MIN_H, MIN_W, span, swap, type Side } from '../workspace/gridGeometry'
 import type { WorkspaceGridModule } from '../workspace/types'
 
-export type Side = -1 | 0 | 1
 /** A press on a title bar or handle, or a key on a title bar's move button. */
 export type StartGesture = (
   event: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>, moduleId: string, sideX: Side, sideY: Side,
@@ -15,7 +14,14 @@ export const DRAG_AFTER_PX = 4
 /** Within this many pixels of the page's top or bottom, a drag scrolls the page by STEP each frame. */
 const SCROLL_EDGE_PX = 40
 const SCROLL_STEP_PX = 12
-const ARROW_STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+export const ARROW_STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+
+export type Handle = 'left' | 'right' | 'top' | 'bottom' | 'top_left' | 'top_right' | 'bottom_left' | 'bottom_right'
+
+export const RESIZE_HANDLES: Array<[Handle, Side, Side]> = [
+  ['left', -1, 0], ['right', 1, 0], ['top', 0, -1], ['bottom', 0, 1],
+  ['top_left', -1, -1], ['top_right', 1, -1], ['bottom_left', -1, 1], ['bottom_right', 1, 1],
+]
 
 /** Where every docked module would be if the drag of `id` ended now. */
 export interface GridPreview {
@@ -129,7 +135,10 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
     const [startX, startY, startScroll] = [event.clientX, event.clientY, scroller.scrollTop]
     // The page itself does not move during a drag, so its edges are read once.
     const view = scroller.getBoundingClientRect()
-    const scrollStep = (y: number) => y < view.top + SCROLL_EDGE_PX ? -SCROLL_STEP_PX : y > view.bottom - SCROLL_EDGE_PX ? SCROLL_STEP_PX : 0
+    const scrollStep = (y: number) => {
+      if (y < view.top + SCROLL_EDGE_PX) return -SCROLL_STEP_PX
+      return y > view.bottom - SCROLL_EDGE_PX ? SCROLL_STEP_PX : 0
+    }
     // A press inside an edge zone, such as a bottom handle in a full window, scrolls only once the pointer has left it.
     let armed = !scrollStep(startY)
     let pointer = { clientX: startX, clientY: startY }

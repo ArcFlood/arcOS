@@ -4,6 +4,7 @@
 export const COLUMNS = 24
 export const MIN_W = 3
 export const MIN_H = 5
+const GRID = { columns: COLUMNS, minW: MIN_W, minH: MIN_H }
 
 export interface Box {
   id: string
@@ -13,7 +14,7 @@ export interface Box {
   h: number
 }
 
-type Side = -1 | 0 | 1
+export type Side = -1 | 0 | 1
 
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
@@ -29,9 +30,9 @@ export function span(side: Side, start: number, end: number, delta: number, min:
 }
 
 /** Keeps a box inside the sides, below the top and at least the minimum size. Numbers must be finite: reject damaged ones first. */
-export function clamp<T extends Box>(box: T): T {
-  const w = Math.min(Math.max(box.w, MIN_W), COLUMNS)
-  return { ...box, w, h: Math.max(box.h, MIN_H), x: Math.min(Math.max(box.x, 0), COLUMNS - w), y: Math.max(box.y, 0) }
+export function clamp<T extends Omit<Box, 'id'>>(box: T, grid = GRID): T {
+  const w = Math.min(Math.max(box.w, grid.minW), grid.columns)
+  return { ...box, w, h: Math.max(box.h, grid.minH), x: Math.min(Math.max(box.x, 0), grid.columns - w), y: Math.max(box.y, 0) }
 }
 
 /** True when the box lies inside the sides and covers none of the others. */
@@ -62,7 +63,7 @@ export function push<T extends Box>(start: T[], active: T): T[] {
  */
 export function drag<T extends Box>(
   start: T[], id: string, sideX: Side, sideY: Side, distanceX: number, distanceY: number,
-  grid = { columns: COLUMNS, minW: MIN_W, minH: MIN_H },
+  grid = GRID,
 ): T[] {
   const box = start.find((b) => b.id === id)
   if (!box) return start

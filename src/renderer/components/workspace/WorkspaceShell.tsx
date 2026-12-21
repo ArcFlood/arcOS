@@ -92,7 +92,10 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
     const y = Math.floor((event.clientY - grid.top) * rows / grid.height)
     const empty = x >= 0 && x < COLUMNS && y >= 0 && !docked.some((m) => x >= m.x && x < m.x + m.w && y >= m.y && y < m.y + m.h)
     // Only a new cell re-renders the grid, so moving the pointer stays cheap.
-    setHover((cell) => (!empty ? null : cell?.x === x && cell.y === y ? cell : { x, y }))
+    setHover((cell) => {
+      if (!empty) return null
+      return cell?.x === x && cell.y === y ? cell : { x, y }
+    })
   }
   const closeAdding = () => {
     setAdding(null)

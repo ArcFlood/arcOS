@@ -1,7 +1,7 @@
 // Reads, checks and writes Hestia's widget layout, on the workspace grid engine with its own 12 columns.
 // The old v5 key is only read and converted once: columns × 3, rows × 4, so each widget keeps its size.
 
-import { push, type Box } from './gridGeometry.ts'
+import { clamp, push, type Box } from './gridGeometry.ts'
 
 const KEY = 'arcos-hestia-widgets-v6'
 const OLD_KEY = 'arcos-hestia-widget-settings-v5'
@@ -42,11 +42,6 @@ type Raw = Record<string, unknown>
 const isObject = (value: unknown): value is Raw => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isWidget = (id: unknown): id is HestiaWidgetId => WIDGET_IDS.includes(id as HestiaWidgetId)
 
-const clamp = ({ x, y, w, h }: HestiaWidgetRect): HestiaWidgetRect => {
-  const width = Math.min(Math.max(w, MIN_W), HESTIA_COLUMNS)
-  return { x: Math.min(Math.max(x, 0), HESTIA_COLUMNS - width), y: Math.max(y, 0), w: width, h: Math.max(h, MIN_H) }
-}
-
 /** Visible widgets in order, as boxes. Hidden widgets take no space. */
 export function visibleBoxes(settings: HestiaSettings): Box[] {
   return settings.order.filter((id) => !settings.hidden.includes(id)).map((id) => ({ id, ...settings.layout[id] }))
@@ -76,7 +71,7 @@ export function loadHestiaSettings(storage: Pick<Storage, 'getItem'>): HestiaSet
   const layout = Object.fromEntries(WIDGET_IDS.map((id) => {
     const rect = rects[id]
     const valid = isObject(rect) && [rect.x, rect.y, rect.w, rect.h].every((n) => Number.isInteger(n) && Math.abs(n as number) <= MAX_CELLS)
-    return [id, valid ? clamp({ x: rect.x as number * sx, y: rect.y as number * sy, w: rect.w as number * sx, h: rect.h as number * sy }) : DEFAULT_LAYOUT[id]]
+    return [id, valid ? clamp({ x: rect.x as number * sx, y: rect.y as number * sy, w: rect.w as number * sx, h: rect.h as number * sy }, HESTIA_GRID) : DEFAULT_LAYOUT[id]]
   })) as Record<HestiaWidgetId, HestiaWidgetRect>
   const settings: HestiaSettings = { order, hidden, visibleSensorIds, layout }
   // Overlapping widgets move down, later ones first, and none is dropped.

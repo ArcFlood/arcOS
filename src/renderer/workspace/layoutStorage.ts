@@ -3,7 +3,7 @@
 
 import { COLUMNS, MIN_H, MIN_W, firstGap, fits, type Box } from './gridGeometry.ts'
 import { WORKSPACE_PANELS } from './presets.ts'
-import type { WorkspacePanelId } from './types'
+import type { WorkspaceGridModule, WorkspacePage, WorkspacePanelId } from './types'
 
 /** Other windows watch this key to follow changes. */
 export const WORKSPACE_KEY = 'arcos-workspace-v3'
@@ -14,26 +14,14 @@ const MAX_ROWS = 10_000
 /** Terminals kept per page or file: a full 8 x 8 old grid. Others are unique, so this bounds the repair a crafted file causes. */
 const MAX_TERMINALS = 64
 
-export interface DockModule extends Box {
-  panelId: WorkspacePanelId
-  title?: string
-  conversationId?: string | null
-  detached?: boolean
-}
-
-export interface DockPage {
-  id: string
-  label: string
-  createdAt: number
-  layout: { modules: DockModule[] }
-}
+export type DockModule = WorkspaceGridModule
 
 export interface SavedWorkspace {
   version: 3
   activePageId: string | null
   activeLayoutId: string | null
-  pages: DockPage[]
-  savedLayouts: DockPage[]
+  pages: WorkspacePage[]
+  savedLayouts: WorkspacePage[]
 }
 
 export type LoadResult =
@@ -152,13 +140,13 @@ function gridSize(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(1, Math.min(8, Math.round(value))) : fallback
 }
 
-function readPages(list: unknown, kind: 'Page' | 'Saved layout', toPlace: (layout: Raw) => ToPlace, notes: Notes): DockPage[] {
+function readPages(list: unknown, kind: 'Page' | 'Saved layout', toPlace: (layout: Raw) => ToPlace, notes: Notes): WorkspacePage[] {
   if (!Array.isArray(list)) {
     if (list !== undefined) notes.skipped.push(`The ${kind === 'Page' ? 'pages' : 'saved layouts'} could not be read.`)
     return []
   }
   const ids = new Set<string>()
-  const pages: DockPage[] = []
+  const pages: WorkspacePage[] = []
   list.forEach((page: unknown, index) => {
     if (!isObject(page)) {
       notes.skipped.push(`${kind} ${index + 1} could not be read.`)
