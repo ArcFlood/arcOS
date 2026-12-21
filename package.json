@@ -84,7 +84,10 @@
     },
     "files": [
       "dist/**/*",
-      "dist-electron/**/*"
+      "dist-electron/**/*",
+      "!node_modules/better-sqlite3/{src,deps,build/deps}/**",
+      "!node_modules/better-sqlite3/build/Release/{obj,obj.target}/**",
+      "!node_modules/better-sqlite3/build/Release/{test_extension.node,sqlite3.a}"
     ],
     "asarUnpack": [
       "**/*.node"
