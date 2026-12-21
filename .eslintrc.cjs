@@ -32,15 +32,8 @@ module.exports = {
     }],
   },
   overrides: [{
-    files: ['src/renderer/components/workspace/*.tsx', 'src/renderer/components/cost/*.tsx'],
-    rules: {
-      'no-restricted-syntax': ['error', noWindowBreakpoints],
-    },
-  }, {
-    // Screens already converted to visuals. Add each one here as it is converted.
-    files: ['src/renderer/components/visual/*.tsx', 'src/renderer/components/services/*.tsx', 'src/renderer/components/workspace/ServicePanel.tsx',
-      'src/renderer/components/workspace/{HealthStrip,WorkspaceTopBar,DetachedPanelWindow,RoutingPanel,TracePanel}.tsx',
-      'src/renderer/components/{ChatArea,MessageInput}.tsx', 'src/renderer/components/messages/*.tsx', 'src/renderer/utils/routing.ts'],
+    // Every screen is converted to visuals: no title attributes and no window breakpoints anywhere in components.
+    files: ['src/renderer/components/**/*.tsx'],
     rules: {
       'no-restricted-syntax': ['error', noWindowBreakpoints, noTitleAttribute],
     },

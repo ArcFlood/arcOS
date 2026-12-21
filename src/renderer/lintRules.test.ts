@@ -23,9 +23,8 @@ it.each(["window.prompt('x')", "prompt('x')"])('rejects %s', async (code) => {
 })
 
 it.each([
-  'workspace/ServicePanel.tsx', 'services/ServiceCard.tsx', 'visual/Gauge.tsx',
-  'workspace/HealthStrip.tsx', 'workspace/WorkspaceTopBar.tsx', 'workspace/DetachedPanelWindow.tsx', 'workspace/RoutingPanel.tsx', 'workspace/TracePanel.tsx',
-  'ChatArea.tsx', 'MessageInput.tsx', 'messages/AssistantMessage.tsx', 'messages/CopyButton.tsx',
+  'Layout.tsx', 'ChatArea.tsx', 'workspace/ServicePanel.tsx', 'services/ServiceCard.tsx', 'visual/Gauge.tsx', 'settings/SettingsPanel.tsx',
+  'memory/MemoryPanel.tsx', 'history/WeeklyDigest.tsx', 'debug/ErrorLogPanel.tsx', 'models/ModelManager.tsx', 'messages/CopyButton.tsx', 'cost/AnalyticsPanel.tsx',
 ])('keeps %s converted', async (file) => {
   expect(await rules('export const a = <p title="x" />', file)).toContain('no-restricted-syntax')
   expect(await rules('export const a = <p className="flex md:grid" />', file)).toContain('no-restricted-syntax')

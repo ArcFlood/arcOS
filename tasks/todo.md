@@ -306,25 +306,25 @@ Every task here also runs `scripts/count-words.js` and meets its panel's target,
 
 ## Task 29: Prompt Inspector (M)
 
-- [ ] One bar shows what fills the prompt, marked as an estimate
-- [ ] The "Extended Thinking" line and its unused setting are gone, and old settings still load
+- [x] One bar shows what fills the prompt, marked as an estimate
+- [x] The "Extended Thinking" line and its unused setting are gone, and old settings still load
 - Verify: Settings test with an old saved file; demo
 - Files: `src/renderer/components/workspace/PromptInspectorPanel.tsx`, `src/renderer/stores/settingsStore.ts`, `src/renderer/stores/types.ts`, `src/renderer/components/MessageInput.tsx`, `src/renderer/services/chatService.ts`
 - Depends on: Task 11
 
 ## Task 30: Analytics and Weekly Digest (M)
 
-- [ ] Daily and per-model spend bars
-- [ ] `$0.500m` is fixed once, in the shared money helper
-- [ ] "This week" counts this week, not everything loaded
+- [x] Daily and per-model spend bars
+- [x] `$0.500m` is fixed once, in the shared money helper
+- [x] "This week" counts this week, not everything loaded
 - Verify: Tests for money text and week totals
 - Files: `src/renderer/components/cost/AnalyticsPanel.tsx`, `src/renderer/components/history/WeeklyDigest.tsx`, `src/renderer/utils/formatCurrency.ts`, `src/renderer/utils/formatCurrency.test.ts`, `src/renderer/stores/costStore.ts`
 - Depends on: Task 11
 
 ## Task 31: Tools (M)
 
-- [ ] A sample list is labelled when Fabric is missing
-- [ ] Install plugin works here
+- [x] A sample list is labelled when Fabric is missing
+- [x] Install plugin works here
 - Verify: Fabric present and missing
 - Files: `src/renderer/components/workspace/ToolsPanel.tsx`, `src/renderer/stores/toolExecutionStore.ts`
 - Depends on: Task 13
@@ -335,24 +335,24 @@ Every task here also runs `scripts/count-words.js` and meets its panel's target,
 
 ## Task 32: Memory and History (M)
 
-- [ ] Dash, not 0, when offline
-- [ ] Empty, loading and failed look different
+- [x] Dash, not 0, when offline
+- [x] Empty, loading and failed look different
 - Verify: Each state in the demo
 - Files: `src/renderer/components/workspace/MemoryWorkspacePanel.tsx`, `src/renderer/components/memory/MemoryPanel.tsx`, `src/renderer/components/workspace/HistoryPanel.tsx`, `src/renderer/components/history/SessionHistoryPanel.tsx`
 - Depends on: Task 13
 
 ## Task 33: Automation and Discord (M)
 
-- [ ] Hooks show as declared, not as running
-- [ ] Failed sends show an error; unsaved settings are marked
+- [x] Hooks show as declared, not as running
+- [x] Failed sends show an error; unsaved settings are marked
 - Verify: Demo data for both
 - Files: `src/renderer/components/workspace/HooksPanel.tsx`, `src/renderer/components/workspace/DiscordPanel.tsx`, `src/renderer/demo/fakeElectron.ts`
 - Depends on: Task 13
 
 ## Task 34: Dev Tools, audits and updates (M)
 
-- [ ] No repository reads as not checked, never as clean
-- [ ] Installed is never shown as up to date
+- [x] No repository reads as not checked, never as clean
+- [x] Installed is never shown as up to date
 - Verify: Tests for missing repository and failed git
 - Files: `src/renderer/components/workspace/CodingRuntimePanel.tsx`, `src/renderer/components/workspace/AuditPanel.tsx`, `src/renderer/components/workspace/PlatformUpdatesPanel.tsx`, `src/main/services/codingRuntimeStatus.ts`, `src/renderer/demo/fakeElectron.ts`
 - Depends on: Task 13
@@ -363,45 +363,45 @@ Every task here also runs `scripts/count-words.js` and meets its panel's target,
 
 ## Task 35: Hestia gauges (M)
 
-- [ ] A failed reading never draws a gauge
-- [ ] Old readings show their age
+- [x] A failed reading never draws a gauge
+- [x] Old readings show their age
 - Verify: Normal, waiting and failed readings
 - Files: `src/renderer/components/workspace/HestiaPanel.tsx`, `src/renderer/demo/fakeElectron.ts`
 - Depends on: Task 11, Task 25
 
 ## Task 36: Models (M)
 
-- [ ] Complete only when Ollama confirms it; refusals are shown
-- [ ] Delete asks first
+- [x] Complete only when Ollama confirms it; refusals are shown
+- [x] Delete asks first
 - Verify: Failing tests first for early end and refusal
 - Files: `src/renderer/components/models/ModelManager.tsx`, `src/main/ipc/modelStreamingIpc.ts`, `src/main/ipc/ipc.test.ts`
 - Depends on: Task 13
 
 ## Task 37: Settings (M)
 
-- [ ] Icon tabs, swatches, key caps and an unsaved mark
-- [ ] Routing style returns; Haiku and Opus are listed
-- [ ] Reset and Clear key ask first
-- [ ] The "Start Ollama automatically" switch is gone
-- [ ] A colour that is too faint gives a warning
+- [x] Icon tabs, swatches, key caps and an unsaved mark
+- [x] Routing style returns; Haiku and Opus are listed
+- [x] Reset and Clear key ask first
+- [x] The "Start Ollama automatically" switch is gone
+- [x] A colour that is too faint gives a warning
 - Verify: Change, cancel and save each kind of setting
 - Files: `src/renderer/components/settings/SettingsPanel.tsx`, `src/renderer/components/settings/ApiKeyInput.tsx`, `src/renderer/stores/settingsStore.ts`, `src/renderer/stores/types.ts`
 - Depends on: Task 13
 
 ## Task 38: Error Log, bug report and small screens (M)
 
-- [ ] Saved on this computer is not called submitted
-- [ ] Recovery steps name commands that exist
-- [ ] Level marks filter the log; Clear asks first
+- [x] Saved on this computer is not called submitted
+- [x] Recovery steps name commands that exist
+- [x] Level marks filter the log; Clear asks first
 - Verify: Tests for both bug report results
 - Files: `src/renderer/components/debug/ErrorLogPanel.tsx`, `src/renderer/components/debug/BugReportDialog.tsx`, `src/renderer/components/StartupSequence.tsx`, `src/renderer/components/workspace/PanelErrorBoundary.tsx`, `src/main/watchdog/recoveryRecipes.ts`
 - Depends on: Task 13
 
 ## Task 39: Remove what nothing uses (S)
 
-- [ ] Six unused components are deleted
-- [ ] Word targets are met, and every removed sentence is mapped
-- [ ] The lint rules cover every component folder
+- [x] Six unused components are deleted
+- [x] Word targets are met, and every removed sentence is mapped
+- [x] The lint rules cover every component folder
 - Verify: Word script against the baseline; full checks
 - Files: `src/renderer/components/patterns/PatternSelector.tsx`, `src/renderer/components/plugins/PluginPicker.tsx`, `src/renderer/components/models/{ModelDropdown,ModelSelector,RoutingIndicator}.tsx`, `src/renderer/components/cost/CostIndicator.tsx`, `.eslintrc.cjs`, `src/renderer/lintRules.test.ts`
 - Depends on: Task 27, Task 28, Task 29, Task 30, Task 31, Task 32, Task 33, Task 34, Task 35, Task 36, Task 37, Task 38
