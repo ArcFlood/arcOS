@@ -9,6 +9,8 @@ type LayoutTransferPayload = {
   version: number
 }
 
+const MAX_LAYOUT_FILE_BYTES = 1024 * 1024
+
 function toSafeFileBase(label: string, fallback: string): string {
   return label.replace(/[^a-z0-9\s-]/gi, '').trim().replace(/\s+/g, '-').toLowerCase() || fallback
 }
@@ -75,6 +77,9 @@ export function registerLayoutTransferIpc(
 
     try {
       const filePath = result.filePaths[0]
+      if (fs.statSync(filePath).size > MAX_LAYOUT_FILE_BYTES) {
+        return { success: false, error: 'Layout file is too large.' }
+      }
       const raw = fs.readFileSync(filePath, 'utf8')
       const parsed = JSON.parse(raw) as LayoutTransferPayload
       return {
