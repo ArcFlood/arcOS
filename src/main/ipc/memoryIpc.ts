@@ -93,10 +93,10 @@ export function registerMemoryIpc(
   ipcMain.handle('memory-status', async () => {
     try {
       const res = await fetch('http://localhost:8082/status', { signal: AbortSignal.timeout(3000) })
-      if (!res.ok) return { success: false }
+      if (!res.ok) return { success: false, error: `HTTP ${res.status}` }
       const data = await res.json()
       return { success: true, ...data }
-    } catch { return { success: false } }
+    } catch (e) { return { success: false, error: String(e) } }
   })
 
   ipcMain.handle('memory:hygiene-scan', () => {

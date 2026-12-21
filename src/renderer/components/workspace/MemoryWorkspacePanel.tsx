@@ -6,6 +6,10 @@ import {
   MemoryChunk, MemoryHygieneCandidate, MemoryQueryResult, MemoryStatus,
 } from '../../services/memoryService'
 import { useTraceStore } from '../../stores/traceStore'
+import IconButton from '../visual/IconButton'
+import { ExternalLink, X } from '../visual/icons'
+import StatusMark from '../visual/StatusMark'
+import Tooltip from '../visual/Tooltip'
 
 export default function MemoryWorkspacePanel() {
   const [query, setQuery] = useState('')
@@ -138,68 +142,53 @@ export default function MemoryWorkspacePanel() {
     <div className="space-y-4 p-4">
       <section className="arcos-subpanel rounded-xl p-3">
         <div className="flex flex-wrap gap-2">
-          <input
-            ref={inputRef}
-            aria-label="Search memory"
-            type="text"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter') handleSearch() }}
-            placeholder="Search prior sessions, solutions, and citations..."
-            className="arcos-input min-w-0 flex-[1_1_10rem] rounded-md px-3 py-2 text-sm"
-          />
-          <button
-            onClick={handleSearch}
-            disabled={searching || !query.trim()}
-            className="arcos-action-primary rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-wider disabled:opacity-40"
-          >
-            {searching ? 'Searching' : 'Search'}
-          </button>
+          <Tooltip text="Search prior sessions, solutions and citations">
+            <input
+              ref={inputRef}
+              aria-label="Search memory"
+              type="text"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Enter') handleSearch() }}
+              placeholder="Search prior sessions, solutions, and citations..."
+              className="arcos-input min-w-0 flex-[1_1_10rem] rounded-md px-3 py-2 text-sm"
+            />
+          </Tooltip>
+          <Tooltip text="Search the memory index">
+            <button
+              onClick={handleSearch}
+              disabled={searching || !query.trim()}
+              className="arcos-action-primary rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-wider disabled:opacity-40"
+            >
+              Search
+            </button>
+          </Tooltip>
         </div>
         {results && (
-          <p className="mt-2 text-[11px] text-text-muted">
-            {results.total_results} results · {results.query_time_ms}ms
-          </p>
+          <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-text-muted">
+            <span className="tabular-nums">{results.total_results} results · {results.query_time_ms}ms</span>
+            <IconButton icon={X} label="Clear results" tooltip="Clear results and show the index" onClick={() => setResults(null)} />
+          </div>
         )}
       </section>
 
       {error && (
-        <div className="rounded-xl border border-danger/40 bg-danger/10 px-3 py-3 text-xs text-danger">
-          {error}
-        </div>
+        <p className="flex items-start gap-1.5 break-words rounded-xl border border-danger/40 bg-danger/10 px-3 py-3 text-xs text-text">
+          <StatusMark state="failed" />
+          <span>{error}</span>
+        </p>
       )}
 
-      {!results && status && (
-        <section className="arcos-subpanel rounded-xl p-3">
-          <div className="flex items-center justify-between">
-            <p className="arcos-kicker">Index Status</p>
-            <button
-              onClick={() => handleIngest(false)}
-              disabled={ingesting || !status.running}
-              className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider disabled:opacity-40"
-            >
-              {ingesting ? 'Indexing' : 'Re-index'}
-            </button>
-          </div>
-          <div className="mt-3 arcos-fit-grid gap-3">
-            <MemoryStat label="Status" value={status.running ? 'Online' : 'Offline'} ok={status.running} />
-            <MemoryStat label="Documents" value={String(status.indexed_docs)} />
-            <MemoryStat label="Chunks" value={String(status.indexed_chunks)} />
-            <MemoryStat label="DB Size" value={`${status.db_size_mb} MB`} />
-          </div>
-        </section>
+      {!results && (
+        <MemoryIndex status={status} ingesting={ingesting} onIngest={() => handleIngest(false)} />
       )}
 
       <div className="space-y-3">
         {searching && (
-          <div className="arcos-subpanel rounded-xl px-4 py-6 text-xs text-text-muted">
-            Searching memory index...
-          </div>
+          <p className="flex items-center gap-1.5 text-xs text-text-muted"><StatusMark state="busy" label="" />Searching</p>
         )}
         {results && results.chunks.length === 0 && !searching && (
-          <div className="arcos-subpanel rounded-xl px-4 py-6 text-xs text-text-muted">
-            No results for "{query}".
-          </div>
+          <p className="text-xs text-text-muted">No results for "{query}"</p>
         )}
         {results?.chunks.map((chunk, index) => {
           const citation = results.citations.find((item) => item.source_path === chunk.source_path)
@@ -215,27 +204,26 @@ export default function MemoryWorkspacePanel() {
 
       <section className="arcos-subpanel rounded-xl p-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="arcos-kicker">Memory Hygiene</p>
-            <p className="mt-1 text-xs leading-5 text-text-muted">
-              Finds empty, under-1KB, duplicate, or placeholder memory files. Selected files are moved to Trash after confirmation.
-            </p>
-          </div>
+          <p className="arcos-kicker">Memory Hygiene</p>
           <div className="flex flex-wrap gap-2">
-            <button
-              onClick={handleHygieneScan}
-              disabled={hygieneScanning || hygieneDeleting}
-              className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider disabled:opacity-40"
-            >
-              {hygieneScanning ? 'Scanning' : 'Scan'}
-            </button>
-            <button
-              onClick={handleHygieneDelete}
-              disabled={hygieneDeleting || selectedHygienePaths.length === 0}
-              className="btn-danger rounded px-2 py-1 text-[10px] uppercase tracking-wider disabled:opacity-40"
-            >
-              {hygieneDeleting ? 'Moving' : `Move to Trash ${selectedHygienePaths.length || ''}`}
-            </button>
+            <Tooltip text="Finds empty, under-1KB, duplicate or placeholder memory files">
+              <button
+                onClick={handleHygieneScan}
+                disabled={hygieneScanning || hygieneDeleting}
+                className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider disabled:opacity-40"
+              >
+                {hygieneScanning ? 'Scanning' : 'Scan'}
+              </button>
+            </Tooltip>
+            <Tooltip text="Moves the selected files to Trash, after you confirm">
+              <button
+                onClick={handleHygieneDelete}
+                disabled={hygieneDeleting || selectedHygienePaths.length === 0}
+                className="btn-danger rounded px-2 py-1 text-[10px] uppercase tracking-wider disabled:opacity-40"
+              >
+                {hygieneDeleting ? 'Moving' : `Move to Trash ${selectedHygienePaths.length || ''}`}
+              </button>
+            </Tooltip>
           </div>
         </div>
         {hygieneCandidates && (
@@ -248,6 +236,7 @@ export default function MemoryWorkspacePanel() {
                 return (
                   <label key={candidate.id} className="block rounded-lg border border-border bg-[#12161b] px-3 py-2 text-xs">
                     <div className="flex items-start gap-3">
+                      <Tooltip text="Select to move to Trash">
                       <input
                         type="checkbox"
                         checked={checked}
@@ -258,6 +247,7 @@ export default function MemoryWorkspacePanel() {
                         }}
                         className="mt-1"
                       />
+                      </Tooltip>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="break-words font-semibold text-text">{candidate.title}</p>
@@ -302,7 +292,9 @@ function MemoryChunkCard({ chunk, obsidianUri }: { chunk: MemoryChunk; obsidianU
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-text-muted">{formatMemoryRank(chunk)}</span>
           {obsidianUri && (
-            <button
+            <IconButton
+              icon={ExternalLink}
+              label={`Open ${chunk.title} in Obsidian`}
               onClick={() => {
                 window.electron.openExternal(obsidianUri)
                 appendTraceEntry({
@@ -314,10 +306,7 @@ function MemoryChunkCard({ chunk, obsidianUri }: { chunk: MemoryChunk; obsidianU
                   entityLabel: chunk.source_path,
                 })
               }}
-              className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider"
-            >
-              Obsidian
-            </button>
+            />
           )}
         </div>
       </div>
@@ -325,22 +314,64 @@ function MemoryChunkCard({ chunk, obsidianUri }: { chunk: MemoryChunk; obsidianU
         {expanded ? chunk.text : excerpt}
       </div>
       {chunk.text.length > 240 && (
-        <button
-          onClick={() => setExpanded((value) => !value)}
-          className="mt-2 text-[11px] text-text-muted hover:text-text"
-        >
-          {expanded ? 'Show less' : 'Show more'}
-        </button>
+        <Tooltip text={expanded ? 'Show the excerpt only' : 'Show the whole passage'}>
+          <button
+            onClick={() => setExpanded((value) => !value)}
+            aria-expanded={expanded}
+            className="mt-2 text-[11px] text-text-muted hover:text-text"
+          >
+            {expanded ? 'Show less' : 'Show more'}
+          </button>
+        </Tooltip>
       )}
     </div>
   )
 }
 
-function MemoryStat({ label, value, ok }: { label: string; value: string; ok?: boolean }) {
+/** Offline, the counts are not known, so they show a dash and never a 0 that reads as an empty index. */
+function MemoryIndex({ status, ingesting, onIngest }: { status: MemoryStatus | null; ingesting: boolean; onIngest: () => void }) {
+  const known = Boolean(status?.running)
+  const busy = !status || status.ingest_running || ingesting
+  const note = !status ? 'Checking'
+    : status.error ? `Status check failed: ${status.error}. If ARC-Memory is stopped, start it in Services.`
+    : !status.running ? 'Offline. Start it in Services.'
+    : busy ? 'Indexing'
+    : status.last_indexed ? `Indexed ${new Date(status.last_indexed).toLocaleDateString()}`
+    : status.indexed_docs === 0 ? 'Never indexed' : 'Indexed, date not recorded'
+  const disabledReason = !status ? 'Checking the memory service' : status.error ? 'ARC-Memory could not be checked' : !status.running ? 'ARC-Memory is offline' : busy ? 'Indexing now' : undefined
+  return (
+    <section className="arcos-subpanel rounded-xl p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-xs text-text">
+          <StatusMark state={busy ? 'busy' : status?.error ? 'failed' : !known ? 'off' : note === 'Never indexed' ? 'setup' : 'working'} />
+          {note}
+        </p>
+        <Tooltip text={disabledReason ?? 'Re-index changed files'}>
+          <button
+            aria-disabled={disabledReason ? true : undefined}
+            onClick={disabledReason ? undefined : onIngest}
+            className={`arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider ${disabledReason ? 'cursor-not-allowed opacity-40' : ''}`}
+          >
+            Re-index
+          </button>
+        </Tooltip>
+      </div>
+      <div className="mt-3 arcos-fit-grid gap-3">
+        <MemoryStat label="Documents" value={known ? String(status?.indexed_docs) : null} />
+        <MemoryStat label="Chunks" value={known ? String(status?.indexed_chunks) : null} />
+        <MemoryStat label="DB Size" value={known ? `${status?.db_size_mb} MB` : null} />
+      </div>
+    </section>
+  )
+}
+
+function MemoryStat({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="rounded-lg border border-border bg-[#12161b] px-3 py-2.5">
       <p className="arcos-kicker">{label}</p>
-      <p className={`mt-1 break-words text-sm font-medium ${ok === undefined ? 'text-text' : ok ? 'text-success' : 'text-danger'}`}>{value}</p>
+      <p className="mt-1 break-words text-sm font-medium tabular-nums text-text">
+        {value ?? <><span aria-hidden>—</span><span className="sr-only">Not known</span></>}
+      </p>
     </div>
   )
 }

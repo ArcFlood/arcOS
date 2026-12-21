@@ -46,6 +46,8 @@ export interface MemoryStatus {
   db_size_mb: number
   last_indexed: string | null
   ingest_running: boolean
+  /** Set when the status check itself failed: whether the service runs is then not known. */
+  error?: string
 }
 
 export interface MemoryHygieneCandidate {
@@ -124,9 +126,7 @@ function normalizeMemoryQueryResult(raw: MemoryQueryResult): MemoryQueryResult {
 export async function getMemoryStatus(): Promise<MemoryStatus> {
   try {
     const result = await window.electron.memoryStatus()
-    if (!result.success) {
-      return { running: false, indexed_docs: 0, indexed_chunks: 0, db_size_mb: 0, last_indexed: null, ingest_running: false }
-    }
+    if (!result.success) return statusCheckFailed(result.error ?? 'No reason given')
     return {
       running: true,
       indexed_docs: result.indexed_docs ?? 0,
@@ -135,10 +135,13 @@ export async function getMemoryStatus(): Promise<MemoryStatus> {
       last_indexed: result.last_indexed ?? null,
       ingest_running: result.ingest_running ?? false,
     }
-  } catch {
-    return { running: false, indexed_docs: 0, indexed_chunks: 0, db_size_mb: 0, last_indexed: null, ingest_running: false }
+  } catch (e) {
+    return statusCheckFailed(e instanceof Error ? e.message : String(e))
   }
 }
+
+const statusCheckFailed = (error: string): MemoryStatus =>
+  ({ running: false, indexed_docs: 0, indexed_chunks: 0, db_size_mb: 0, last_indexed: null, ingest_running: false, error })
 
 // ── Ingest ────────────────────────────────────────────────────────
 
