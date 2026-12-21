@@ -10,10 +10,14 @@ import { useTraceStore } from '../stores/traceStore'
 import { sendMessage } from '../services/chatService'
 import { failedRequestSteps, stoppedRequestSteps } from '../services/flowSteps'
 import { executeCanonicalChain } from '../services/canonicalChainService'
-import { chooseModel, classifyTaskArea, modelForTaskArea, routeQuery, TIER_DISPLAY_LABELS } from '../utils/routing'
+import { chooseModel, classifyTaskArea, modelForTaskArea, routeQuery, TIER_LABELS } from '../utils/routing'
 import { searchMemory, MemoryCitation, sourceLabel } from '../services/memoryService'
 import { trimHistory } from '../utils/history'
 import { saveConversationToVault } from '../utils/exportConversation'
+import IconButton from './visual/IconButton'
+import { ArrowUp, Volume2, X } from './visual/icons'
+import StatusMark from './visual/StatusMark'
+import Tooltip from './visual/Tooltip'
 
 interface Props {
   conversationId: string | null
@@ -101,14 +105,6 @@ const CLAUDE_CONTEXT_BUDGET_TOKENS = 200000
 const LOCAL_ANSWER_RESERVE_TOKENS = 2048
 const CLAUDE_ANSWER_RESERVE_TOKENS = 8096
 
-type RequestTokenBudget = {
-  used: number
-  max: number
-  remaining: number
-  tier: ModelTier
-  modelId: string
-}
-
 function contextBudgetForTier(tier: ModelTier): number {
   return tier === 'ollama' ? LOCAL_CONTEXT_BUDGET_TOKENS : CLAUDE_CONTEXT_BUDGET_TOKENS
 }
@@ -123,7 +119,6 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
   const [voiceMode, setVoiceMode] = useState(false)
   const [fastTestMode, setFastTestMode] = useState(false)
   const [memorySearching, setMemorySearching] = useState(false)
-  const [requestTokenBudget, setRequestTokenBudget] = useState<RequestTokenBudget | null>(null)
   const [memoryError, setMemoryError] = useState<string | null>(null)
   const [stagedMemory, setStagedMemory] = useState<{
     query: string
@@ -214,7 +209,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
   const previewReason = slashCommandPlugin
       ? `Plugin: ${slashCommandPlugin.name}`
       : activePlugin
-      ? `Plugin: ${activePlugin.name} → ${TIER_DISPLAY_LABELS[activePlugin.tier]}`
+      ? `Plugin: ${activePlugin.name} → ${TIER_LABELS[activePlugin.tier]}`
       : route?.reason ?? ''
 
   const handleMemorySearch = useCallback(async () => {
@@ -319,7 +314,6 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       if (!startQueuedMessage(queueId)) return
       const draftToRestore = rawText
       setError(null)
-      setRequestTokenBudget(null)
       setSending(true)
       setConversationStatus(convId, 'spawning')
       // Read by the catch below, so a failure before any token blames the model step.
@@ -440,13 +434,6 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
           canonicalChain.rebuiltUserPrompt,
         ].join('\n')
       )
-      setRequestTokenBudget({
-        used: estimatedInputTokens,
-        max: contextBudget,
-        remaining: contextBudget - estimatedInputTokens,
-        tier: effectiveTier,
-        modelId: finalModelId,
-      })
       const estimatedOutputTokens = Math.max(estimateTokens(canonicalChain.rebuiltUserPrompt), 384)
       const estimatedCost = estimateCost(effectiveTier, estimatedInputTokens, estimatedOutputTokens)
 
@@ -454,7 +441,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       appendRequestEntry({
         source: 'routing',
         level: 'info',
-        title: `Routed to ${TIER_DISPLAY_LABELS[effectiveTier]}`,
+        title: `Routed to ${TIER_LABELS[effectiveTier]}`,
         detail: `${effectiveReason}${estimatedCost > 0 ? ` Estimated cost: $${estimatedCost.toFixed(4)}.` : ' Local path selected.'} Request tokens: ${estimatedInputTokens.toLocaleString()}/${contextBudget.toLocaleString()} with ${Math.max(0, contextBudget - estimatedInputTokens).toLocaleString()} remaining.`,
         relatedPanels: ['routing', resolvedPlugin ? 'tools' : 'prompt_inspector', 'transparency'],
         entityLabel: resolvedPlugin?.id ?? effectiveTier,
@@ -476,7 +463,6 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
         queryPreview: resolvedContent.slice(0, 80),
         chosenTier: effectiveTier,
         reason: effectiveReason,
-        confidence: resolvedPlugin ? 1 : 0.72,
         wasOverridden: settings.routingMode !== 'auto' || Boolean(resolvedPlugin) || fallbackToLocal,
         conversationId: convId,
         estimatedCost,
@@ -576,7 +562,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
         title: fastTestMode ? 'Started fast Terminal test response' : 'Started assistant response',
         detail: fastTestMode
           ? `Terminal ${convId} is bypassing PAI context, OpenClaw, Fabric, and required response format for debugging.`
-          : `Conversation ${convId} is now streaming from ${TIER_DISPLAY_LABELS[effectiveTier]}.`,
+          : `Conversation ${convId} is now streaming from ${TIER_LABELS[effectiveTier]}.`,
         stage: 'local model',
         executionState: 'model_dispatch',
         relatedPanels: ['chat', 'prompt_inspector', 'transparency'],
@@ -751,7 +737,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
             ? 'provider_failure'
             : 'error'
           updateMessage(convId, assistantMsg.id, {
-            content: `⚠️ Error: ${err.message}`,
+            content: `Error: ${err.message}`,
             isStreaming: false,
           })
           appendRequestEntry({
@@ -879,15 +865,14 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
                 {stagedMemory.citations.length} citations from "{stagedMemory.query}" · {stagedMemory.queryTimeMs}ms
               </p>
             </div>
-            <button
+            <IconButton
+              icon={X}
+              label="Clear staged memory"
               onClick={() => {
                 setStagedMemory(null)
                 setMemoryError(null)
               }}
-              className="text-[11px] text-text-muted transition-colors hover:text-text"
-            >
-              Clear
-            </button>
+            />
           </div>
           <div className="mt-3 space-y-2">
             {stagedMemory.citations.map((citation, index) => (
@@ -900,13 +885,19 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
                   <p className="mt-1 text-xs leading-5 text-text-muted">{citation.excerpt}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    onClick={() => window.electron.openExternal(citation.obsidian_uri)}
-                    className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider"
-                  >
-                    Obsidian
-                  </button>
-                  <button
+                  <Tooltip text={`Open ${citation.title} in Obsidian`}>
+                    <button
+                      type="button"
+                      onClick={() => window.electron.openExternal(citation.obsidian_uri)}
+                      aria-label={`Open ${citation.title} in Obsidian`}
+                      className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider"
+                    >
+                      Obsidian
+                    </button>
+                  </Tooltip>
+                  <IconButton
+                    icon={X}
+                    label={`Remove ${citation.title}`}
                     onClick={() => {
                       setStagedMemory((current) => {
                         if (!current) return current
@@ -914,10 +905,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
                         return citations.length > 0 ? { ...current, citations } : null
                       })
                     }}
-                    className="rounded px-2 py-1 text-[10px] uppercase tracking-wider text-text-muted transition-colors hover:text-danger"
-                  >
-                    Remove
-                  </button>
+                  />
                 </div>
               </div>
             ))}
@@ -927,7 +915,6 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
 
       {memoryCommandQuery && !isTerminalBusy && (
         <div className="flex items-center gap-2 px-1 text-xs text-text-muted">
-          <span>🧠</span>
           <span className="font-medium text-accent">Memory query</span>
           <span className="opacity-60">{memoryRunning ? `Enter runs search for "${memoryCommandQuery}"` : 'ARC-Memory offline'}</span>
         </div>
@@ -937,7 +924,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       {previewTier && text.trim() && !isTerminalBusy && !memoryCommandQuery && (
         <div className="flex items-center gap-2 px-1 text-xs text-text-muted">
           <span>→</span>
-          <span className={`font-medium ${TIER_COLORS[previewTier]}`}>{TIER_DISPLAY_LABELS[previewTier]}</span>
+          <span className={`font-medium ${TIER_COLORS[previewTier]}`}>{TIER_LABELS[previewTier]}</span>
           <span className="opacity-60">{previewReason}</span>
         </div>
       )}
@@ -945,7 +932,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       {memoryError && (
         <div className="flex items-center justify-between rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
           <span>{memoryError}</span>
-          <button onClick={() => setMemoryError(null)} className="ml-2 opacity-60 hover:opacity-100">✕</button>
+          <IconButton icon={X} label="Dismiss memory error" onClick={() => setMemoryError(null)} />
         </div>
       )}
 
@@ -953,25 +940,14 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       {error && (
         <div className="flex items-center justify-between px-3 py-2 bg-danger/10 border border-danger/30 rounded-lg text-xs text-danger">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="ml-2 opacity-60 hover:opacity-100">✕</button>
+          <IconButton icon={X} label="Dismiss error" onClick={() => setError(null)} />
         </div>
       )}
 
       {voiceMode && (
         <div className="flex items-center gap-2 px-1 text-xs text-text-muted">
-          <span className="text-success">●</span>
+          <StatusMark state="working" label="" />
           <span>Voice playback active</span>
-        </div>
-      )}
-
-      {requestTokenBudget && (
-        <div className="flex flex-wrap items-center gap-2 px-1 text-xs text-text-muted">
-          <span className={requestTokenBudget.remaining < 0 ? 'text-danger' : requestTokenBudget.remaining < requestTokenBudget.max * 0.1 ? 'text-warning' : 'text-accent'}>●</span>
-          <span>
-            Request tokens {requestTokenBudget.used.toLocaleString()}/{requestTokenBudget.max.toLocaleString()} ·{' '}
-            {Math.max(0, requestTokenBudget.remaining).toLocaleString()} remaining per request
-          </span>
-          <span className="opacity-60">{requestTokenBudget.modelId}</span>
         </div>
       )}
 
@@ -979,45 +955,32 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
         <div className="px-1 text-xs text-warning">Fast test mode</div>
       )}
 
-      {(queueActive || queuedMessages.length > 0) && (
-        <div className="flex flex-wrap items-center gap-2 px-1 text-xs text-text-muted">
-          <span className={queueActive ? 'text-accent' : 'text-text-muted'}>●</span>
-          <span>
-            Queue {queueActive ? `running: "${queueActive.preview}"` : 'idle'}
-            {queuedMessages.length > 0 ? ` · ${queuedMessages.length} waiting` : ''}
-          </span>
-        </div>
-      )}
-
       {/* Input box */}
       <div className={`flex items-end gap-3 bg-surface border rounded-xl p-3 transition-colors focus-within:border-accent ${isTerminalBusy ? 'border-accent/50' : 'border-border'}`}>
         <div className="flex shrink-0 flex-col gap-2">
-          <button
-            onClick={() => void toggleVoiceMode()}
-            title={voiceMode ? 'Disable voice playback' : 'Enable voice playback'}
-            aria-label="Voice playback"
+          <IconButton
+            icon={Volume2}
+            label="Voice playback"
+            tooltip={voiceMode ? 'Stop reading replies aloud' : 'Read replies aloud'}
             aria-pressed={voiceMode}
-            className={`flex h-7 w-7 items-center justify-center rounded text-xs transition-colors ${
-              voiceMode
-                ? 'border border-success/60 bg-success/15 text-success'
-                : 'border border-transparent bg-transparent text-text-muted hover:text-text'
-            }`}
-          >
-            🔊
-          </button>
-          <button
-            onClick={() => setFastTestMode((value) => !value)}
-            title="Toggle Fast Test Mode — bypass PAI context and required response format"
-            aria-label="Fast test mode"
-            aria-pressed={fastTestMode}
-            className={`flex h-7 w-7 items-center justify-center rounded text-[10px] font-semibold transition-colors ${
-              fastTestMode
-                ? 'border border-warning/60 bg-warning/15 text-warning'
-                : 'border border-transparent bg-transparent text-text-muted hover:text-text'
-            }`}
-          >
-            T
-          </button>
+            onClick={() => void toggleVoiceMode()}
+            className={voiceMode ? 'border border-success/60 bg-success/15 text-success' : 'border border-transparent text-text-muted'}
+          />
+          <Tooltip text="Fast test mode: skip PAI context, OpenClaw, Fabric and the required response format">
+            <button
+              type="button"
+              onClick={() => setFastTestMode((value) => !value)}
+              aria-label="Fast test mode"
+              aria-pressed={fastTestMode}
+              className={`flex h-7 w-7 items-center justify-center rounded text-[10px] font-semibold transition-colors ${
+                fastTestMode
+                  ? 'border border-warning/60 bg-warning/15 text-warning'
+                  : 'border border-transparent bg-transparent text-text-muted hover:text-text'
+              }`}
+            >
+              T
+            </button>
+          </Tooltip>
         </div>
         <textarea
           ref={textareaRef}
@@ -1045,26 +1008,30 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
           autoFocus
         />
         {isTerminalBusy ? (
-          <div className="flex shrink-0 items-center gap-2">
+          <Tooltip text="Queue message: it is sent after the current reply">
             <button
+              type="button"
               onClick={() => void handleSend()}
               disabled={disabled || !text.trim() || memorySearching}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-accent/50 bg-accent/15 text-xs text-accent transition-colors hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-40"
-              title="Queue message"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-accent/50 bg-accent/15 text-accent transition-colors hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="Queue message"
             >
-              +
+              <ArrowUp size={16} aria-hidden />
             </button>
-          </div>
+          </Tooltip>
         ) : (
-          <button
-            onClick={() => void handleSend()}
-            disabled={disabled || !text.trim() || memorySearching}
-            className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-background text-sm"
-            aria-label={memoryCommandQuery ? 'Search memory' : 'Send message'}
-          >
-            {memorySearching ? '…' : memoryCommandQuery ? '⌕' : '↑'}
-          </button>
+          <Tooltip text={memorySearching ? 'Searching memory' : memoryCommandQuery ? 'Search memory' : 'Send message (Enter)'}>
+            <button
+              type="button"
+              onClick={() => void handleSend()}
+              disabled={disabled || !text.trim() || memorySearching}
+              aria-busy={memorySearching || undefined}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-background transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label={memoryCommandQuery ? 'Search memory' : 'Send message'}
+            >
+              <ArrowUp size={16} aria-hidden />
+            </button>
+          </Tooltip>
         )}
       </div>
     </div>

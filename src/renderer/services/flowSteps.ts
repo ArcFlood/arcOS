@@ -8,6 +8,9 @@ const STEPS: Array<{ id: FlowStepId; name: string }> = [
   { id: 'reply', name: 'Reply' },
 ]
 
+/** Step results that are written out, not left in a tooltip. */
+export const PROBLEMS: StatusState[] = ['warning', 'failed', 'off', 'setup']
+
 export interface FlowStep {
   id: FlowStepId
   name: string

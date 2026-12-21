@@ -38,4 +38,9 @@ describe('chooseModel', () => {
   it('uses the plugin tier when a key is set', () => {
     expect(chooseModel({ ...base, plugin: { name: 'Code Reviewer', tier: 'arc-sonnet' } }).tier).toBe('arc-sonnet')
   })
+
+  it('names the model in words, without emoji', () => {
+    expect(chooseModel({ ...base, plugin: { name: 'Code Reviewer', tier: 'arc-sonnet' } }).reason).toBe('Plugin: Code Reviewer → A.R.C.')
+    expect(chooseModel({ ...base, openClawTier: 'ollama' }).reason).toBe('OpenClaw gateway → Local')
+  })
 })

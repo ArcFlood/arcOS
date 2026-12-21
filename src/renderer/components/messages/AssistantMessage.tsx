@@ -6,15 +6,20 @@ import { Message } from '../../stores/types'
 import { useConversationStore } from '../../stores/conversationStore'
 import MessageBadge from './MessageBadge'
 import CopyButton from './CopyButton'
+import StatusMark from '../visual/StatusMark'
+import Tooltip from '../visual/Tooltip'
+import { Star } from '../visual/icons'
 
 function BookmarkButton({ message }: { message: Message }) {
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const activeConversation = useConversationStore((s) => s.activeConversation())
 
   const handleSave = async () => {
     if (saving || saved) return
     setSaving(true)
+    setError(null)
     try {
       const result = await window.electron.learningsSave?.({
         content: message.content,
@@ -23,22 +28,30 @@ function BookmarkButton({ message }: { message: Message }) {
         userTags: [],
       })
       if (result?.success) setSaved(true)
+      else setError(result?.error ?? 'Learnings are not available')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
     } finally {
       setSaving(false)
     }
   }
 
+  const label = saved ? 'Saved to learnings' : 'Save to learnings'
   return (
-    <button
-      onClick={handleSave}
-      disabled={saving}
-      title={saved ? 'Saved to learnings' : 'Save to learnings'}
-      className={`text-xs transition-colors ${
-        saved ? 'text-accent' : 'text-text-muted hover:text-accent'
-      } disabled:opacity-40`}
-    >
-      {saved ? '★' : '☆'}
-    </button>
+    <>
+      <Tooltip text={label}>
+        <button
+          type="button"
+          onClick={() => void handleSave()}
+          aria-label={label}
+          aria-disabled={saving || undefined}
+          className={`arcos-action inline-flex h-7 w-7 items-center justify-center rounded-md text-xs ${saved ? 'text-accent' : 'text-text-muted'}`}
+        >
+          <Star aria-hidden size={14} fill={saved ? 'currentColor' : 'none'} />
+        </button>
+      </Tooltip>
+      {error && <span role="alert" className="text-xs text-danger">Could not save: {error}</span>}
+    </>
   )
 }
 
@@ -59,7 +72,7 @@ export default function AssistantMessage({ message }: { message: Message }) {
           )}
           {isThinkingPlaceholder ? (
             <div className="flex items-center gap-2 text-sm text-text-muted">
-              <span className="h-2 w-2 rounded-full bg-accent animate-pulse" />
+              <StatusMark state="busy" label="" />
               <span>Thinking...</span>
             </div>
           ) : (

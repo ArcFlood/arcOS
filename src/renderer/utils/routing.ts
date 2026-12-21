@@ -76,9 +76,9 @@ export function chooseModel(opts: {
 
   let decision: RoutingDecision
   if (plugin) {
-    decision = { tier: plugin.tier, reason: `Plugin: ${plugin.name} → ${TIER_DISPLAY_LABELS[plugin.tier]}` }
+    decision = { tier: plugin.tier, reason: `Plugin: ${plugin.name} → ${TIER_LABELS[plugin.tier]}` }
   } else if (openClawTier && openClawMayChoose) {
-    decision = { tier: openClawTier, reason: `OpenClaw gateway → ${TIER_DISPLAY_LABELS[openClawTier]}` }
+    decision = { tier: openClawTier, reason: `OpenClaw gateway → ${TIER_LABELS[openClawTier]}` }
   } else {
     decision = routeQuery(opts.prompt, opts.mode, opts.aggressiveness, opts.ollamaRunning, opts.spendingToday, opts.dailyLimit)
   }
@@ -87,7 +87,7 @@ export function chooseModel(opts: {
   return {
     tier: fallbackToLocal ? 'ollama' : decision.tier,
     reason: fallbackToLocal
-      ? `${decision.reason} · Claude API key missing, falling back to ${TIER_DISPLAY_LABELS.ollama}.`
+      ? `${decision.reason} · Claude API key missing, falling back to ${TIER_LABELS.ollama}.`
       : decision.reason,
     initialTier: decision.tier,
     initialReason: decision.reason,
@@ -102,9 +102,3 @@ export const TIER_LABELS: Record<ModelTier, string> = {
   'arc-opus': 'Opus',
 }
 
-export const TIER_DISPLAY_LABELS: Record<ModelTier, string> = {
-  ollama: '💻 Local',
-  haiku: '⚡ Haiku',
-  'arc-sonnet': '🧠 A.R.C.',
-  'arc-opus': '🔮 Opus',
-}

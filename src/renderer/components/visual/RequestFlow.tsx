@@ -1,9 +1,8 @@
 import { Fragment } from 'react'
-import type { FlowStep } from '../../services/flowSteps'
+import { PROBLEMS, type FlowStep } from '../../services/flowSteps'
 import StatusMark, { STATE_NAMES } from './StatusMark'
 import Tooltip from './Tooltip'
 
-const PROBLEMS = ['warning', 'failed', 'off', 'setup']
 
 /** Plan, Fabric, Model, Reply, with the result of each. Problems are written out; the rest waits in tooltips. */
 export default function RequestFlow({ steps }: { steps: FlowStep[] | null }) {
