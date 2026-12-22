@@ -265,7 +265,6 @@ declare global {
       watchdogOnStatus?: (callback: (status: WatchdogStatus) => void) => () => void
 
       // Hook events (Item 5)
-      hookEmit?: (event: HookEvent) => Promise<{ success: boolean; error?: string }>
       hookGetRecent?: (limit?: number) => Promise<{ success: boolean; events?: HookEvent[]; error?: string }>
       hookGetByType?: (eventType: string, limit?: number) => Promise<{ success: boolean; events?: HookEvent[]; error?: string }>
       hookGetRegistry?: () => Promise<{ success: boolean; hooks?: HookRegistryEntry[]; error?: string }>
@@ -355,12 +354,12 @@ declare global {
       db: {
         conversations: {
           list: () => Promise<{ success: boolean; data?: DbRow[]; error?: string }>
-          save: (conv: DbRow) => Promise<{ success: boolean; error?: string }>
+          /** Saves the conversation and the message together, or neither. */
+          save: (conv: DbRow, message?: DbRow) => Promise<{ success: boolean; error?: string }>
           delete: (id: string) => Promise<{ success: boolean; error?: string }>
         }
         messages: {
           list: (conversationId: string) => Promise<{ success: boolean; data?: DbRow[]; error?: string }>
-          save: (msg: DbRow) => Promise<{ success: boolean; error?: string }>
         }
         spending: {
           list: () => Promise<{ success: boolean; data?: DbRow[]; error?: string }>

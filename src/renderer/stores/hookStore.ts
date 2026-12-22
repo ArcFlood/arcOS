@@ -107,25 +107,3 @@ export const useHookStore = create<HookStoreState>((set, get) => ({
   getEventsByRequest: (requestId) => get().events.filter((e) => e.requestId === requestId),
   getEventsByStage: (stage) => get().events.filter((e) => e.stage === stage),
 }))
-
-// ── Hook event emitter (used by canonicalChainService) ────────────
-
-let requestIdCounter = 0
-
-export function newRequestId(): string {
-  return `req-${Date.now()}-${++requestIdCounter}`
-}
-
-export function emitHookEvent(event: Omit<HookEvent, 'id' | 'timestamp'>): void {
-  const full: HookEvent = {
-    ...event,
-    id: `hook-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    timestamp: new Date().toISOString(),
-  }
-
-  // Forward to main process for persistence + relay
-  void window.electron.hookEmit?.(full)
-
-  // Also update local store immediately (optimistic)
-  useHookStore.getState().appendEvent(full)
-}

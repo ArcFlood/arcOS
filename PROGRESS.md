@@ -13,7 +13,7 @@
 > WBS (`ai_hub_wbs.json` — no longer in the repo) and has since absorbed the role
 > of the PRD. Updated after each completed implementation step.
 >
-> Architecture evaluation and the open hardening backlog live in
+> Architecture evaluation and the hardening backlog live in
 > [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md)
 > (reconciled from [issue #1](https://github.com/ArcFlood/arcOS/issues/1)).
 

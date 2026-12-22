@@ -137,6 +137,9 @@ function parseOpenClawAnalysis(text: string): { rawJson: string; analysis: OpenC
   return null
 }
 
+/** The user waits for the plan before the model starts, so all gateway calls together get this long. */
+const ANALYSIS_TIMEOUT_MS = 60_000
+
 export async function analyzeWithOpenClaw(request: OpenClawAnalysisRequest): Promise<{
   sessionKey: string
   runId: string
@@ -189,36 +192,41 @@ export async function analyzeWithOpenClaw(request: OpenClawAnalysisRequest): Pro
     installedFabricPatterns.length > 0 ? installedFabricPatterns.join('\n') : 'No installed Fabric patterns were detected.',
   ].join('\n')
 
+  const deadline = Date.now() + ANALYSIS_TIMEOUT_MS
+  const timeLeft = () => Math.max(1_000, deadline - Date.now())
+
   const send = await runOpenClawGatewayCall('chat.send', {
       sessionKey,
       message,
       deliver: false,
       idempotencyKey: randomUUID(),
-      timeoutMs: 300000,
-    }) as { runId?: string; status?: string }
+      timeoutMs: ANALYSIS_TIMEOUT_MS,
+    }, timeLeft()) as { runId?: string; status?: string }
 
   const runId = typeof send?.runId === 'string' ? send.runId : ''
   if (!runId) {
     throw new Error('OpenClaw did not return a runId for chat.send')
   }
 
+  // The call outlasts the wait it asks for, so OpenClaw can answer that the run timed out.
+  const waitMs = timeLeft()
   const wait = await runOpenClawGatewayCall('agent.wait', {
       runId,
-      timeoutMs: 300000,
-    }) as { status?: string; error?: string }
+      timeoutMs: waitMs,
+    }, waitMs + 2_000) as { status?: string; error?: string }
 
   if (wait?.status === 'error') {
     throw new Error(wait.error ?? 'OpenClaw run failed')
   }
   if (wait?.status === 'timeout') {
-    throw new Error('OpenClaw run timed out')
+    throw new Error(`OpenClaw did not finish planning within ${ANALYSIS_TIMEOUT_MS / 1000} seconds`)
   }
 
   const history = await runOpenClawGatewayCall('chat.history', {
       sessionKey,
       limit: 12,
       maxChars: 24000,
-    }) as { messages?: unknown[] }
+    }, timeLeft()) as { messages?: unknown[] }
 
   const messages = Array.isArray(history?.messages) ? history.messages : []
   const lastAssistant = [...messages]

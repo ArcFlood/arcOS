@@ -151,7 +151,10 @@ export function findOpenClawRuntime(): OpenClawRuntime {
   throw new Error('Unable to locate an OpenClaw runtime under ~/.nvm/versions/node')
 }
 
-export function runOpenClawGatewayCall(method: string, params: unknown, timeoutMs = 300000): Promise<unknown> {
+/** Covers the start-up time of the command line tool, which its own --timeout does not count. */
+const KILL_GRACE_MS = 5_000
+
+export function runOpenClawGatewayCall(method: string, params: unknown, timeoutMs: number): Promise<unknown> {
   const runtime = findOpenClawRuntime()
   return new Promise((resolve, reject) => {
     const child = spawn(runtime.nodePath, [
@@ -170,6 +173,9 @@ export function runOpenClawGatewayCall(method: string, params: unknown, timeoutM
         HOME: process.env.HOME ?? os.homedir(),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
+      // The command line tool stops itself at --timeout. This ends one that hangs.
+      timeout: timeoutMs + KILL_GRACE_MS,
+      killSignal: 'SIGKILL',
     })
 
     let stdout = ''
@@ -187,7 +193,11 @@ export function runOpenClawGatewayCall(method: string, params: unknown, timeoutM
       reject(error)
     })
 
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
+      if (signal === 'SIGKILL') {
+        reject(new Error(`openclaw gateway call ${method} did not answer in time and was stopped`))
+        return
+      }
       if (code !== 0) {
         const detail = [stderr.trim(), stdout.trim()].filter(Boolean).join('\n')
         reject(new Error(detail || `openclaw gateway call ${method} exited with status ${code ?? 'unknown'}`))

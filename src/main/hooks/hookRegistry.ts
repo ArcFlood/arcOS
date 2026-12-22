@@ -1,7 +1,7 @@
 /**
  * hookRegistry.ts — Main process hook event bus.
  *
- * Receives hook events emitted by the canonical chain (renderer → IPC → main),
+ * Receives hook events from the main process (watchdog, plugin lifecycle),
  * keeps a rolling in-memory log, persists to disk (optional), and
  * forwards events to any registered BrowserWindow subscribers.
  *

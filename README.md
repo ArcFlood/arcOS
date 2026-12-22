@@ -162,7 +162,7 @@ Still under active refinement:
 - visual workspace V1: the rest of the visual pass after the new grid ([capability map](spec/capability-map.md), [task list](tasks/todo.md))
 - Terminal edge cases and queue behavior under heavy use
 - Hestia widget polish and telemetry coverage
-- the hardening backlog in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md) (C12, permission dialogs that name the action but not its content, is the highest open item)
+- the hardening backlog in [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md) (every numbered item, C1 to C13, is closed)
 - MCP server expansion
 - automation workflow depth
 - Learnings / CAPTURE system

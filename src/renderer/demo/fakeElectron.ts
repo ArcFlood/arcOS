@@ -401,7 +401,7 @@ export const fakeElectron: Window['electron'] = {
       save: ok,
       delete: ok,
     },
-    messages: { list: async () => ({ success: true, data: [] }), save: ok },
+    messages: { list: async () => ({ success: true, data: [] }) },
     spending: { list: async () => ({ success: true, data: [] }), add: ok, clear: ok },
     settings: {
       get: async (key) => ({ success: true, value: settings.get(key) ?? null }),
@@ -419,7 +419,6 @@ export const fakeElectron: Window['electron'] = {
     const failures = events.filter((event) => event.status === 'failed').length
     return { success: true, stats: { totalEvents: events.length, byType: {}, byStatus: {}, recentFailures: failures } }
   },
-  hookEmit: ok,
   hookOnEvent: noEvents,
 
   discordStatus: async () => ({ success: true, status: discord }),

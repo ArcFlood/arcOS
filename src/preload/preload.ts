@@ -133,7 +133,6 @@ contextBridge.exposeInMainWorld('electron', {
   },
 
   // Hook events (Item 5)
-  hookEmit: (event: object) => ipcRenderer.invoke('hook:emit', event),
   hookGetRecent: (limit?: number) => ipcRenderer.invoke('hook:get-recent', limit),
   hookGetByType: (eventType: string, limit?: number) => ipcRenderer.invoke('hook:get-by-type', eventType, limit),
   hookGetRegistry: () => ipcRenderer.invoke('hook:get-registry'),
@@ -193,12 +192,11 @@ contextBridge.exposeInMainWorld('electron', {
   db: {
     conversations: {
       list: () => ipcRenderer.invoke('db:conversations:list'),
-      save: (conv: object) => ipcRenderer.invoke('db:conversations:save', conv),
+      save: (conv: object, message?: object) => ipcRenderer.invoke('db:conversations:save', conv, message),
       delete: (id: string) => ipcRenderer.invoke('db:conversations:delete', id),
     },
     messages: {
       list: (conversationId: string) => ipcRenderer.invoke('db:messages:list', conversationId),
-      save: (msg: object) => ipcRenderer.invoke('db:messages:save', msg),
     },
     spending: {
       list: () => ipcRenderer.invoke('db:spending:list'),

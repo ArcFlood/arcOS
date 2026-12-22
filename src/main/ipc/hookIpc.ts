@@ -1,29 +1,16 @@
 import { BrowserWindow, type IpcMain } from 'electron'
-import type { HookEvent, HookEventType } from '../../renderer/stores/hookTypes'
+import type { HookEventType } from '../../renderer/stores/hookTypes'
 import {
   getHookEventsByType,
   getHookStats,
   getRecentHookEvents,
   getRegisteredHooks,
-  ingestHookEvent,
   listHookLogDates,
   subscribeWindow,
   unsubscribeWindow,
 } from '../hooks/hookRegistry'
-import { requireObject } from './validation'
 
 export function registerHookIpc(ipcMain: IpcMain): void {
-  ipcMain.handle('hook:emit', (_event, hookEvent: HookEvent) => {
-    try {
-      const event = requireObject(hookEvent, 'hook event')
-      if (JSON.stringify(event).length > 100_000) throw new Error('hook event is too large')
-      ingestHookEvent(event as unknown as HookEvent)
-      return { success: true }
-    } catch (e) {
-      return { success: false, error: String(e) }
-    }
-  })
-
   ipcMain.handle('hook:get-recent', (_event, limit?: number) => {
     try {
       return { success: true, events: getRecentHookEvents(limit ?? 100) }
