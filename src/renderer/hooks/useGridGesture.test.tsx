@@ -506,6 +506,22 @@ describe('arranging by keyboard', () => {
     }
   })
 
+  // jsdom draws nothing, so this checks the layers: the title bar has none, its handles have one, its buttons a higher one.
+  it('draws the top handles over the title bar and under its buttons', () => {
+    show(a)
+    const layer = (element: Element) => Number(/(?:^|\s)z-(\d+)/.exec(element.className)?.[1] ?? 0)
+    const head = section('a').querySelector('header')!
+    expect(layer(head)).toBe(0)
+    for (const handle of ['top', 'top_left', 'top_right']) {
+      expect(layer(section('a').querySelector(`[data-resize="${handle}"]`)!), handle).toBeGreaterThan(0)
+    }
+    for (const button of head.querySelectorAll('button')) {
+      const raised = button.closest('[class*="z-"]')!
+      expect(head.contains(raised) && raised !== head).toBe(true)
+      expect(layer(raised)).toBeGreaterThan(layer(section('a').querySelector('[data-resize="top_left"]')!))
+    }
+  })
+
   it('draws the bottom-right grip solid, at 3:1 or more against the module', () => {
     show(a)
     const grip = section('a').querySelector('[data-resize="bottom_right"]')!.className
