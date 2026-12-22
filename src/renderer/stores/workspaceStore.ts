@@ -471,7 +471,13 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     activateSavedLayout: (layoutId) => {
       const savedLayout = get().savedLayouts.find((entry) => entry.id === layoutId)
       if (!savedLayout) return
-      const layout = cloneLayout(savedLayout.layout)
+      const chats = new Set(useConversationStore.getState().conversations.map((conversation) => conversation.id))
+      // A chat deleted since the layout was saved is unlinked, so its Terminal starts a new one instead of losing messages.
+      const layout = {
+        modules: cloneLayout(savedLayout.layout).modules.map((module) => (
+          module.conversationId && !chats.has(module.conversationId) ? { ...module, conversationId: null } : module
+        )),
+      }
       saveLayout(layout, { activeLayoutId: savedLayout.id, ...setSteps([]) })
     },
 

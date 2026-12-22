@@ -151,7 +151,7 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       const convResult = await window.electron.db.conversations.list()
       if (!convResult.success || !convResult.data) return
 
-      const conversations: Conversation[] = await Promise.all(
+      const saved: Conversation[] = await Promise.all(
         convResult.data.map(async (row) => {
           const base = dbToConv(row as Record<string, unknown>)
           const msgResult = await window.electron.db.messages.list(base.id)
@@ -161,6 +161,9 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
           return { ...base, messages }
         })
       )
+      // A Terminal opened while this was loading already made its chat: keep it, or its messages would go nowhere.
+      const made = get().conversations
+      const conversations = [...made, ...saved.filter((row) => !made.some((conversation) => conversation.id === row.id))]
 
       const storedOpenIds = (() => {
         try {

@@ -28,6 +28,14 @@ beforeEach(() => {
   store().clearNotices()
 })
 
+it('unlinks a deleted chat when a saved layout opens, and keeps the others', () => {
+  useConversationStore.setState({ conversations: [{ id: 'kept' }] as never })
+  page(box('a', 'chat', 0, 0, 6, 21, { conversationId: 'kept' }), box('b', 'chat', 6, 0, 6, 21, { conversationId: 'deleted' }))
+  const id = store().saveCurrentLayout('Saved')!
+  store().activateSavedLayout(id)
+  expect(store().layout.modules.map((module) => module.conversationId)).toEqual(['kept', null])
+})
+
 describe('opening saved pages', () => {
   it('opens an old page in the new grid with the same arrangement, and leaves the old data alone', () => {
     const old = JSON.stringify({
