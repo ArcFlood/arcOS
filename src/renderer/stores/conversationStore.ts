@@ -273,12 +273,8 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
           updatedAt: Date.now(),
           totalCost: c.totalCost + (msg.cost ?? 0),
         }
-        // Persist conversation metadata
-        window.electron.db.conversations.save(convToDb(updated)).catch(console.error)
-        // Persist message — skip if mid-stream (will save on completion)
-        if (!msg.isStreaming) {
-          window.electron.db.messages.save(msgToDb(msg)).catch(console.error)
-        }
+        // Skip the message if mid-stream (will save on completion)
+        window.electron.db.conversations.save(convToDb(updated), msg.isStreaming ? undefined : msgToDb(msg)).catch(console.error)
         return updated
       }),
     }))
@@ -299,10 +295,7 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         // Only persist to DB once streaming is finished
         if (updates.isStreaming === false) {
           const finalMsg = messages.find((m) => m.id === messageId)
-          if (finalMsg) {
-            window.electron.db.messages.save(msgToDb(finalMsg)).catch(console.error)
-          }
-          window.electron.db.conversations.save(convToDb(updated)).catch(console.error)
+          window.electron.db.conversations.save(convToDb(updated), finalMsg && msgToDb(finalMsg)).catch(console.error)
         }
         return updated
       }),

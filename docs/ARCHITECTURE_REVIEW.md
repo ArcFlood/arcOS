@@ -4,6 +4,7 @@
 **Issue opened:** 2026-06-19
 **Full reconciliation against code:** 2026-06-23
 **Partial update:** 2026-12-20 (C1 to C4, vault write timing and `shell: true` only)
+**Backlog closed:** 2026-12-22 (C5 to C8 and C13)
 
 This file is the tracked, code-verified version of the architecture evaluation
 filed in issue #1. The issue combined two passes — a debug pass anchored on the
@@ -46,7 +47,7 @@ stages between user input and model output, plus async-capable subsystems
    (`MessageInput.tsx`), not only on export, when `VAULT_PATH` is set and the
    permission policy allows it. That is an open privacy concern, not yet in the
    defect list below.
-   The write is also synchronous on the main thread — see **C6**.
+   The write no longer blocks the main thread — see **C6**.
 4. **OpenClaw process model.** Confirmed: OpenClaw runs as a **spawned
    subprocess** (`integrations/openclaw/runtime.ts`, `child_process.spawn`), so
    its failure cannot crash the app — consistent with degraded-with-warning.
@@ -84,17 +85,23 @@ current source on 2026-06-23, unless the status gives a later date.
 | **C2** | `open-path` IPC has no policy gate / containment check | Medium (security) | `ipc/runtimeStatusIpc.ts` | **Fixed 2026-12-20** |
 | **C3** | Model stream fetch has no connect/idle timeout | Medium (reliability) | `renderer/services/ollamaService.ts`, `ipc/modelStreamingIpc.ts` (Claude) | **Fixed 2026-12-20** (both stop after 90 seconds without data) |
 | **C4** | Close handler can deadlock on unresponsive renderer | Medium (reliability) | `windows/windowManager.ts` | **Fixed 2026-12-20** |
-| **C5** | OpenClaw gateway default timeout is 5 minutes | Low-Medium (UX) | `integrations/openclaw/runtime.ts` | **Open — verified** |
-| **C6** | Vault write is synchronous on the main thread | Low (polish) | `ipc/memoryIpc.ts` | **Open — verified** |
-| **C7** | DB multi-statement writes not wrapped in a transaction | Low (durability) | `database/operations.ts` | **Open — verified** |
-| **C8** | No persistent degraded-stage indicator in the UI | Low (UX) | renderer Routing/Trace panels | **Open — needs visual check** |
+| **C5** | OpenClaw gateway default timeout is 5 minutes | Low-Medium (UX) | `integrations/openclaw/runtime.ts` | **Fixed 2026-12-22** (60 seconds for the whole plan) |
+| **C6** | Vault write is synchronous on the main thread | Low (polish) | `ipc/memoryIpc.ts` | **Fixed 2026-12-22** |
+| **C7** | DB multi-statement writes not wrapped in a transaction | Low (durability) | `database/operations.ts` | **Fixed 2026-12-22** |
+| **C8** | No persistent degraded-stage indicator in the UI | Low (UX) | renderer Routing/Trace panels | **Closed 2026-12-22** (already shown; checked in the running demo) |
 | **C9** | `session:read`, `learnings:read` and `audit:read` returned any file the app could read | High, if the renderer is compromised | `sessionHistory.ts`, `audit/auditEngine.ts` | **Fixed 2026-12-20** (each reads only its own folder, through `readFileInside`) |
 | **C10** | The renderer can change its own permission policy through `db:settings:set` | Medium, if the renderer is compromised | `ipc/databaseIpc.ts` | **Fixed 2026-12-20** |
 | **C11** | Permanent deletes, Discord settings and sending, Run Audit and automatic records ignored the permission policy | Medium, if the renderer is compromised | `ipc/databaseIpc.ts`, `ipc/discordIpc.ts`, `ipc/auditIpc.ts`, `ipc/hookIpc.ts`, `ipc/pluginIpc.ts`, `ipc/logRoutingIpc.ts`, `discord/discordGateway.ts` | **Fixed 2026-12-20** |
 | **C12** | Permission dialogs name the action but not its content (Discord message text, chat title, settings change), so a compromised renderer can swap the content behind an approval | Medium, if the renderer is compromised | `permissions/policy.ts`, `ipc/discordIpc.ts`, `ipc/databaseIpc.ts`, `bugReport.ts` | **Fixed 2026-12-20** |
-| **C13** | `hook:emit` accepts any object shape and shows it in every window; `discord:connect` has no policy check; `arcos.log` is never rotated | Low | `ipc/hookIpc.ts`, `ipc/discordIpc.ts`, `logger.ts` | **Open** |
+| **C13** | `hook:emit` accepts any object shape and shows it in every window; `discord:connect` has no policy check; `arcos.log` is never rotated | Low | `ipc/hookIpc.ts`, `ipc/discordIpc.ts`, `logger.ts` | **Fixed 2026-12-22** |
 
-### Details and proposed fixes
+### Details
+
+**C13 — Hook events, Discord connect and log size (fixed).** Nothing in the renderer ever sent
+`hook:emit`, so the channel is gone: only the main process (watchdog and plugin records) creates
+hook events. `discord:connect` follows the policy like the other Discord actions. `arcos.log`
+moves to `arcos.log.1` at 5 MB, and one previous file is kept. Rotation and Clear both keep the
+main process's `trust_gate` lines, so renderer entries cannot push them out.
 
 **C12 — Approval dialogs show the content (fixed).** In ask mode, `enforceWritePermission` and
 `enforceExecutePermission` take a `content` option. The dialog shows it under "Exactly this will
@@ -103,6 +110,7 @@ renderer cannot change it after the user approves. What each dialog shows:
 
 | Action | Content shown |
 |---|---|
+| Connect to Discord | The last 4 characters of the bot token |
 | Send a Discord message | Channel id and the exact text (now capped at Discord's 2000 characters, so nothing is cut after approval) |
 | Save Discord settings | Every setting being saved, as JSON |
 | Delete a conversation | The title read from the database, not one the renderer sends |
@@ -118,7 +126,7 @@ not check all of it. The log records a SHA-256 of approved content, not the cont
 | Action | Read Only | Ask Each Time | Workspace Only, Unrestricted |
 |---|---|---|---|
 | Delete a conversation, clear spending records | Blocked | Dialog | Allowed |
-| Save Discord settings (one dialog per save), send a Discord message | Blocked | Dialog | Allowed |
+| Connect to Discord, save Discord settings (one dialog per save), send a Discord message | Blocked | Dialog | Allowed |
 | Discord auto-respond | Paused | Paused | Sends |
 | Run Audit button (the 3 AM audit runs in every mode) | Blocked | Dialog | Allowed |
 | Hook, plugin and routing records | Not saved to disk | Saved, no dialog | Saved |
@@ -148,25 +156,24 @@ does not answer, or as soon as Electron reports that the page crashed or hung. T
 stops when the save dialog opens, so a slow decision never discards a conversation.
 A close that fails in the page is cancelled, so the user can try again.
 
-**C5 — OpenClaw 5-minute default timeout.** `runOpenClawGatewayCall(method,
-params, timeoutMs = 300000)` defaults to 300000 ms; under the serial chain + voice
-a stuck call reads as a freeze. Fix: 30–60s interactive default; long ceiling only
-for explicit long ops; show elapsed time in the trace.
+**C5 — OpenClaw timeout (fixed).** All gateway calls for one plan share 60 seconds
+(`ANALYSIS_TIMEOUT_MS` in `integrations/openclaw/analysis.ts`). After that, the request continues
+without a plan and is marked degraded. A command line tool that hangs is stopped 5 seconds after
+its own limit. `runOpenClawGatewayCall` has no default timeout, so each caller must choose one.
+The trace says how long the plan took.
 
-**C6 — Synchronous vault write.** `memory:vault-write` uses `fs.mkdirSync` +
-`fs.writeFileSync` inline on the main thread. It runs after every successful
-answer, not during the stream, and writes the whole conversation each time, so long
-conversations can cause UI jank. Fix: `fs.promises.writeFile` /
-`mkdir`.
+**C6 — Vault write (fixed).** `memory:vault-write` writes in the background, one conversation at a
+time, to a `.tmp` file that is then renamed. The newest copy always wins, and quitting mid-write
+leaves the previous copy whole.
 
-**C7 — DB write transactions.** `operations.ts` writes a conversation and its
-messages as separate prepared statements with no enclosing transaction. WAL +
-NORMAL is fine, but a crash mid-write can orphan a conversation row. Fix: wrap
-the conversation + messages inserts in a single `better-sqlite3` transaction.
+**C7 — Database writes (fixed).** `db:conversations:save` takes an optional message and saves both
+in one transaction. The separate `db:messages:save` channel is gone, so a message cannot be saved
+apart from its conversation.
 
-**C8 — Persistent degraded-stage indicator.** Degradation is tracked in
-`traceStore` (`degraded`, `chainPath`). Confirm the Routing/Trace panels render a
-persistent badge rather than only a transient notice. Needs a visual check.
+**C8 — Degraded status (closed, no change needed).** After a degraded request, the Terminal shows
+"Done, with problems" and the reason, Routing marks the failed step and gives the reason, and
+Transparency shows "Degraded". All three stay until the next request. To see it, run
+`npm run demo` and send `demo:degraded hello`.
 
 ---
 
@@ -189,22 +196,10 @@ Both the issue's hypotheses and the cold scan agree these are **not** problems:
 
 ---
 
-## Recommended execution order
+## Backlog status
 
-Security first, then UX, then polish, then the open checks.
-
-1. **C5** — lower OpenClaw interactive timeout → `integrations/openclaw/runtime.ts`
-2. **C6** — async vault write → `ipc/memoryIpc.ts`
-3. **C7** — verify/add DB write transactions → `database/operations.ts`
-4. **C8** — confirm persistent degraded-stage UI → renderer Routing/Trace panels
-5. **C13** — validate `hook:emit` events, gate `discord:connect`, rotate `arcos.log` → `ipc/hookIpc.ts`, `ipc/discordIpc.ts`, `logger.ts`
-
-Done: **C12** (approval dialogs show the exact content) was fixed on 2026-12-20, ahead of C5–C8
-because it was the last medium item.
-
-> Still open: 0 critical, 0 medium, 5 low or low-medium (C5–C8, C13). The
-> defensive baseline is strong; the remaining work is hardening edges, not
-> structural rework.
+Every item from C1 to C13 is closed. Two notes in this file have no C number and are still open:
+the automatic vault write (risk 3 above) and the hardcoded workspace root (below).
 
 ---
 

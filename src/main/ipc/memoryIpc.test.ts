@@ -1,5 +1,8 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
 import type { IpcMain } from 'electron'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({ shell: {} }))
 
@@ -48,5 +51,33 @@ describe('memory-status', () => {
   it('keeps a failure with no cause as failed', async () => {
     fetchFails()
     expect(await memoryStatus()).toMatchObject({ success: false, error: 'TypeError: fetch failed' })
+  })
+})
+
+describe('memory:vault-write', () => {
+  const vault = fs.mkdtempSync(path.join(os.tmpdir(), 'arcos-vault-'))
+  const folder = path.join(vault, 'arcos')
+  const handlers = new Map<string, (event: unknown, params: unknown) => Promise<{ success: boolean; filePath?: string }>>()
+  registerMemoryIpc({ handle: (name: string, handler: never) => handlers.set(name, handler) } as unknown as IpcMain, () => ({ VAULT_PATH: vault }), () => null, () => null)
+  const write = (content: string) => handlers.get('memory:vault-write')!({}, {
+    conversationId: 'c1', title: 'Trip', createdAt: 0, messages: [{ role: 'user', content }], tags: [], totalCost: 0,
+  })
+  afterEach(() => { vi.restoreAllMocks(); fs.rmSync(folder, { recursive: true, force: true }) })
+  afterAll(() => fs.rmSync(vault, { recursive: true, force: true }))
+
+  it('keeps the newest copy when writes overlap, and leaves no partial file', async () => {
+    const results = await Promise.all([write('x'.repeat(5_000_000)), write('second'), write('newest')])
+    expect(results.every((result) => result.success)).toBe(true)
+    expect(fs.readdirSync(folder)).toEqual([path.basename(results[0].filePath!)])
+    expect(fs.readFileSync(results[0].filePath!, 'utf8')).toMatch(/newest$/)
+  })
+
+  it('a failed write keeps the previous copy and does not block the next one', async () => {
+    const { filePath } = await write('first')
+    vi.spyOn(fs.promises, 'writeFile').mockRejectedValueOnce(new Error('disk full'))
+    const failed = write('second')
+    expect(await failed).toMatchObject({ success: false, error: 'Error: disk full' })
+    expect(fs.readFileSync(filePath!, 'utf8')).toMatch(/first$/)
+    expect(await write('third')).toMatchObject({ success: true })
   })
 })

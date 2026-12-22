@@ -40,6 +40,10 @@ const MAX_ENTRIES = 500
 const LOG_DIR = path.join(os.homedir(), '.noah-ai-hub', 'logs')
 const LOG_FILE = path.join(LOG_DIR, 'arcos.log')
 
+/** The log before the last rotation, so the two files together stay near twice MAX_LOG_BYTES. */
+const PREVIOUS_LOG_FILE = `${LOG_FILE}.1`
+export const MAX_LOG_BYTES = 5_000_000
+
 const memoryLog: LogEntry[] = []
 
 /** What the main process logged about the permission policy. The renderer cannot write these. */
@@ -89,6 +93,7 @@ export function appendLog(
   // Write to file (best-effort — never crash the app over logging)
   try {
     ensureLogDir()
+    rotateLog()
     fs.appendFileSync(LOG_FILE, formatLine(entry), 'utf8')
   } catch (_) {
     // intentionally silent
@@ -103,13 +108,29 @@ export function getLogEntries(): LogEntry[] {
 
 const SECURITY_LINE = /^\[[^\]]+\] \[[A-Z]+\] \[trust_gate\] \[main\] /
 
+// shortcut: rotation keeps the newest 5,000 security lines of the file it replaces; archive them if a longer record is needed.
+const MAX_CARRIED_LINES = 5_000
+
+function securityLines(file: string): string {
+  if (!fs.existsSync(file)) return ''
+  return fs.readFileSync(file, 'utf8').split('\n').filter((line) => SECURITY_LINE.test(line)).map((line) => `${line}\n`).join('')
+}
+
+/** Starts a new file when the log is full. Security lines of the file this replaces move on, so renderer entries cannot push them out. */
+function rotateLog(): void {
+  const size = fs.statSync(LOG_FILE, { throwIfNoEntry: false })?.size ?? 0
+  if (size < MAX_LOG_BYTES) return
+  const carried = securityLines(PREVIOUS_LOG_FILE).split('\n').slice(-MAX_CARRIED_LINES - 1).join('\n')
+  fs.renameSync(LOG_FILE, PREVIOUS_LOG_FILE)
+  fs.writeFileSync(LOG_FILE, carried, 'utf8')
+}
+
 /** Keeps what the main process logged as trust_gate, so the renderer cannot erase the record of blocked actions. */
 export function clearLog(): void {
   memoryLog.splice(0, memoryLog.length, ...memoryLog.filter(isSecurityEntry))
   try {
-    if (!fs.existsSync(LOG_FILE)) return
-    const kept = fs.readFileSync(LOG_FILE, 'utf8').split('\n').filter((line) => SECURITY_LINE.test(line))
-    fs.writeFileSync(LOG_FILE, kept.map((line) => `${line}\n`).join(''), 'utf8')
+    fs.writeFileSync(LOG_FILE, securityLines(PREVIOUS_LOG_FILE) + securityLines(LOG_FILE), 'utf8')
+    fs.rmSync(PREVIOUS_LOG_FILE, { force: true })
   } catch {
     // Best-effort log truncation only.
   }

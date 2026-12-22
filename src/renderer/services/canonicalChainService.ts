@@ -289,6 +289,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
   const installedFabricPatterns = opts.services.fabricRunning ? await listFabricPatterns() : []
 
   if (opts.services.openClawRunning) {
+    const analysisStart = Date.now()
     const analysisResult = await window.electron.openClawAnalyze({
       conversationId: opts.conversationId,
       prompt: opts.prompt,
@@ -296,6 +297,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
       memorySection,
       pluginSummary,
     })
+    const elapsed = `Took ${((Date.now() - analysisStart) / 1000).toFixed(1)} s.`
 
     if (analysisResult.success && analysisResult.analysis) {
       chainPath = 'openclaw-only'
@@ -314,6 +316,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
           openClawTierOverride ? `Tier recommendation: ${openClawTierOverride}.` : '',
           fabricPatternSuggestion ? `Fabric suggestion: ${fabricPatternSuggestion}.` : '',
           !fabricPatternSuggestion && fabricIntentSuggestion ? `Fabric intent: ${fabricIntentSuggestion}.` : '',
+          elapsed,
         ].filter(Boolean).join(' '),
         stage: 'OpenClaw',
         executionState: 'service_action',
@@ -327,7 +330,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
         source: 'service',
         level: 'warn',
         title: 'OpenClaw gateway analysis failed',
-        detail: analysisResult.error ?? 'OpenClaw did not return a usable orchestration result.',
+        detail: `${openClawError.replace(/\.$/, '')}. ${elapsed}`,
         stage: 'OpenClaw',
         executionState: 'degraded',
         relatedPanels: ['services', 'runtime', 'transparency'],

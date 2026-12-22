@@ -38,7 +38,7 @@ export function listConversations(): DbConversation[] {
     .all() as DbConversation[]
 }
 
-export function upsertConversation(c: DbConversation): void {
+function upsertConversation(c: DbConversation): void {
   getDb()
     .prepare(`
       INSERT INTO conversations (id, title, created_at, updated_at, tags, total_cost)
@@ -50,6 +50,14 @@ export function upsertConversation(c: DbConversation): void {
         total_cost = excluded.total_cost
     `)
     .run(c)
+}
+
+/** Saves the conversation and the message together, or neither. */
+export function saveConversation(c: DbConversation, message: DbMessage | null): void {
+  getDb().transaction(() => {
+    upsertConversation(c)
+    if (message) upsertMessage(message)
+  })()
 }
 
 export function getConversationTitle(id: string): string | null {
@@ -70,7 +78,7 @@ export function listMessages(conversationId: string): DbMessage[] {
     .all(conversationId) as DbMessage[]
 }
 
-export function upsertMessage(m: DbMessage): void {
+function upsertMessage(m: DbMessage): void {
   getDb()
     .prepare(`
       INSERT INTO messages (id, conversation_id, role, content, model, model_label, cost, timestamp, routing_reason)

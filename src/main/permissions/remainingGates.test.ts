@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({ policy: '' }))
 const showMessageBoxSync = vi.hoisted(() => vi.fn())
 const db = vi.hoisted(() => ({ deleteConversation: vi.fn(), clearSpending: vi.fn(), getConversationTitle: vi.fn(), listSpending: vi.fn() }))
 const discord = vi.hoisted(() => ({
+  connectDiscord: vi.fn(),
   sendMessage: vi.fn(),
   fetchChannelHistory: vi.fn(),
   setProjectMapping: vi.fn(),
@@ -63,6 +64,7 @@ beforeEach(() => {
   showMessageBoxSync.mockReset()
   for (const mock of [...Object.values(db), ...Object.values(discord)]) mock.mockReset()
   discord.sendMessage.mockResolvedValue(true)
+  discord.connectDiscord.mockResolvedValue({ success: true })
   db.getConversationTitle.mockReturnValue('Trip plans')
   db.listSpending.mockReturnValue([{}, {}, {}])
   runAudit.mockReset().mockResolvedValue({ id: 'report' })
@@ -89,6 +91,7 @@ const actions = [
     done: () => discord.setProjectMapping.mock.calls.length + discord.setMonitoredChannels.mock.calls.length + discord.setAutoRespond.mock.calls.length,
     times: 3,
   },
+  { name: 'discord:connect', run: () => call('discord:connect', 'bot-token-1234'), done: () => discord.connectDiscord.mock.calls.length },
   { name: 'discord:send', run: () => call('discord:send', channel, 'hello'), done: () => discord.sendMessage.mock.calls.length },
   { name: 'audit:run', run: () => call('audit:run'), done: () => runAudit.mock.calls.length },
 ]
@@ -129,6 +132,13 @@ describe('the ask-mode dialog shows exactly what the action will use (C12)', () 
     expect(await call('discord:send', channel, 'x'.repeat(2001))).toMatchObject({ success: false })
     expect(showMessageBoxSync).not.toHaveBeenCalled()
     expect(discord.sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('discord:connect shows only the end of the token it then uses', async () => {
+    await call('discord:connect', 'bot-token-1234')
+    expect(dialogDetail()).toContain('Bot token ending in 1234')
+    expect(dialogDetail()).not.toContain('bot-token')
+    expect(discord.connectDiscord).toHaveBeenCalledWith('bot-token-1234')
   })
 
   it('discord:save-config shows every setting it then saves', async () => {
@@ -202,7 +212,6 @@ const filesIn = (dir: string) => {
 }
 
 const records = [
-  { name: 'hook:emit', run: () => call('hook:emit', hookEvent), dir: 'hook-logs' },
   { name: 'plugin:run-hook', run: () => call('plugin:run-hook', { pluginId: 'p', pluginName: 'P', hookType: 'onActivate' }), dir: 'hook-logs' },
   { name: 'routing:append', run: () => call('routing:append', routingEntry), dir: path.join('history', 'routing') },
 ]
@@ -230,10 +239,8 @@ it('a hook event from the main process itself, such as the watchdog, stays off d
   expect(filesIn('hook-logs')).toEqual([])
 })
 
-it('hook:emit refuses an event too large to store', async () => {
-  state.policy = 'unrestricted'
-  expect(await call('hook:emit', { ...hookEvent, details: 'x'.repeat(200_000) })).toMatchObject({ success: false })
-  expect(filesIn('hook-logs')).toEqual([])
+it('the renderer has no channel to emit hook events, so it cannot forge one', () => {
+  expect(handlers.has('hook:emit')).toBe(false)
 })
 
 it('log:append still saves renderer errors in readonly mode', async () => {

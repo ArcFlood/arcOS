@@ -164,7 +164,9 @@ export function registerMemoryIpc(
     }
   })
 
-  ipcMain.handle('memory:vault-write', (_event, params: unknown) => {
+  // One write at a time, so an older copy of a conversation never lands after a newer one.
+  let vaultWrites: Promise<void> = Promise.resolve()
+  ipcMain.handle('memory:vault-write', async (_event, params: unknown) => {
     try {
       const payload = requireObject(params, 'vault write payload') as unknown as VaultWriteParams
       requireString(payload.conversationId, 'conversation id', 200)
@@ -186,7 +188,6 @@ export function registerMemoryIpc(
       const conversationKey = slugify(payload.conversationId).slice(0, 12) || 'session'
       const filename = `${dateStr}_${slug}_${conversationKey}.md`
       const dir = path.join(vaultPath, 'arcos')
-      fs.mkdirSync(dir, { recursive: true })
       const filePath = path.join(dir, filename)
 
       const escapedTitle = payload.title.replace(/"/g, '\\"')
@@ -206,7 +207,15 @@ export function registerMemoryIpc(
       }
       const body = bodyParts.join('\n\n---\n\n')
 
-      fs.writeFileSync(filePath, header + body, 'utf8')
+      const write = vaultWrites.then(async () => {
+        await fs.promises.mkdir(dir, { recursive: true })
+        // Rename into place, so quitting mid-write leaves the previous copy whole.
+        const partial = `${filePath}.tmp`
+        await fs.promises.writeFile(partial, header + body, 'utf8')
+        await fs.promises.rename(partial, filePath)
+      })
+      vaultWrites = write.catch(() => {})
+      await write
       return { success: true, filePath }
     } catch (e) {
       return { success: false, error: String(e) }

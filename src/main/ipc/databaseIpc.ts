@@ -7,8 +7,7 @@ import {
   listConversations,
   listMessages,
   listSpending,
-  upsertConversation,
-  upsertMessage,
+  saveConversation,
   type DbConversation,
   type DbMessage,
   type DbSpendingRecord,
@@ -68,8 +67,11 @@ export function registerDatabaseIpc(ipcMain: IpcMain): void {
     try { return { success: true, data: listConversations() } }
     catch (e) { return { success: false, error: String(e) } }
   })
-  ipcMain.handle('db:conversations:save', (_event, conv: DbConversation) => {
-    try { upsertConversation(requireDbConversation(conv)); return { success: true } }
+  ipcMain.handle('db:conversations:save', (_event, conv: unknown, message?: unknown) => {
+    try {
+      saveConversation(requireDbConversation(conv), message === undefined ? null : requireDbMessage(message))
+      return { success: true }
+    }
     catch (e) { return { success: false, error: String(e) } }
   })
   ipcMain.handle('db:conversations:delete', (_event, id: string) => {
@@ -87,10 +89,6 @@ export function registerDatabaseIpc(ipcMain: IpcMain): void {
   })
   ipcMain.handle('db:messages:list', (_event, conversationId: string) => {
     try { return { success: true, data: listMessages(requireString(conversationId, 'conversation id', 200)) } }
-    catch (e) { return { success: false, error: String(e) } }
-  })
-  ipcMain.handle('db:messages:save', (_event, msg: DbMessage) => {
-    try { upsertMessage(requireDbMessage(msg)); return { success: true } }
     catch (e) { return { success: false, error: String(e) } }
   })
   ipcMain.handle('db:spending:list', () => {

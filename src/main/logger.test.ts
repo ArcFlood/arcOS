@@ -1,6 +1,7 @@
 import fs from 'fs'
+import path from 'path'
 import type { IpcMain } from 'electron'
-import { afterAll, beforeEach, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The log is under the home folder, so use a temporary one. Set before the modules load.
 const home = vi.hoisted(() => {
@@ -11,7 +12,7 @@ const home = vi.hoisted(() => {
 vi.mock('electron', () => ({ shell: {} }))
 
 import { registerLogRoutingIpc } from './ipc/logRoutingIpc'
-import { appendLog, getLogEntries, getLogFilePath } from './logger'
+import { MAX_LOG_BYTES, appendLog, getLogEntries, getLogFilePath } from './logger'
 
 const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
 registerLogRoutingIpc({ handle: (name: string, handler: never) => handlers.set(name, handler) } as unknown as IpcMain)
@@ -69,4 +70,29 @@ it('a flood of renderer entries does not push security entries of the main proce
   expect(entries).toHaveLength(500)
   expect(entries.filter((entry) => entry.message === 'policy blocked')).toHaveLength(1)
   expect(entries.at(-1)!.message).toBe('noise 599')
+})
+
+describe('rotation', () => {
+  const previous = () => `${getLogFilePath()}.1`
+  const fill = () => fs.appendFileSync(getLogFilePath(), `${'x'.repeat(MAX_LOG_BYTES)}\n`)
+
+  it('starts a new file when the log is full, and keeps one previous file', () => {
+    appendLog('info', 'main', 'old')
+    fill()
+    appendLog('info', 'main', 'new')
+    expect(fileLines()).toEqual([expect.stringContaining('new')])
+    expect(fs.readFileSync(previous(), 'utf8')).toContain('old')
+    expect(fs.readdirSync(path.dirname(previous()))).toHaveLength(2)
+  })
+
+  it('keeps security lines through many rotations and a clear', () => {
+    appendLog('warn', 'main', 'policy blocked', undefined, 'trust_gate')
+    for (let i = 0; i < 4; i++) {
+      fill()
+      rendererLog(`noise ${i}`)
+    }
+    clear()
+    expect(fileLines()).toEqual([expect.stringContaining('policy blocked')])
+    expect(fs.existsSync(previous())).toBe(false)
+  })
 })

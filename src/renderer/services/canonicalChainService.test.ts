@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { executeCanonicalChain, type CanonicalChainOptions } from './canonicalChainService'
+import { useTraceStore } from '../stores/traceStore'
 import type { ModelTier } from '../stores/types'
 
 let emit: (event: object) => void = () => {}
@@ -88,6 +89,17 @@ describe('executeCanonicalChain', () => {
     expect(result.diagnostics).toMatchObject({ chainPath: 'degraded-fallback', openClawError: denied.error })
     expect(fabricRunPattern).not.toHaveBeenCalled()
     expect(result.rebuiltUserPrompt).toContain('Review this code')
+  })
+
+  it.each([
+    ['planned', { success: true, analysis: { summary: 'Plan', should_use_fabric: false } }, 'Plan Took 12.0 s.'],
+    ['failed', { success: false, error: 'It timed out.' }, 'It timed out. Took 12.0 s.'],
+  ])('says in the trace how long OpenClaw took when it %s', async (_name, result, detail) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    Object.assign(window.electron, { openClawAnalyze: async () => { vi.advanceTimersByTime(12_000); return result } })
+    await executeCanonicalChain(options('ollama'))
+    vi.useRealTimers()
+    expect(useTraceStore.getState().entries.map((entry) => entry.detail)).toContain(detail)
   })
 
   it('puts the text of staged memory in the final prompt, not only its title', async () => {

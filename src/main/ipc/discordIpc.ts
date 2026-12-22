@@ -24,7 +24,10 @@ function requireDiscordId(value: unknown, name: string): string {
 export function registerDiscordIpc(ipcMain: IpcMain): void {
   ipcMain.handle('discord:connect', async (_event, token: string) => {
     try {
-      return await connectDiscord(requireString(token, 'Discord token', 10_000))
+      const botToken = requireString(token, 'Discord token', 10_000)
+      const denied = enforceExecutePermission('connect to Discord', { content: `Bot token ending in ${botToken.slice(-4)}` })
+      if (denied) return denied
+      return await connectDiscord(botToken)
     } catch (e) {
       return { success: false, error: String(e) }
     }
