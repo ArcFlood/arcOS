@@ -137,3 +137,53 @@ it('names the auto-respond switch by its visible label', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
   expect(screen.getByRole('switch', { name: 'Auto-respond, local model only' })).toBeTruthy()
 })
+
+const msg = (id: string, channelId: string, content: string) =>
+  ({ id, channelId, content, authorId: 'u', authorName: 'Ana', timestamp: '2026-01-01T00:00:00Z', isBot: false })
+
+it('shows a live message only in its own channel', async () => {
+  let live: (data: unknown) => void = () => {}
+  electron.discordOnMessage = vi.fn((callback) => { live = callback; return () => {} })
+  render(<DiscordPanel />)
+  const general = await screen.findByRole('button', { name: /general/ })
+  await act(async () => fireEvent.click(general))
+  act(() => live({ message: msg('2', 'c2', 'from builds'), projectName: '' }))
+  act(() => live({ message: msg('3', 'c1', 'from general'), projectName: '' }))
+  expect(screen.queryByText('from builds')).toBeNull()
+  expect(screen.getByText('from general')).toBeTruthy()
+})
+
+it('drops a late history answer for a channel that is no longer open', async () => {
+  const answers: Record<string, (value: unknown) => void> = {}
+  electron.discordChannelHistory = vi.fn((id: string) => new Promise((resolve) => { answers[id] = resolve }))
+  render(<DiscordPanel />)
+  fireEvent.click(await screen.findByRole('button', { name: /general/ }))
+  fireEvent.click(screen.getByRole('button', { name: /builds/ }))
+  await act(async () => answers.c2({ success: true, messages: [msg('5', 'c2', 'builds history')] }))
+  await act(async () => answers.c1({ success: true, messages: [msg('4', 'c1', 'general history')] }))
+  expect(screen.getByText('builds history')).toBeTruthy()
+  expect(screen.queryByText('general history')).toBeNull()
+})
+
+it('ignores a late history failure for a channel that is no longer open', async () => {
+  const answers: Record<string, (value: unknown) => void> = {}
+  electron.discordChannelHistory = vi.fn((id: string) => new Promise((resolve) => { answers[id] = resolve }))
+  render(<DiscordPanel />)
+  fireEvent.click(await screen.findByRole('button', { name: /general/ }))
+  fireEvent.click(screen.getByRole('button', { name: /builds/ }))
+  await act(async () => answers.c2({ success: true, messages: [msg('5', 'c2', 'builds history')] }))
+  await act(async () => answers.c1({ success: false, error: 'Missing access' }))
+  expect(screen.queryByText(/Could not load messages/)).toBeNull()
+})
+
+it('ignores a late history error for a channel that is no longer open', async () => {
+  const answers: Record<string, { resolve: (value: unknown) => void; reject: (e: Error) => void }> = {}
+  electron.discordChannelHistory = vi.fn((id: string) => new Promise((resolve, reject) => { answers[id] = { resolve, reject } }))
+  render(<DiscordPanel />)
+  fireEvent.click(await screen.findByRole('button', { name: /general/ }))
+  fireEvent.click(screen.getByRole('button', { name: /builds/ }))
+  await act(async () => answers.c2.resolve({ success: true, messages: [msg('5', 'c2', 'builds history')] }))
+  await act(async () => answers.c1.reject(new Error('IPC gone')))
+  expect(screen.queryByText(/Could not load messages/)).toBeNull()
+  expect(screen.getByText('builds history')).toBeTruthy()
+})

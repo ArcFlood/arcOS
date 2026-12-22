@@ -1,23 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useServiceStore, useServiceViews } from '../../stores/serviceStore'
 import { useSettingsStore } from '../../stores/settingsStore'
+import { useModelPullStore, type PullState } from '../../stores/modelPullStore'
 import { LocalModelInfo } from '../../stores/types'
 import Gauge from '../visual/Gauge'
 import IconButton from '../visual/IconButton'
 import { CircleCheck, Download, X } from '../visual/icons'
 import StatusMark, { type StatusState } from '../visual/StatusMark'
 import Tooltip from '../visual/Tooltip'
-
-interface PullState {
-  name: string
-  status: string
-  total?: number
-  completed?: number
-  /** Set when Ollama refused or the download ended before Ollama said it succeeded. */
-  error?: string
-  /** Set only when Ollama confirms success. */
-  done: boolean
-}
 
 // Recommended models per PRD v2 — Qwen 3 family is the 2026 standard
 const SUGGESTED_MODELS = [
@@ -36,15 +26,13 @@ export default function ModelManager() {
   const availableModelDetails = useServiceStore((s) => s.availableOllamaModelDetails)
   const fetchOllamaModels = useServiceStore((s) => s.fetchOllamaModels)
   const fetchOllamaModelDetails = useServiceStore((s) => s.fetchOllamaModelDetails)
-  const autoFixOllamaModel = useSettingsStore((s) => s.autoFixOllamaModel)
   const selectedModel = useSettingsStore((s) => s.settings.ollamaModel)
 
   const [pullInput, setPullInput] = useState('')
-  const [pullState, setPullState] = useState<PullState | null>(null)
+  const { pull: pullState, cancel: cancelPull, start: startPull, dismiss: dismissPull } = useModelPullStore()
   const [deletingModel, setDeletingModel] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const abortRef = useRef<AbortController | null>(null)
-  const pulling = pullState && !pullState.done && !pullState.error ? pullState.name : null
+  const pulling = cancelPull ? pullState?.name ?? null : null
 
   useEffect(() => {
     if (!ollamaRunning) return
@@ -68,46 +56,8 @@ export default function ModelManager() {
     if (!name) return
 
     setError(null)
-    setPullState({ name, status: 'Starting download', done: false })
     setPullInput('')
-
-    const streamId = crypto.randomUUID()
-    abortRef.current = new AbortController()
-    const fail = (reason: string) => {
-      cleanup()
-      setPullState({ name, status: '', error: reason, done: false })
-    }
-
-    const cleanup = window.electron.onStreamEvent(streamId, (raw: unknown) => {
-      const data = raw as { type: string; status?: string; total?: number; completed?: number; error?: string }
-
-      if (data.type === 'progress') {
-        setPullState({ name, status: data.status ?? '', total: data.total, completed: data.completed, done: false })
-      } else if (data.type === 'done') {
-        // Main sends done only after Ollama's own success line.
-        cleanup()
-        setPullState({ name, status: '', done: true })
-        fetchOllamaModels().then((models) => {
-          if (models.length > 0) autoFixOllamaModel(models)
-        })
-        fetchOllamaModelDetails().catch(() => {})
-        setTimeout(() => setPullState((current) => (current?.done && current.name === name ? null : current)), 2000)
-      } else if (data.type === 'error') {
-        fail(data.error ?? 'Pull failed')
-      }
-    })
-
-    abortRef.current.signal.addEventListener('abort', () => {
-      cleanup()
-      window.electron.streamAbort(streamId)
-      setPullState(null)
-    })
-
-    try {
-      await window.electron.ollamaPullModel({ streamId, modelName: name })
-    } catch (e) {
-      fail(String(e))
-    }
+    await startPull(name)
   }
 
   // ── Delete a model ────────────────────────────────────────────────
@@ -183,7 +133,7 @@ export default function ModelManager() {
               <IconButton
                 icon={X}
                 label={pullState.error ? 'Dismiss' : `Cancel ${pullState.name} download`}
-                onClick={() => (pullState.error ? setPullState(null) : abortRef.current?.abort())}
+                onClick={() => (pullState.error ? dismissPull() : cancelPull?.())}
               />
             )}
           </div>

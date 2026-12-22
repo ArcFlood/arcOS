@@ -1,14 +1,16 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModelManager from './ModelManager'
 import { useServiceStore } from '../../stores/serviceStore'
 import { useSettingsStore } from '../../stores/settingsStore'
+import { useModelPullStore } from '../../stores/modelPullStore'
 
 let emit: (data: object) => void
 const ollamaPullModel = vi.fn()
 const ollamaDeleteModel = vi.fn()
 
 beforeEach(() => {
+  useModelPullStore.setState({ pull: null, cancel: null })
   ollamaPullModel.mockReset().mockResolvedValue(undefined)
   ollamaDeleteModel.mockReset().mockResolvedValue({ success: true })
   Object.assign(window, {
@@ -184,6 +186,22 @@ describe('after a download finishes', () => {
     expect(autoFixOllamaModel).toHaveBeenCalledWith(['llama3.2:3b'])
   })
 
+  it('finishes a download while the Models tab is closed, and clears its card 2 s after done', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    const autoFixOllamaModel = vi.fn()
+    useSettingsStore.setState({ autoFixOllamaModel })
+    useServiceStore.setState({ fetchOllamaModels: vi.fn(async () => ['llama3.2:3b']) } as never)
+    await pull()
+    cleanup()
+    await act(async () => { emit({ type: 'done' }) })
+    expect(autoFixOllamaModel).toHaveBeenCalledWith(['llama3.2:3b'])
+    render(<ModelManager />)
+    act(() => { vi.advanceTimersByTime(1999) })
+    expect(screen.getByRole('img', { name: 'llama3.2:3b downloaded' })).toBeTruthy()
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(screen.queryByRole('img', { name: 'llama3.2:3b downloaded' })).toBeNull()
+  })
+
   it('does not go back to downloading when a progress event arrives after done', async () => {
     await pull()
     await act(async () => { emit({ type: 'done' }) })
@@ -197,4 +215,45 @@ it('does not print two full stops when the Ollama detail already ends with one',
   useServiceStore.setState({ services: [ollama({ running: false, needsSetup: true, problem: 'Install Ollama first.' })] } as never)
   render(<ModelManager />)
   expect(screen.getByText(/Install Ollama first/).textContent).not.toContain('..')
+})
+
+it('keeps a download running when the Models tab is left, and shows it again on return', async () => {
+  await pull()
+  cleanup()
+  expect(window.electron.streamAbort).not.toHaveBeenCalled()
+  act(() => emit({ type: 'progress', status: 'pulling layer', total: 10, completed: 6 }))
+  render(<ModelManager />)
+  expect(screen.getByRole('img', { name: 'Downloading llama3.2:3b' })).toBeTruthy()
+  expect(screen.getByRole('meter', { name: 'pulling layer' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel llama3.2:3b download' }))
+  expect(window.electron.streamAbort).toHaveBeenCalled()
+})
+
+it('starts only one download when asked twice before the screen updates', async () => {
+  await act(async () => {
+    void useModelPullStore.getState().start('llama3.2:3b')
+    void useModelPullStore.getState().start('phi4:14b')
+  })
+  expect(ollamaPullModel).toHaveBeenCalledTimes(1)
+  expect(useModelPullStore.getState().pull?.name).toBe('llama3.2:3b')
+})
+
+it('does not show a cancelled download as failed when its request ends with an error', async () => {
+  let reject: (e: Error) => void = () => {}
+  ollamaPullModel.mockImplementation(() => new Promise((_, r) => { reject = r }))
+  await pull()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel llama3.2:3b download' }))
+  await act(async () => reject(new Error('aborted')))
+  expect(screen.queryByRole('img', { name: 'llama3.2:3b download failed' })).toBeNull()
+})
+
+it('keeps a newer download cancellable when a cancelled one fails late', async () => {
+  const rejects: ((e: Error) => void)[] = []
+  ollamaPullModel.mockImplementation(() => new Promise((_, r) => { rejects.push(r) }))
+  await pull()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel llama3.2:3b download' }))
+  await pullAnother('phi4:14b')
+  await act(async () => rejects[0](new Error('aborted')))
+  expect(screen.getByRole('img', { name: 'Downloading phi4:14b' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Cancel phi4:14b download' })).toBeTruthy()
 })
