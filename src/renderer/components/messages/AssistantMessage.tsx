@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import ReactMarkdown from 'react-markdown'
+import { memo, useState } from 'react'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { Message } from '../../stores/types'
@@ -55,7 +55,33 @@ function BookmarkButton({ message }: { message: Message }) {
   )
 }
 
-export default function AssistantMessage({ message }: { message: Message }) {
+/** Outside the component: a new `code` on each render would rebuild every code element on every token of a reply. */
+const MARKDOWN: Components = {
+  code({ node: _node, className, children, ...props }) {
+    const match = /language-(\w+)/.exec(className || '')
+    const isBlock = match !== null
+    return isBlock ? (
+      <SyntaxHighlighter
+        style={oneDark}
+        language={match[1]}
+        PreTag="div"
+        customStyle={{ borderRadius: '6px', fontSize: '13px', margin: '8px 0' }}
+      >
+        {String(children).replace(/\n$/, '')}
+      </SyntaxHighlighter>
+    ) : (
+      <code
+        className="bg-surface-elevated px-1.5 py-0.5 rounded text-xs font-mono"
+        {...props}
+      >
+        {children}
+      </code>
+    )
+  },
+}
+
+/** Memoised, so a token in one reply does not parse every other message again. */
+export default memo(function AssistantMessage({ message }: { message: Message }) {
   const isThinkingPlaceholder = message.isStreaming && message.content.trim() === 'Thinking'
 
   return (
@@ -77,33 +103,7 @@ export default function AssistantMessage({ message }: { message: Message }) {
             </div>
           ) : (
             <div className="prose prose-sm prose-invert max-w-none text-text leading-relaxed">
-              <ReactMarkdown
-                components={{
-                  code({ node: _node, className, children, ...props }) {
-                    const match = /language-(\w+)/.exec(className || '')
-                    const isBlock = match !== null
-                    return isBlock ? (
-                      <SyntaxHighlighter
-                        style={oneDark}
-                        language={match[1]}
-                        PreTag="div"
-                        customStyle={{ borderRadius: '6px', fontSize: '13px', margin: '8px 0' }}
-                      >
-                        {String(children).replace(/\n$/, '')}
-                      </SyntaxHighlighter>
-                    ) : (
-                      <code
-                        className="bg-surface-elevated px-1.5 py-0.5 rounded text-xs font-mono"
-                        {...props}
-                      >
-                        {children}
-                      </code>
-                    )
-                  },
-                }}
-              >
-                {message.content}
-              </ReactMarkdown>
+              <ReactMarkdown components={MARKDOWN}>{message.content}</ReactMarkdown>
             </div>
           )}
         </div>
@@ -119,4 +119,4 @@ export default function AssistantMessage({ message }: { message: Message }) {
       </div>
     </div>
   )
-}
+})

@@ -35,3 +35,11 @@ it('offers no save while the reply is still being written', () => {
   expect(screen.queryByRole('button', { name: /learnings/ })).toBeNull()
   expect(screen.getByRole('button', { name: 'Copy message' })).toBeTruthy()
 })
+
+it('keeps the code already on screen while a reply streams, instead of rebuilding it on every token', () => {
+  const streaming = (content: string) => <AssistantMessage message={{ ...reply, content, isStreaming: true }} />
+  const { container, rerender } = render(streaming('Run `npm test`'))
+  const code = container.querySelector('code')
+  rerender(streaming('Run `npm test` first'))
+  expect(container.querySelector('code')).toBe(code)
+})

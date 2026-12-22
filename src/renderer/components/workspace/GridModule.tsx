@@ -239,7 +239,7 @@ export default memo(function GridModule({
         }
       }}
     >
-      {/* Before everything else, so the title bar buttons and the content, both positioned, are drawn over them. */}
+      {/* Before everything else, so the content, which is positioned, is drawn over the side and bottom edges. */}
       {RESIZE_HANDLES.map(([handle, sideX, sideY]) => (
         <ResizeHandle key={handle} handle={handle} onResizeStart={(event) => onDragStart(event, moduleId, sideX, sideY)} />
       ))}
@@ -257,7 +257,7 @@ export default memo(function GridModule({
                 data-move
                 onKeyDown={(event) => onDragStart(event, moduleId, 0, 0)}
                 onClick={(event) => onDragStart(event, moduleId, 0, 0)}
-                className="flex min-h-6 min-w-6 max-w-full cursor-move items-center gap-1.5 rounded-sm"
+                className="relative z-20 flex min-h-6 min-w-6 max-w-full cursor-move items-center gap-1.5 rounded-sm"
               >
                 <Move aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-60" />
                 <span className="truncate">{terminalTitle}</span>
@@ -267,7 +267,7 @@ export default memo(function GridModule({
           <span role="status" className="sr-only" />
         </div>
         {arranging && <ArrangeToolbar title={terminalTitle} onKey={onArrangeKey} />}
-        <div className="relative ml-3 flex items-center gap-1">
+        <div className="relative z-20 ml-3 flex items-center gap-1">
           <Tooltip text="Detach module">
             <button
               onClick={() => detachPanel(module.id)}
@@ -409,16 +409,17 @@ const ActionMenuButton = React.forwardRef<HTMLButtonElement, ActionMenuButtonPro
 ActionMenuButton.displayName = 'ActionMenuButton'
 
 /**
- * Edges are 8 px. Top corners are 24 px under the title bar. Bottom corners are 16 px and sit above the content,
- * so they reach past its 8 px inset and cover only the square at the end of its scroll bar. The bottom-right grip always shows.
+ * Edges are 8 px. The top edge and the 24 px top corners sit above the title bar but under its buttons. Bottom corners
+ * are 16 px and sit above the content, so they reach past its 8 px inset and cover only the square at the end of its
+ * scroll bar. The bottom-right grip always shows.
  */
 const HANDLE_CLASS: Record<Handle, string> = {
   left: 'inset-y-6 left-0 w-2 cursor-ew-resize opacity-0',
   right: 'inset-y-6 right-0 w-2 cursor-ew-resize opacity-0',
-  top: 'inset-x-6 top-0 h-2 cursor-ns-resize opacity-0',
+  top: 'z-10 inset-x-6 top-0 h-2 cursor-ns-resize opacity-0',
   bottom: 'inset-x-6 bottom-0 h-2 cursor-ns-resize opacity-0',
-  top_left: 'left-0 top-0 h-6 w-6 cursor-nwse-resize opacity-0',
-  top_right: 'right-0 top-0 h-6 w-6 cursor-nesw-resize opacity-0',
+  top_left: 'z-10 left-0 top-0 h-6 w-6 cursor-nwse-resize opacity-0',
+  top_right: 'z-10 right-0 top-0 h-6 w-6 cursor-nesw-resize opacity-0',
   bottom_left: 'z-10 bottom-0 left-0 h-4 w-4 cursor-nesw-resize opacity-0',
   bottom_right: 'z-10 bottom-0 right-0 h-4 w-4 cursor-nwse-resize rounded-br border-b-2 border-r-2 border-[#8fa1b3]',
 }
