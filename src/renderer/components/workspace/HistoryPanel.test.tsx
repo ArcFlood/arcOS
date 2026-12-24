@@ -150,7 +150,7 @@ it('marks the selected tab with a bar in the accent, not only a colour', () => {
   Object.assign(window, { electron: {} })
   render(<HistoryPanel />)
   fireEvent.click(screen.getByRole('button', { name: 'Routing Logs' }))
-  expect(screen.getByRole('button', { name: 'Routing Logs' }).classList.contains('arcos-tab-active')).toBe(true)
-  const rule = readFileSync('src/renderer/index.css', 'utf8').match(/\.arcos-tab-active \{([^}]*)\}/)![1]
-  expect(rule).toMatch(/box-shadow:[^;]*inset 0 -2px 0 var\(--arcos-accent/)
+  expect(screen.getByRole('button', { name: 'Routing Logs' }).classList.contains('arcrelay-tab-active')).toBe(true)
+  const rule = readFileSync('src/renderer/index.css', 'utf8').match(/\.arcrelay-tab-active \{([^}]*)\}/)![1]
+  expect(rule).toMatch(/box-shadow:[^;]*inset 0 -2px 0 var\(--arcrelay-accent/)
 })

@@ -1,6 +1,6 @@
 const noWindowBreakpoints = {
   selector: ":matches(Literal[value=/(^|[\\s:])(sm|md|lg|xl|2xl):\\S/], TemplateElement[value.raw=/(^|[\\s:])(sm|md|lg|xl|2xl):\\S/])",
-  message: 'Panels can be narrow in a wide window, so window breakpoints break them. Use arcos-fit-grid or flex-wrap.',
+  message: 'Panels can be narrow in a wide window, so window breakpoints break them. Use arcrelay-fit-grid or flex-wrap.',
 }
 const iconsFromOneFile = { name: 'lucide-react', message: 'Export the icon from components/visual/icons.ts and import it from there.' }
 const noTitleAttribute = {

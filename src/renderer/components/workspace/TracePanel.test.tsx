@@ -93,7 +93,7 @@ it('says the feed is empty in words', () => {
 it('defines current phase and lifecycle in one info button', () => {
   render(<TracePanel />)
   const about = screen.getByRole('button', { name: 'About the phase' }).getAttribute('aria-description')
-  expect(about).toMatch(/Current phase: the stage ARCOS believes the active request is in/)
+  expect(about).toMatch(/Current phase: the stage arcRelay believes the active request is in/)
   expect(about).toMatch(/Lifecycle: the current state/)
 })
 

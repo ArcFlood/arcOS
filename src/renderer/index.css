@@ -4,109 +4,109 @@
 
 @layer base {
   :root {
-    --arcos-bg-0: #0f1114;
-    --arcos-bg-1: #15191e;
-    --arcos-bg-2: #1b2128;
-    --arcos-bg-3: #232a33;
-    --arcos-bg-4: #2c3440;
-    --arcos-line: #313944;
-    --arcos-line-strong: #46515e;
-    --arcos-text: #e6edf5;
-    --arcos-text-muted: #93a0ad;
-    --arcos-accent: #8fa1b3;
-    --arcos-accent-strong: #b7c4d0;
-    --arcos-accent-secondary: #d4a25a;
-    --arcos-success: #61c08c;
-    --arcos-warning: #d4a25a;
-    --arcos-danger: #d77a7d;
-    --arcos-busy: #7fb4e6;
-    --arcos-font-sans: 'IBM Plex Sans', 'Avenir Next', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
+    --arcrelay-bg-0: #0f1114;
+    --arcrelay-bg-1: #15191e;
+    --arcrelay-bg-2: #1b2128;
+    --arcrelay-bg-3: #232a33;
+    --arcrelay-bg-4: #2c3440;
+    --arcrelay-line: #313944;
+    --arcrelay-line-strong: #46515e;
+    --arcrelay-text: #e6edf5;
+    --arcrelay-text-muted: #93a0ad;
+    --arcrelay-accent: #8fa1b3;
+    --arcrelay-accent-strong: #b7c4d0;
+    --arcrelay-accent-secondary: #d4a25a;
+    --arcrelay-success: #61c08c;
+    --arcrelay-warning: #d4a25a;
+    --arcrelay-danger: #d77a7d;
+    --arcrelay-busy: #7fb4e6;
+    --arcrelay-font-sans: 'IBM Plex Sans', 'Avenir Next', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
   :root[data-theme='star-wars'] {
-    --arcos-bg-0: #0f0d09;
-    --arcos-bg-1: #18130c;
-    --arcos-bg-2: #21190f;
-    --arcos-bg-3: #2d2213;
-    --arcos-bg-4: #43331b;
-    --arcos-line: #4f3c1f;
-    --arcos-line-strong: #6b5125;
-    --arcos-text-muted: #c8b48f;
+    --arcrelay-bg-0: #0f0d09;
+    --arcrelay-bg-1: #18130c;
+    --arcrelay-bg-2: #21190f;
+    --arcrelay-bg-3: #2d2213;
+    --arcrelay-bg-4: #43331b;
+    --arcrelay-line: #4f3c1f;
+    --arcrelay-line-strong: #6b5125;
+    --arcrelay-text-muted: #c8b48f;
   }
 
   :root[data-theme='lord-of-the-rings'] {
-    --arcos-bg-0: #10130f;
-    --arcos-bg-1: #161c17;
-    --arcos-bg-2: #1d251d;
-    --arcos-bg-3: #283328;
-    --arcos-bg-4: #334133;
-    --arcos-line: #425141;
-    --arcos-line-strong: #566856;
-    --arcos-text-muted: #aeb59a;
-    --arcos-danger: #de8487;
+    --arcrelay-bg-0: #10130f;
+    --arcrelay-bg-1: #161c17;
+    --arcrelay-bg-2: #1d251d;
+    --arcrelay-bg-3: #283328;
+    --arcrelay-bg-4: #334133;
+    --arcrelay-line: #425141;
+    --arcrelay-line-strong: #566856;
+    --arcrelay-text-muted: #aeb59a;
+    --arcrelay-danger: #de8487;
   }
 
   :root[data-theme='matrix'] {
-    --arcos-bg-0: #090d0a;
-    --arcos-bg-1: #0d1510;
-    --arcos-bg-2: #111d15;
-    --arcos-bg-3: #15271c;
-    --arcos-bg-4: #1d3426;
-    --arcos-line: #1e5632;
-    --arcos-line-strong: #2a7442;
-    --arcos-text-muted: #7ec58a;
+    --arcrelay-bg-0: #090d0a;
+    --arcrelay-bg-1: #0d1510;
+    --arcrelay-bg-2: #111d15;
+    --arcrelay-bg-3: #15271c;
+    --arcrelay-bg-4: #1d3426;
+    --arcrelay-line: #1e5632;
+    --arcrelay-line-strong: #2a7442;
+    --arcrelay-text-muted: #7ec58a;
   }
 
   :root[data-theme='deep-sea'] {
-    --arcos-bg-0: #071015;
-    --arcos-bg-1: #0a1820;
-    --arcos-bg-2: #102431;
-    --arcos-bg-3: #163343;
-    --arcos-bg-4: #20485c;
-    --arcos-line: #2b6072;
-    --arcos-line-strong: #3a7d91;
-    --arcos-text-muted: #9fc5cd;
-    --arcos-success: #59c7a5;
-    --arcos-danger: #e37d71;
+    --arcrelay-bg-0: #071015;
+    --arcrelay-bg-1: #0a1820;
+    --arcrelay-bg-2: #102431;
+    --arcrelay-bg-3: #163343;
+    --arcrelay-bg-4: #20485c;
+    --arcrelay-line: #2b6072;
+    --arcrelay-line-strong: #3a7d91;
+    --arcrelay-text-muted: #9fc5cd;
+    --arcrelay-success: #59c7a5;
+    --arcrelay-danger: #e37d71;
   }
 
   :root[data-theme='solar-forge'] {
-    --arcos-bg-0: #150f0a;
-    --arcos-bg-1: #21160d;
-    --arcos-bg-2: #2c1e12;
-    --arcos-bg-3: #3d2a18;
-    --arcos-bg-4: #50391f;
-    --arcos-line: #6a4b29;
-    --arcos-line-strong: #8b6336;
-    --arcos-text-muted: #d1b487;
-    --arcos-success: #8fc36a;
-    --arcos-danger: #e37a5c;
+    --arcrelay-bg-0: #150f0a;
+    --arcrelay-bg-1: #21160d;
+    --arcrelay-bg-2: #2c1e12;
+    --arcrelay-bg-3: #3d2a18;
+    --arcrelay-bg-4: #50391f;
+    --arcrelay-line: #6a4b29;
+    --arcrelay-line-strong: #8b6336;
+    --arcrelay-text-muted: #d1b487;
+    --arcrelay-success: #8fc36a;
+    --arcrelay-danger: #e37a5c;
   }
 
   :root[data-theme='paper-trail'] {
-    --arcos-bg-0: #18150f;
-    --arcos-bg-1: #221e16;
-    --arcos-bg-2: #2c271d;
-    --arcos-bg-3: #393227;
-    --arcos-bg-4: #4a4031;
-    --arcos-line: #635744;
-    --arcos-line-strong: #817158;
-    --arcos-text-muted: #cabb9b;
-    --arcos-success: #86b870;
-    --arcos-danger: #dc8c7e;
+    --arcrelay-bg-0: #18150f;
+    --arcrelay-bg-1: #221e16;
+    --arcrelay-bg-2: #2c271d;
+    --arcrelay-bg-3: #393227;
+    --arcrelay-bg-4: #4a4031;
+    --arcrelay-line: #635744;
+    --arcrelay-line-strong: #817158;
+    --arcrelay-text-muted: #cabb9b;
+    --arcrelay-success: #86b870;
+    --arcrelay-danger: #dc8c7e;
   }
 
   :root[data-theme='arctic-glass'] {
-    --arcos-bg-0: #0c1116;
-    --arcos-bg-1: #121a22;
-    --arcos-bg-2: #19242e;
-    --arcos-bg-3: #22313e;
-    --arcos-bg-4: #2d4051;
-    --arcos-line: #3d5364;
-    --arcos-line-strong: #547085;
-    --arcos-text-muted: #b3c2cb;
-    --arcos-success: #79c7b6;
-    --arcos-danger: #d78383;
+    --arcrelay-bg-0: #0c1116;
+    --arcrelay-bg-1: #121a22;
+    --arcrelay-bg-2: #19242e;
+    --arcrelay-bg-3: #22313e;
+    --arcrelay-bg-4: #2d4051;
+    --arcrelay-line: #3d5364;
+    --arcrelay-line-strong: #547085;
+    --arcrelay-text-muted: #b3c2cb;
+    --arcrelay-success: #79c7b6;
+    --arcrelay-danger: #d78383;
   }
 
   * { box-sizing: border-box; }
@@ -114,9 +114,9 @@
   body {
     background:
       radial-gradient(circle at top, rgba(159, 177, 194, 0.08), transparent 28%),
-      linear-gradient(180deg, var(--arcos-bg-1) 0%, var(--arcos-bg-0) 100%);
-    color: var(--arcos-text);
-    font-family: var(--arcos-font-sans);
+      linear-gradient(180deg, var(--arcrelay-bg-1) 0%, var(--arcrelay-bg-0) 100%);
+    color: var(--arcrelay-text);
+    font-family: var(--arcrelay-font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     user-select: none;
@@ -125,7 +125,7 @@
   /* Allow text selection in chat messages */
   .selectable { user-select: text; }
   :focus-visible {
-    outline: 2px solid var(--arcos-accent-strong);
+    outline: 2px solid var(--arcrelay-accent-strong);
     outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -145,107 +145,107 @@
 }
 
 @layer components {
-  .arcos-shell {
+  .arcrelay-shell {
     background: linear-gradient(180deg, rgba(20, 24, 29, 0.98) 0%, rgba(16, 19, 24, 0.98) 100%);
   }
-  .arcos-toolbar {
+  .arcrelay-toolbar {
     background:
       linear-gradient(180deg, rgba(39, 46, 56, 0.92) 0%, rgba(29, 35, 43, 0.92) 100%);
-    border-color: var(--arcos-line-strong);
+    border-color: var(--arcrelay-line-strong);
     box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.02);
   }
-  .arcos-panel {
+  .arcrelay-panel {
     background: linear-gradient(180deg, rgba(28, 34, 41, 0.98) 0%, rgba(22, 27, 33, 0.98) 100%);
     border: 0;
     box-shadow: none;
   }
-  .arcos-panel-head {
+  .arcrelay-panel-head {
     background: linear-gradient(180deg, rgba(35, 41, 50, 0.94) 0%, rgba(27, 32, 39, 0.94) 100%);
-    border-color: var(--arcos-line);
+    border-color: var(--arcrelay-line);
   }
-  .arcos-subpanel {
+  .arcrelay-subpanel {
     background: rgba(15, 18, 23, 0.68);
     border: 1px solid rgba(70, 81, 94, 0.58);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02);
   }
-  .arcos-kicker {
-    color: var(--arcos-text-muted);
+  .arcrelay-kicker {
+    color: var(--arcrelay-text-muted);
     font-size: 10px;
     letter-spacing: 0.12em;
     text-transform: uppercase;
   }
   /* Columns follow the panel's width, not the window's. Set --fit to the smallest column. */
-  .arcos-fit-grid {
+  .arcrelay-fit-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--fit, 8.5rem)), 1fr));
   }
-  .arcos-tab {
+  .arcrelay-tab {
     border: 1px solid transparent;
     background: transparent;
-    color: var(--arcos-text-muted);
+    color: var(--arcrelay-text-muted);
   }
-  .arcos-tab:hover {
+  .arcrelay-tab:hover {
     background: rgba(12, 15, 19, 0.55);
-    color: var(--arcos-text);
+    color: var(--arcrelay-text);
   }
-  .arcos-tab-active {
+  .arcrelay-tab-active {
     border-color: rgba(143, 161, 179, 0.2);
     background: linear-gradient(180deg, rgba(17, 20, 24, 0.98) 0%, rgba(11, 14, 17, 0.98) 100%);
-    color: var(--arcos-accent-strong);
+    color: var(--arcrelay-accent-strong);
     /* The bottom bar marks the selected tab by shape, not colour alone (WCAG 1.4.1). */
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), inset 0 -2px 0 var(--arcos-accent-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), inset 0 -2px 0 var(--arcrelay-accent-strong);
   }
-  .arcos-action {
+  .arcrelay-action {
     border: 1px solid rgba(70, 81, 94, 0.7);
     background: linear-gradient(180deg, rgba(21, 25, 31, 0.95) 0%, rgba(15, 18, 23, 0.95) 100%);
-    color: var(--arcos-text-muted);
+    color: var(--arcrelay-text-muted);
   }
-  .arcos-action:hover {
+  .arcrelay-action:hover {
     border-color: rgba(143, 161, 179, 0.35);
-    color: var(--arcos-text);
+    color: var(--arcrelay-text);
   }
-  .arcos-action-primary {
+  .arcrelay-action-primary {
     border: 1px solid rgba(143, 161, 179, 0.45);
     background: linear-gradient(180deg, rgba(88, 101, 116, 0.45) 0%, rgba(58, 68, 79, 0.75) 100%);
     color: #f5f8fb;
   }
-  .arcos-action-primary:hover {
+  .arcrelay-action-primary:hover {
     border-color: rgba(183, 196, 208, 0.55);
     background: linear-gradient(180deg, rgba(105, 119, 135, 0.5) 0%, rgba(67, 78, 91, 0.82) 100%);
   }
-  .arcos-input {
+  .arcrelay-input {
     border: 1px solid rgba(70, 81, 94, 0.78);
     background: linear-gradient(180deg, rgba(13, 16, 20, 0.96) 0%, rgba(17, 20, 24, 0.96) 100%);
-    color: var(--arcos-text);
+    color: var(--arcrelay-text);
   }
-  .arcos-input::placeholder {
-    color: var(--arcos-text-muted);
+  .arcrelay-input::placeholder {
+    color: var(--arcrelay-text-muted);
   }
-  .arcos-input:focus {
+  .arcrelay-input:focus {
     outline: none;
-    border-color: var(--arcos-accent-strong);
+    border-color: var(--arcrelay-accent-strong);
     box-shadow: 0 0 0 1px rgba(143, 161, 179, 0.18);
   }
-  .arcos-badge {
+  .arcrelay-badge {
     border: 1px solid rgba(70, 81, 94, 0.6);
     background: rgba(18, 21, 26, 0.86);
-    color: var(--arcos-text-muted);
+    color: var(--arcrelay-text-muted);
   }
-  .arcos-gridline {
+  .arcrelay-gridline {
     border-color: rgba(70, 81, 94, 0.58);
   }
-  .arcos-select {
+  .arcrelay-select {
     border: 1px solid rgba(70, 81, 94, 0.78);
     background: linear-gradient(180deg, rgba(14, 17, 21, 0.98) 0%, rgba(18, 22, 27, 0.98) 100%);
-    color: var(--arcos-text);
+    color: var(--arcrelay-text);
   }
-  .arcos-select-active {
+  .arcrelay-select-active {
     border-color: rgba(143, 161, 179, 0.4);
     background: linear-gradient(180deg, rgba(28, 34, 42, 0.98) 0%, rgba(20, 25, 31, 0.98) 100%);
-    color: var(--arcos-accent-strong);
+    color: var(--arcrelay-accent-strong);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
   }
-  .arcos-startup-orb {
+  .arcrelay-startup-orb {
     position: relative;
     display: grid;
     place-items: center;
@@ -260,8 +260,8 @@
       0 22px 70px rgba(0, 0, 0, 0.42),
       0 0 44px rgba(143, 161, 179, 0.16);
   }
-  .arcos-startup-orb::before,
-  .arcos-startup-orb::after {
+  .arcrelay-startup-orb::before,
+  .arcrelay-startup-orb::after {
     content: "";
     position: absolute;
     inset: -0.55rem;
@@ -291,7 +291,7 @@
   }
   .btn-danger {
     @apply btn bg-transparent;
-    color: var(--arcos-danger);
+    color: var(--arcrelay-danger);
   }
   .btn-danger:hover {
     background: rgba(211, 109, 112, 0.12);
@@ -300,34 +300,34 @@
     @apply rounded-md px-3 py-2 text-sm transition-colors duration-150;
     border: 1px solid rgba(70, 81, 94, 0.78);
     background: linear-gradient(180deg, rgba(13, 16, 20, 0.96) 0%, rgba(17, 20, 24, 0.96) 100%);
-    color: var(--arcos-text);
+    color: var(--arcrelay-text);
   }
   .input-base::placeholder {
-    color: var(--arcos-text-muted);
+    color: var(--arcrelay-text-muted);
   }
   .input-base:focus {
     outline: none;
-    border-color: var(--arcos-accent-strong);
+    border-color: var(--arcrelay-accent-strong);
     box-shadow: 0 0 0 1px rgba(143, 161, 179, 0.18);
   }
   .card {
     @apply rounded-lg border p-4;
     background: linear-gradient(180deg, rgba(32, 38, 46, 0.98) 0%, rgba(24, 29, 36, 0.98) 100%);
-    border-color: var(--arcos-line);
+    border-color: var(--arcrelay-line);
   }
 
   .hestia-surface {
-    --hestia-canvas: var(--arcos-bg-0);
-    --hestia-surface: var(--arcos-bg-1);
-    --hestia-highlight: var(--arcos-bg-2);
-    --hestia-border: var(--arcos-line);
-    --hestia-border-bright: var(--arcos-line-strong);
-    --hestia-brand: var(--arcos-success);
+    --hestia-canvas: var(--arcrelay-bg-0);
+    --hestia-surface: var(--arcrelay-bg-1);
+    --hestia-highlight: var(--arcrelay-bg-2);
+    --hestia-border: var(--arcrelay-line);
+    --hestia-border-bright: var(--arcrelay-line-strong);
+    --hestia-brand: var(--arcrelay-success);
     --hestia-gap: 0px;
     --hestia-radius: 0px;
-    background: var(--arcos-bg-0);
-    color: var(--arcos-text);
-    font-family: var(--arcos-font-sans);
+    background: var(--arcrelay-bg-0);
+    color: var(--arcrelay-text);
+    font-family: var(--arcrelay-font-sans);
   }
 
   .hestia-header {
@@ -351,7 +351,7 @@
     border: 1px solid var(--hestia-border);
     border-radius: var(--hestia-radius);
     background: var(--hestia-surface);
-    color: var(--arcos-text);
+    color: var(--arcrelay-text);
     padding: 0.55rem;
     min-width: 0;
     min-height: 0;
@@ -434,9 +434,9 @@
     box-shadow: 0 0 16px currentColor;
   }
 
-  .hestia-node-ok { color: var(--arcos-success); background: var(--arcos-success); }
-  .hestia-node-warn { color: var(--arcos-warning); background: var(--arcos-warning); }
-  .hestia-node-error { color: var(--arcos-danger); background: var(--arcos-danger); }
+  .hestia-node-ok { color: var(--arcrelay-success); background: var(--arcrelay-success); }
+  .hestia-node-warn { color: var(--arcrelay-warning); background: var(--arcrelay-warning); }
+  .hestia-node-error { color: var(--arcrelay-danger); background: var(--arcrelay-danger); }
 
   @media (max-width: 900px) {
     .hestia-grid {

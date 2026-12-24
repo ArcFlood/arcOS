@@ -15,12 +15,12 @@ const renamePageTo = (name: string) => {
   fireEvent.change(screen.getByRole('textbox', { name: 'Page name' }), { target: { value: name } })
 }
 
-it('gives the app its one top-level heading, ARCOS', () => {
+it('gives the app its one top-level heading, arcRelay', () => {
   render(<WorkspaceTopBar onOpenSettings={() => {}} />)
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('ARCOS')
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('arcRelay')
 })
 
-it('keeps the tagline as the tooltip of the ARCOS heading, reachable by keyboard', () => {
+it('keeps the tagline as the tooltip of the arcRelay heading, reachable by keyboard', () => {
   render(<WorkspaceTopBar onOpenSettings={() => {}} />)
   const heading = screen.getByRole('heading', { level: 1 })
   expect(heading.getAttribute('aria-description')).toBe('Personal AI Infrastructure')
@@ -56,7 +56,7 @@ it('has no Rows or Columns steppers, because the grid no longer has a fixed size
 
 describe('asking before replacing the page', () => {
   const kept = { id: 'keep', panelId: 'tools' as const, x: 0, y: 0, w: 6, h: 11 }
-  const file = { label: 'Theirs', version: 2, product: 'ARCOS', layout: { modules: [{ ...kept, id: 'new', panelId: 'routing' }] } }
+  const file = { label: 'Theirs', version: 2, product: 'arcRelay', layout: { modules: [{ ...kept, id: 'new', panelId: 'routing' }] } }
   const openLayouts = (answer: boolean) => {
     Object.assign(window, { electron: { layoutImport: async () => ({ success: true, payload: file }) } })
     useWorkspaceStore.setState({ layout: { modules: [kept] }, savedLayouts: [{ id: 'lab', label: 'Lab', createdAt: 0, layout: { modules: [{ ...kept, id: 'lab-1', panelId: 'hestia' }] } }] })

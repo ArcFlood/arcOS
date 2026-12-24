@@ -1,6 +1,6 @@
-# ARCOS Architecture Review & Hardening Backlog
+# arcRelay Architecture Review & Hardening Backlog
 
-**Source:** [Architecture Evaluation — ARCOS (#1)](https://github.com/ArcFlood/arcOS/issues/1)
+**Source:** [Architecture Evaluation — arcRelay (#1)](https://github.com/ArcFlood/arcOS/issues/1)
 **Issue opened:** 2026-06-19
 **Full reconciliation against code:** 2026-06-23
 **Partial update:** 2026-12-20 (C1 to C4, vault write timing and `shell: true` only)
@@ -16,7 +16,7 @@ current source so the backlog reflects reality, not just the original report.
 
 ## Architectural assessment
 
-ARCOS is a local-first Electron PAI control surface. There are five sequential
+arcRelay is a local-first Electron PAI control surface. There are five sequential
 stages between user input and model output, plus async-capable subsystems
 (memory, voice, telemetry). Single operator. Stated failure policy:
 **degraded-with-warning**.
@@ -63,7 +63,7 @@ stages between user input and model output, plus async-capable subsystems
 
 | Stage down | Behavior |
 |---|---|
-| **OpenClaw** | Skip live analysis, warn, continue to Fabric. ARCOS still loads workspace context files. `chainPath → degraded-fallback`. |
+| **OpenClaw** | Skip live analysis, warn, continue to Fabric. arcRelay still loads workspace context files. `chainPath → degraded-fallback`. |
 | **Fabric** | Skip pattern routing, warn, send composed prompt direct. `chainPath → openclaw-only` or `degraded-fallback`. |
 | **Response Composer** | Pass raw model output, flag "uncomposed". |
 | **ARC-Memory** | Queue/skip the write, never block the response (the write runs after each successful answer). |
@@ -93,14 +93,14 @@ current source on 2026-06-23, unless the status gives a later date.
 | **C10** | The renderer can change its own permission policy through `db:settings:set` | Medium, if the renderer is compromised | `ipc/databaseIpc.ts` | **Fixed 2026-12-20** |
 | **C11** | Permanent deletes, Discord settings and sending, Run Audit and automatic records ignored the permission policy | Medium, if the renderer is compromised | `ipc/databaseIpc.ts`, `ipc/discordIpc.ts`, `ipc/auditIpc.ts`, `ipc/hookIpc.ts`, `ipc/pluginIpc.ts`, `ipc/logRoutingIpc.ts`, `discord/discordGateway.ts` | **Fixed 2026-12-20** |
 | **C12** | Permission dialogs name the action but not its content (Discord message text, chat title, settings change), so a compromised renderer can swap the content behind an approval | Medium, if the renderer is compromised | `permissions/policy.ts`, `ipc/discordIpc.ts`, `ipc/databaseIpc.ts`, `bugReport.ts` | **Fixed 2026-12-20** |
-| **C13** | `hook:emit` accepts any object shape and shows it in every window; `discord:connect` has no policy check; `arcos.log` is never rotated | Low | `ipc/hookIpc.ts`, `ipc/discordIpc.ts`, `logger.ts` | **Fixed 2026-12-22** |
+| **C13** | `hook:emit` accepts any object shape and shows it in every window; `discord:connect` has no policy check; `arcrelay.log` is never rotated | Low | `ipc/hookIpc.ts`, `ipc/discordIpc.ts`, `logger.ts` | **Fixed 2026-12-22** |
 
 ### Details
 
 **C13 — Hook events, Discord connect and log size (fixed).** Nothing in the renderer ever sent
 `hook:emit`, so the channel is gone: only the main process (watchdog and plugin records) creates
-hook events. `discord:connect` follows the policy like the other Discord actions. `arcos.log`
-moves to `arcos.log.1` at 5 MB, and one previous file is kept. Rotation and Clear both keep the
+hook events. `discord:connect` follows the policy like the other Discord actions. `arcrelay.log`
+moves to `arcrelay.log.1` at 5 MB, and one previous file is kept. Rotation and Clear both keep the
 main process's `trust_gate` lines, so renderer entries cannot push them out.
 
 **C12 — Approval dialogs show the content (fixed).** In ask mode, `enforceWritePermission` and

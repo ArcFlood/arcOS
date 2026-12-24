@@ -115,7 +115,7 @@ export default function HealthStrip({ onOpenSettings }: { onOpenSettings: () => 
                   <IconButton
                     icon={RefreshCw}
                     label="Check now"
-                    tooltip="Check all services now. ARCOS also checks every 30 seconds."
+                    tooltip="Check all services now. arcRelay also checks every 30 seconds."
                     disabledReason={checking ? 'Already checking' : undefined}
                     onClick={() => void checkNow()}
                   />

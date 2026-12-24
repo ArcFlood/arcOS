@@ -22,7 +22,7 @@ it.each([
   [null, 'Not checked yet'],
   [true, 'Key saved, not tested'],
   [false, 'No API key saved'],
-])('says what ARCOS knows about the key when it is %s', (hasApiKey, text) => {
+])('says what arcRelay knows about the key when it is %s', (hasApiKey, text) => {
   useSettingsStore.setState({ hasApiKey })
   render(<ApiKeyInput />)
   expect(screen.getByText(text)).toBeTruthy()

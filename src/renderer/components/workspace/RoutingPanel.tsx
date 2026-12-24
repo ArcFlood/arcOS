@@ -18,7 +18,7 @@ type RoutingEntry = Awaited<ReturnType<Window['electron']['routingGetEntries']>>
 
 const CONNECTIONS = { claude: 'Claude', ollama: 'Ollama', voice: 'ElevenLabs' } as const
 
-const SORTS_PROMPTS = 'ARCOS sorts each prompt as General or Coding, then sends it to the installed Ollama model chosen here.'
+const SORTS_PROMPTS = 'arcRelay sorts each prompt as General or Coding, then sends it to the installed Ollama model chosen here.'
 const TASK_AREAS: Array<{ id: TaskArea; label: string; description: string }> = [
   { id: 'general', label: 'General', description: `${SORTS_PROMPTS} General: broad chat, planning and light analysis.` },
   { id: 'coding', label: 'Coding', description: `${SORTS_PROMPTS} Coding: code, debugging, refactors and stack traces.` },
@@ -67,10 +67,10 @@ export default function RoutingPanel() {
         <div className="min-w-0 flex-1">
           <RequestFlow steps={latestFlowSteps(traceEntries.filter((entry) => !activeConversation || !entry.conversationId || entry.conversationId === activeConversation.id))} />
         </div>
-        <IconButton icon={Info} label="About the request path" tooltip="Chain path: the route the latest request took through ARCOS." />
+        <IconButton icon={Info} label="About the request path" tooltip="Chain path: the route the latest request took through arcRelay." />
       </div>
 
-      <div className="arcos-fit-grid gap-3 [--fit:12rem]">
+      <div className="arcrelay-fit-grid gap-3 [--fit:12rem]">
         <Tooltip text={`Exact: ${formatCurrencyExact(monthSpend)}`}>
           <div role="group" aria-label="30-day spend" tabIndex={0} className="min-w-0">
             <Gauge label="30-day spend" value={monthSpend} limit={settings.monthlyBudgetLimit} format={formatCurrency} />
@@ -98,7 +98,7 @@ export default function RoutingPanel() {
         })}
       </ul>
 
-      <div className="arcos-fit-grid gap-2 [--fit:11rem]">
+      <div className="arcrelay-fit-grid gap-2 [--fit:11rem]">
         {TASK_AREAS.map(({ id, label, description }) => (
           <label key={id} className="flex min-w-0 flex-col gap-1 text-xs text-text-muted">
             {label}
@@ -131,7 +131,7 @@ export default function RoutingPanel() {
         {entries?.length === 0 && !loadError && <p className="text-xs text-text-muted">None yet</p>}
         <ul className="space-y-1.5">
           {(entries ?? []).slice(0, 8).map((entry, index) => (
-            <li key={`${entry.timestamp}-${index}`} className="arcos-subpanel min-w-0 rounded-lg px-2.5 py-2 text-xs">
+            <li key={`${entry.timestamp}-${index}`} className="arcrelay-subpanel min-w-0 rounded-lg px-2.5 py-2 text-xs">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <Tooltip text={[entry.reason.replace(/\.$/, ''), entry.estimatedCost !== undefined && `Estimated cost: $${entry.estimatedCost}`].filter(Boolean).join('. ')}>
                   <span tabIndex={0} className="rounded font-medium text-text">{entry.chosenTier}</span>

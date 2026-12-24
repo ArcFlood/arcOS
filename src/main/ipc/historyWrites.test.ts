@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The history folders are under the home folder, so use a temporary one. Set before the modules load.
 const home = vi.hoisted(() => {
-  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcos-writes-`)
+  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcrelay-writes-`)
   process.env.HOME = dir
   return dir
 })
@@ -49,7 +49,7 @@ const csvFile = path.join(hub, 'history', 'spending', '2026-12_spending.csv')
 
 function filesUnder(dir: string): string[] {
   return fs.readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name !== 'arcos.log')
+    .filter((entry) => entry.isFile() && entry.name !== 'arcrelay.log')
     .map((entry) => path.join(entry.parentPath, entry.name))
 }
 

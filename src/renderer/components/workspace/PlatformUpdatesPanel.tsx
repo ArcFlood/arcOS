@@ -7,7 +7,7 @@ import Tooltip from '../visual/Tooltip'
 type PlatformUpdateCheck = NonNullable<Awaited<ReturnType<NonNullable<Window['electron']['platformUpdatesCheck']>>>>
 type PlatformUpdateTarget = PlatformUpdateCheck['targets'][number]
 
-/** ARCOS only finds what is installed; it never compares it with the latest release, so "ok" is never drawn as working. */
+/** arcRelay only finds what is installed; it never compares it with the latest release, so "ok" is never drawn as working. */
 const INSTALLED = 'Installed, not compared with the latest version'
 // "ok" without installed should not happen; it reads as not checked rather than as working.
 const MARKS: Record<PlatformUpdateTarget['status'], StatusState> = { ok: 'unknown', warning: 'warning', error: 'failed', unknown: 'unknown' }
@@ -49,7 +49,7 @@ export default function PlatformUpdatesPanel() {
     <section className="rounded-xl border border-border bg-[#12161b] p-3">
       <span role="status" className={copied.failed ? 'mb-2 block text-xs text-danger' : 'sr-only'}>{copied.text}</span>
       <div className="flex items-center justify-between gap-3">
-        <p className="arcos-kicker">Platform Updates</p>
+        <p className="arcrelay-kicker">Platform Updates</p>
         <IconButton
           icon={RefreshCw}
           label="Check platform updates"
@@ -94,7 +94,7 @@ export default function PlatformUpdatesPanel() {
         })}
       </ul>
 
-      <p className="mt-2 text-xs text-text-muted">Check only: ARCOS never runs update commands.</p>
+      <p className="mt-2 text-xs text-text-muted">Check only: arcRelay never runs update commands.</p>
     </section>
   )
 }

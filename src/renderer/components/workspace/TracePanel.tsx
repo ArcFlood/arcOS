@@ -17,7 +17,7 @@ const VERBOSITY: Array<{ value: Verbosity; label: string; description: string }>
   { value: 'minimal', label: 'Minimal', description: 'Successes, warnings and errors only' },
   { value: 'standard', label: 'Standard', description: 'Useful checkpoints, less chat noise' },
   { value: 'detailed', label: 'Detailed', description: 'Adds service and orchestration activity' },
-  { value: 'debug', label: 'Debug', description: 'Every entry ARCOS keeps in memory' },
+  { value: 'debug', label: 'Debug', description: 'Every entry arcRelay keeps in memory' },
 ]
 
 /** Info has no mark: it reports, it does not judge. */
@@ -49,7 +49,7 @@ export default function TracePanel() {
         <div role="radiogroup" aria-label="Feed detail" className="inline-flex flex-wrap rounded-md border border-border text-xs">
           {VERBOSITY.map(({ value, label, description }) => (
             <Tooltip key={value} text={description}>
-              <label className={`cursor-pointer px-2 py-1 focus-within:outline focus-within:outline-2 focus-within:outline-accent ${verbosity === value ? 'arcos-tab-active text-text' : 'text-text-muted'}`}>
+              <label className={`cursor-pointer px-2 py-1 focus-within:outline focus-within:outline-2 focus-within:outline-accent ${verbosity === value ? 'arcrelay-tab-active text-text' : 'text-text-muted'}`}>
                 <input type="radio" name="trace-verbosity" value={value} checked={verbosity === value} onChange={() => setVerbosity(value)} aria-description={description} className="sr-only" />
                 {label}
               </label>
@@ -73,7 +73,7 @@ export default function TracePanel() {
         <IconButton
           icon={Info}
           label="About the phase"
-          tooltip="Current phase: the stage ARCOS believes the active request is in. Lifecycle: the current state, such as idle, routing, tool running, model dispatch, completed or degraded."
+          tooltip="Current phase: the stage arcRelay believes the active request is in. Lifecycle: the current state, such as idle, routing, tool running, model dispatch, completed or degraded."
         />
         {summary.degradedMode && (
           <span className="inline-flex items-center gap-1 text-text"><StatusMark state="warning" label="" />Degraded</span>
@@ -144,7 +144,7 @@ function TimelineEntry({ entry }: { entry: TraceEntry }) {
                 const title = WORKSPACE_PANELS.find((panel) => panel.id === panelId)?.title ?? panelId
                 return (
                   <Tooltip key={panelId} text={`Open ${title}`}>
-                    <button type="button" onClick={() => showPanel(panelId)} className="arcos-action rounded px-1.5 py-0.5 text-[11px]">{title}</button>
+                    <button type="button" onClick={() => showPanel(panelId)} className="arcrelay-action rounded px-1.5 py-0.5 text-[11px]">{title}</button>
                   </Tooltip>
                 )
               })}

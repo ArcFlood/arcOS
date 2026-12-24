@@ -13,7 +13,7 @@ it.each([
   [{ key: 'f', code: 'KeyF', metaKey: true, ctrlKey: true }, '⌘F is already used by Full screen'],
   [{ key: 'ArrowUp', shiftKey: true }, '⇧↑ is already used by Resize while arranging'],
   [{ key: 'c', metaKey: true }, '⌘C is already used by Copy'],
-])('refuses a module shortcut ARCOS already uses, and says which', (press, message) => {
+])('refuses a module shortcut arcRelay already uses, and says which', (press, message) => {
   render(<SettingsPanel />)
   fireEvent.keyDown(field(), press)
   expect(field().value).toBe('None')
@@ -185,10 +185,10 @@ describe('Task 37', () => {
     expect(row.textContent).toContain('then')
   })
 
-  it('draws every voice mark as not checked while ARCOS is still asking', () => {
+  it('draws every voice mark as not checked while arcRelay is still asking', () => {
     render(<SettingsPanel />)
     fireEvent.click(screen.getByRole('button', { name: 'Connections' }))
-    for (const name of ['ARCOS Playback', 'Legacy Voice Server', 'API Key']) {
+    for (const name of ['arcRelay Playback', 'Legacy Voice Server', 'API Key']) {
       const marks = [...screen.getByText(name).parentElement!.querySelectorAll('[role="img"]')]
       expect(marks.map((mark) => mark.getAttribute('aria-label'))).toEqual(['Not checked'])
     }

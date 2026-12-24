@@ -10,7 +10,7 @@ import { Download } from '../visual/icons'
 import StatusMark from '../visual/StatusMark'
 import Tooltip from '../visual/Tooltip'
 
-const ARCOS_TOTAL_APP_SECONDS_KEY = 'arcos-total-app-seconds'
+const ARCRELAY_TOTAL_APP_SECONDS_KEY = 'arcos-total-app-seconds'
 
 function formatDuration(totalSeconds: number): string {
   if (totalSeconds <= 0) return '0m'
@@ -36,7 +36,7 @@ export default function AnalyticsPanel() {
 
   useEffect(() => {
     const load = () => {
-      setTotalAppSeconds(Number.parseInt(localStorage.getItem(ARCOS_TOTAL_APP_SECONDS_KEY) ?? '0', 10) || 0)
+      setTotalAppSeconds(Number.parseInt(localStorage.getItem(ARCRELAY_TOTAL_APP_SECONDS_KEY) ?? '0', 10) || 0)
     }
     load()
     const interval = window.setInterval(load, 15_000)
@@ -101,7 +101,7 @@ export default function AnalyticsPanel() {
         </div>
       )}
 
-      <div className="arcos-fit-grid gap-3 [--fit:10rem]">
+      <div className="arcrelay-fit-grid gap-3 [--fit:10rem]">
         <Spend label="Today" amount={summary.today}>
           <Figure label="Today" value={formatCurrency(summary.today)} />
         </Spend>
@@ -135,13 +135,13 @@ export default function AnalyticsPanel() {
         </Spend>
       </div>
 
-      <div className="arcos-fit-grid gap-3 [--fit:7rem]">
+      <div className="arcrelay-fit-grid gap-3 [--fit:7rem]">
         <MetricCard label="Conversations" value={String(conversations.length)} />
         <MetricCard label="Messages" value={String(totalMessages)} />
         <MetricCard label="Paid messages" value={String(paidMessages)} />
       </div>
 
-      <div className="arcos-fit-grid gap-3 [--fit:7rem]">
+      <div className="arcrelay-fit-grid gap-3 [--fit:7rem]">
         <MetricCard label="Fabric skills" value={String(fabricSkillsUsed)} />
         <MetricCard label="Time in app" value={formatDuration(totalAppSeconds)} />
         <MetricCard label="Local runs" value={String(localMessages)} />

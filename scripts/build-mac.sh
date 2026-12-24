@@ -1,7 +1,7 @@
 #!/bin/bash
-# ── ARCOS — Mac build script ────────────────────────────────────────────
-# Run from the arcos folder:  bash scripts/build-mac.sh
-# Produces: release/ARCOS-1.0.3-arm64.dmg  (opens in Finder when done)
+# ── arcRelay — Mac build script ────────────────────────────────────────────
+# Run from the arcrelay folder:  bash scripts/build-mac.sh
+# Produces: release/arcRelay-<version>-arm64.dmg  (opens in Finder when done)
 # ─────────────────────────────────────────────────────────────────────────────
 set -e
 
@@ -11,15 +11,15 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 echo ""
 echo "╔══════════════════════════════════════╗"
-echo "║      ARCOS — Build for Mac      ║"
+echo "║       arcRelay — Build for Mac       ║"
 echo "╚══════════════════════════════════════╝"
 echo "  Project: $PROJECT_DIR"
 echo ""
 
 # ── Space-in-path workaround ─────────────────────────────────────────────────
 # node-gyp (used to compile better-sqlite3) breaks if the project path
-# contains spaces. Create a temporary symlink at ~/arcos-build to dodge it.
-BUILD_DIR="$HOME/arcos-build"
+# contains spaces. Create a temporary symlink at ~/arcrelay-build to dodge it.
+BUILD_DIR="$HOME/arcrelay-build"
 
 if [[ "$PROJECT_DIR" == *" "* ]]; then
   echo "→ Path contains spaces — creating symlink at $BUILD_DIR"
@@ -67,7 +67,7 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac
 
 # ── Ad-hoc re-sign (fixes any residual Team ID mismatch on unsigned builds) ──
 # Ensures dyld accepts the bundle locally without an Apple Developer certificate.
-APP_BUNDLE="$PROJECT_DIR/release/mac-arm64/ARCOS.app"
+APP_BUNDLE="$PROJECT_DIR/release/mac-arm64/arcRelay.app"
 if [ -d "$APP_BUNDLE" ]; then
   echo ""
   echo "→ Ad-hoc signing bundle (removes Team ID mismatch)..."

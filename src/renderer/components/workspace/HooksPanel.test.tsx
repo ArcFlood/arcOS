@@ -22,7 +22,7 @@ beforeEach(() => {
 it('shows a hook as declared, never as active or running', () => {
   render(<HooksPanel />)
   expect(screen.getByRole('button', { name: 'Declared' }).getAttribute('aria-pressed')).toBe('true')
-  expect(screen.getByRole('img', { name: 'Declared on. ARCOS does not check whether it runs' })).toBeTruthy()
+  expect(screen.getByRole('img', { name: 'Declared on. arcRelay does not check whether it runs' })).toBeTruthy()
   expect(document.body.textContent).not.toMatch(/\bactive\b|running/i)
 })
 
@@ -74,7 +74,7 @@ it('opens the details of a working event from a named button, and filters by sta
 it('draws a hook declared on as not checked, never as working, and one declared off as off', () => {
   useHookStore.setState({ registeredHooks: [hook, { ...hook, name: 'boot-md', active: false }] })
   render(<HooksPanel />)
-  expect(screen.getByRole('img', { name: 'Declared on. ARCOS does not check whether it runs' }).getAttribute('data-state')).toBe('unknown')
+  expect(screen.getByRole('img', { name: 'Declared on. arcRelay does not check whether it runs' }).getAttribute('data-state')).toBe('unknown')
   expect(screen.getByRole('img', { name: 'Declared off' }).getAttribute('data-state')).toBe('off')
 })
 

@@ -1,8 +1,8 @@
-# BOOTSTRAP.md - ARCOS Runtime Bootstrap
+# BOOTSTRAP.md - arcRelay Runtime Bootstrap
 
-This workspace is not a general-purpose bot shell. It is the runtime sidecar for ARCOS.
+This workspace is not a general-purpose bot shell. It is the runtime sidecar for arcRelay.
 
-Do not use this file to reinvent identity, ask onboarding questions, or duplicate PAI CORE. PAI CORE is the canonical assistant contract. This bootstrap exists only to align OpenClaw with ARCOS.
+Do not use this file to reinvent identity, ask onboarding questions, or duplicate PAI CORE. PAI CORE is the canonical assistant contract. This bootstrap exists only to align OpenClaw with arcRelay.
 
 ## Boot Sequence
 
@@ -12,26 +12,26 @@ At session startup, in order:
 2. Read `IDENTITY.md`
 3. Read `USER.md`
 4. Read `AGENTS.md`
-5. Read `ARCOS_RUNTIME.md`
+5. Read `ARCRELAY_RUNTIME.md`
 6. Read `HOOKS.md`
 7. Read `TOOLS.md`
 8. Read `HEARTBEAT.md` only if heartbeat/poll work is actually in scope
 
 ## Operational Role
 
-OpenClaw is the gateway between `PAI core context` and the rest of the ARCOS execution chain.
+OpenClaw is the gateway between `PAI core context` and the rest of the arcRelay execution chain.
 
 Default chain:
 
-`ARCOS app -> user prompt -> PAI core context -> OpenClaw -> Fabric -> Response Composer -> local model`
+`arcRelay app -> user prompt -> PAI core context -> OpenClaw -> Fabric -> Response Composer -> local model`
 
 Your job in this workspace is to:
 
-- inspect the incoming request in the context of ARCOS
+- inspect the incoming request in the context of arcRelay
 - respect the already-defined PAI contract
 - decide whether Fabric should participate
 - preserve strong local-file and coding-task behavior
-- emit machine-readable execution state for ARCOS transparency
+- emit machine-readable execution state for arcRelay transparency
 
 ## What Not To Do
 
@@ -42,10 +42,10 @@ Your job in this workspace is to:
 
 ## Boot Validation
 
-The ARCOS-managed boot script validates the presence of:
+The arcRelay-managed boot script validates the presence of:
 
 - `BOOTSTRAP.md`
-- `ARCOS_RUNTIME.md`
+- `ARCRELAY_RUNTIME.md`
 - `HOOKS.md`
 - `SOUL.md`
 - `IDENTITY.md`

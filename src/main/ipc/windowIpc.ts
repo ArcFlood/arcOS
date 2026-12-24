@@ -45,7 +45,7 @@ export function registerWindowIpc(ipcMain: IpcMain, deps: WindowIpcDeps): void {
       buttons: ['Save All', 'Archive All', "Don't Save", 'Cancel'],
       defaultId: 0,
       cancelId: 3,
-      title: 'Close ARCOS',
+      title: 'Close arcRelay',
       message: `${params.terminalCount} active terminal thread${params.terminalCount === 1 ? '' : 's'} found.`,
       detail: 'Save keeps threads available locally. Archive writes them to ARC-Memory and Sessions before closing. Don’t Save deletes them.',
     })

@@ -2,7 +2,7 @@ export {}
 
 declare global {
   interface Window {
-    arcos?: {
+    arcrelay?: {
       models: {
         list: Window['electron']['ollamaListModels']
         details: Window['electron']['ollamaListModelDetails']

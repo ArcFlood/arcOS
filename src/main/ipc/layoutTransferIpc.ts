@@ -44,11 +44,11 @@ export function registerLayoutTransferIpc(
   })
 
   ipcMain.handle('layout:export', async (_event, params: LayoutTransferPayload) => {
-    const defaultPath = `${toSafeFileBase(params.label, 'arcos-layout')}.arcos-layout.json`
+    const defaultPath = `${toSafeFileBase(params.label, 'arcrelay-layout')}.arcrelay-layout.json`
 
     const result = await dialog.showSaveDialog({
       defaultPath,
-      filters: [{ name: 'ARCOS Layout', extensions: ['json'] }],
+      filters: [{ name: 'arcRelay Layout', extensions: ['json'] }],
       properties: ['createDirectory'],
     })
 
@@ -66,8 +66,8 @@ export function registerLayoutTransferIpc(
 
   ipcMain.handle('layout:import', async () => {
     const result = await dialog.showOpenDialog({
-      title: 'Import ARCOS Layout',
-      filters: [{ name: 'ARCOS Layout', extensions: ['json'] }],
+      title: 'Import arcRelay Layout',
+      filters: [{ name: 'arcRelay Layout', extensions: ['json'] }],
       properties: ['openFile'],
     })
 

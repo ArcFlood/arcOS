@@ -1,4 +1,4 @@
-# ARCOS — Build Progress
+# arcRelay — Build Progress
 (hi there)
 **Last updated:** 2026-06-23
 **App version:** 2.3.0
@@ -257,7 +257,7 @@
 
 | Task | Status | Notes |
 |------|--------|-------|
-| `memory-service/` Python project | ✅ Done | Copied into arcos repo; managed via `uv` package manager |
+| `memory-service/` Python project | ✅ Done | Copied into arcrelay repo; managed via `uv` package manager |
 | `ingestion/obsidian_reader.py` | ✅ Done | Walks vault, validates `source:` frontmatter, SHA256 hash per file, `ConversationDoc` dataclass |
 | `ingestion/chunker.py` | ✅ Done | Hierarchical: index-0 summary chunk (200 tok) + section chunks (600 tok, 100 overlap); respects speaker boundaries |
 | `ingestion/embedder.py` | ✅ Done | nomic-embed-text via Ollama `/api/embeddings`; batch=50; exponential backoff (3 retries) |
@@ -306,7 +306,7 @@ Implements the intended request path end-to-end with per-stage tracing.
 | OpenClaw context load | ✅ Done | `integrations/openclaw/runtime.ts` reads `~/.openclaw/workspace` (AGENTS/SOUL/MEMORY/HEARTBEAT) |
 | Fabric resolution + execution | ✅ Done | OpenClaw suggestion resolved to an installed pattern, executed via the Fabric CLI |
 | Response Composer stage | ✅ Done | Preserves Fabric output; enforces PAI sections (ANSWER…COMPLETED) |
-| Test bypass (`T` toggle) | ✅ Done | Terminal direct path: `ARCOS → model`, skipping PAI/OpenClaw/Fabric |
+| Test bypass (`T` toggle) | ✅ Done | Terminal direct path: `arcRelay → model`, skipping PAI/OpenClaw/Fabric |
 | Degraded-with-warning | ✅ Done | Each stage emits trace + `degraded` flag instead of hard-failing |
 
 ### P18 — Workspace Grid System ✅ Complete
@@ -376,7 +376,7 @@ fixed. C2 (the `open-path` permission check) is next.
 
 **Prompt Caching** — A.R.C. system prompt sent with `cache_control: { type: 'ephemeral' }`. Anthropic caches for 5 minutes, reducing input token cost by ~90% on subsequent calls.
 
-**Fabric child_process, not REST** — ARCOS runs the `fabric` command directly. The earlier REST calls used addresses that Fabric's server does not have, so they always failed over to the command.
+**Fabric child_process, not REST** — arcRelay runs the `fabric` command directly. The earlier REST calls used addresses that Fabric's server does not have, so they always failed over to the command.
 
 **API Key Isolation (P10)** — The Claude API key is encrypted with Electron `safeStorage` and written to SQLite by main process only (`claude-api-key` setting key). Renderer never holds the raw key — only a `hasApiKey: boolean`. This prevents the key from appearing in renderer memory dumps or transiting IPC on every message.
 
@@ -386,7 +386,7 @@ fixed. C2 (the `open-path` permission check) is next.
 
 **RAG Quality Pipeline (P14)** — Phase 2 adds a 4-step query pipeline: (1) HyDE generates a hypothetical answer and embeds that instead of the raw query — better recall for semantic mismatch queries; (2) cross-encoder reranker (`ms-marco-MiniLM-L-6-v2`) rescores top-20 hits with precise relevance scores; (3) context compressor summarizes lower-ranked chunks with qwen3:14b if the total exceeds 2000 tokens; (4) file watcher auto-indexes vault changes within 5 seconds. All Phase 2 components have graceful fallbacks — if qwen3:14b is unavailable, HyDE and compression degrade silently.
 
-**Vault Write-Back (P15)** — Each conversation is written to the Obsidian vault automatically after every successful answer (`MessageInput.tsx`). The main process reads `VAULT_PATH` from `memory-service/.env`, writes `VAULT_PATH/arcos/YYYY-MM-DD_slug.md` with `source: arcos` frontmatter, and the file watcher auto-indexes it within 5s — closing the full loop: ARCOS → Obsidian vault → ARC-Memory search. The "Open in Obsidian" button in MemoryPanel chunk cards uses the `obsidian://open?vault=...` URI scheme (available via `obsidian_uri` field returned by `/query`).
+**Vault Write-Back (P15)** — Each conversation is written to the Obsidian vault automatically after every successful answer (`MessageInput.tsx`). The main process reads `VAULT_PATH` from `memory-service/.env`, writes `VAULT_PATH/arcos/YYYY-MM-DD_slug.md` with `source: arcos` frontmatter, and the file watcher auto-indexes it within 5s — closing the full loop: arcRelay → Obsidian vault → ARC-Memory search. The "Open in Obsidian" button in MemoryPanel chunk cards uses the `obsidian://open?vault=...` URI scheme (available via `obsidian_uri` field returned by `/query`).
 
 **Modular Main Process (P16)** — `main.ts` is a thin composition root. Each IPC surface is its own `ipc/*` module registered with explicit dependencies (e.g. `getApiKeyFromDb`, `enforceExecutePermission`). This makes the trust boundary auditable: you can read one file to see exactly what a channel does and which permission gate it passes through.
 
@@ -404,7 +404,7 @@ fixed. C2 (the `open-path` permission check) is next.
 > authoritative layout, browse `src/`.
 
 ```
-arcos/
+arcrelay/
 ├── src/main/
 │   ├── main.ts                      ← composition root: wires windows, policy, IPC
 │   ├── ipc/                         ← one module per IPC surface (apiKey, audit, bugReport,
@@ -447,7 +447,7 @@ arcos/
 <summary>Historical file tree (pre-P16, kept for reference)</summary>
 
 ```
-arcos/
+arcrelay/
 ├── memory-service/                      ← ARC-Memory Python project (P13)
 │   ├── pyproject.toml                   ← uv deps: lancedb, fastapi, uvicorn, watchdog
 │   ├── ingestion/
@@ -539,7 +539,7 @@ arcos/
 | Phase 1 — Working Retrieval | 1.0–8.0 | ✅ Complete |
 | Phase 2 — Quality (HyDE, reranker, compressor, watcher) | 9.0–12.0 | ✅ Complete |
 | Phase 2 — Quality Validation | 13.0 | Pending manual testing |
-| Phase 3 — ARCOS Integration | 14.0, 16.0 | ✅ Complete (done as P13) |
+| Phase 3 — arcRelay Integration | 14.0, 16.0 | ✅ Complete (done as P13) |
 | Phase 3 — /memory Slash Command | 15.0 | Deferred — MemoryPanel drawer implemented instead |
 | Phase 4 — Bidirectional | 17.0, 18.0 | ✅ Complete |
 | Phase 4 — Final QA | 19.0 | Pending end-to-end user testing |

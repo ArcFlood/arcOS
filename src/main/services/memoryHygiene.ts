@@ -48,8 +48,8 @@ function normalizeMemoryBody(content: string): string {
     .replace(/^---[\s\S]*?---\s*/m, '')
     .replace(/^# .+$/gm, '')
     .replace(/^\*\*(Source|Model|Date|Tags):\*\*.*$/gm, '')
-    .replace(/^_Saved from ARCOS_$/gm, '')
-    .replace(/^_Generated automatically by ARCOS_$/gm, '')
+    .replace(/^_Saved from (?:ARCOS|arcRelay)_$/gm, '')
+    .replace(/^_Generated automatically by (?:ARCOS|arcRelay)_$/gm, '')
     .replace(/^## Content$/gm, '')
     .replace(/^---$/gm, '')
     .replace(/\s+/g, ' ')
@@ -66,14 +66,14 @@ function isLowValuePrompt(text: string): boolean {
   return /^(test|testing|hello|hi|hey|ok|okay|thanks|thank you|n\/a|none)$/i.test(body)
 }
 
-function extractArcosArchiveUserMessages(content: string): string[] {
+function extractArcRelayArchiveUserMessages(content: string): string[] {
   if (!/^source:\s*arcos$/m.test(content)) return []
   const matches = content.matchAll(/\*\*User:\*\*\s*\n\n([\s\S]*?)(?=\n\n---\n\n\*\*(?:User|Assistant):\*\*|$)/g)
   return Array.from(matches, (match) => match[1]?.trim() ?? '').filter(Boolean)
 }
 
-function arcosArchiveCandidateReason(content: string): string | null {
-  const userMessages = extractArcosArchiveUserMessages(content)
+function arcRelayArchiveCandidateReason(content: string): string | null {
+  const userMessages = extractArcRelayArchiveUserMessages(content)
   if (userMessages.length === 0) return null
   if (userMessages.every(isLowValuePrompt)) {
     return 'Archived conversation only contains low-value test/greeting prompts'
@@ -82,7 +82,7 @@ function arcosArchiveCandidateReason(content: string): string | null {
 }
 
 function memoryCandidateReason(content: string, seenBodies: Set<string>): string | null {
-  const archiveReason = arcosArchiveCandidateReason(content)
+  const archiveReason = arcRelayArchiveCandidateReason(content)
   if (archiveReason) return archiveReason
   const body = normalizeMemoryBody(content)
   if (!body) return 'Empty memory body'

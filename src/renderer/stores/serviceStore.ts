@@ -122,7 +122,7 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
     let error: string | undefined
     try {
       const result = await window.electron.serviceStart(name)
-      error = result.success ? await waitUntilRunning(name, action) : result.error ?? 'ARCOS could not start it.'
+      error = result.success ? await waitUntilRunning(name, action) : result.error ?? 'arcRelay could not start it.'
     } catch (reason) {
       error = String(reason)
     }
@@ -236,7 +236,7 @@ async function checkService(name: ServiceName): Promise<void> {
   })
 }
 
-/** Every service with the state ARCOS may claim for it. */
+/** Every service with the state arcRelay may claim for it. */
 export function useServiceViews(): ServiceView[] {
   const { services, availableOllamaModels, modelListError, monitor, voice } = useServiceStore()
   const claudeKey = useSettingsStore((s) => s.hasApiKey)

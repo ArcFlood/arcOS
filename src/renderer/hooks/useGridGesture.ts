@@ -160,7 +160,7 @@ export function useGridGesture(): { preview: GridPreview | null; start: StartGes
     // A press on the move button of the module being arranged is a click to come, not a drag that cancels the moves.
     if (event.button !== 0 || target.closest('button:not([data-move]), [data-keyboard-menu]') || (active.current === moduleId && target.closest('[data-move]'))) return
     const frame = event.currentTarget.closest<HTMLElement>('[data-grid-module]')
-    const grid = frame?.closest<HTMLElement>('[data-arcos-grid-shell]')
+    const grid = frame?.closest<HTMLElement>('[data-arcrelay-grid-shell]')
     const scroller = grid?.parentElement
     const startLayout = useWorkspaceStore.getState().layout.modules.filter((module) => !module.detached)
     const box = startLayout.find((module) => module.id === moduleId)

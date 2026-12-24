@@ -50,7 +50,7 @@ beforeEach(() => {
     const page = document.querySelector<HTMLElement>('[aria-label="Workspace grid"]')
     const scrolled = page?.scrollTop ?? 0
     if (element === page) return rect(0, -100, 240, 500)
-    if (element.dataset.arcosGridShell) return rect(0, -scrolled, 240, 1000)
+    if (element.dataset.arcrelayGridShell) return rect(0, -scrolled, 240, 1000)
     if (element.tagName === 'HEADER') return rect(0, 0, 0, 20)
     if (!element.dataset.gridModule && !element.dataset.gridOutline) return rect(0, 0, 0, 0)
     const [x, y, w, h] = cells(element)
@@ -236,7 +236,7 @@ it('adds room below the last module during a drag, so a full page can scroll on 
     configurable: true,
     get: () => top,
     set: (value: number) => {
-      const rows = Number(document.querySelector<HTMLElement>('[data-arcos-grid-shell]')!.style.gridTemplateRows.match(/repeat\((\d+)/)![1])
+      const rows = Number(document.querySelector<HTMLElement>('[data-arcrelay-grid-shell]')!.style.gridTemplateRows.match(/repeat\((\d+)/)![1])
       top = Math.max(0, Math.min(value, rows * CELL - 400))
     },
   })

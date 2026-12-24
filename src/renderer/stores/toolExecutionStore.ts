@@ -60,7 +60,7 @@ export const useToolExecutionStore = create<ToolExecutionStore>((set, get) => ({
         source: 'fabric',
         level: 'info',
         title: 'Loaded Fabric patterns',
-        detail: `${patterns.length > 0 ? patterns.length : FALLBACK_PATTERNS.length} patterns available to ARCOS.`,
+        detail: `${patterns.length > 0 ? patterns.length : FALLBACK_PATTERNS.length} patterns available to arcRelay.`,
         stage: 'Fabric',
         relatedPanels: ['tools', 'services'],
         entityLabel: 'fabric',

@@ -68,7 +68,7 @@ describe('automatic recovery follows the permission policy', () => {
     expect(showMessageBoxSync).not.toHaveBeenCalled()
     expect(ollama()).toMatchObject({ state: 'failed', recoveryAttempts: 0 })
     expect(ollama().hint).toMatch(/not allowed in readonly mode/i)
-    expect(ollama().refusal).toMatch(/not allowed in readonly mode\. Start it yourself outside ARCOS\./i)
+    expect(ollama().refusal).toMatch(/not allowed in readonly mode\. Start it yourself outside arcRelay\./i)
   })
 
   it('does not start Ollama or show a dialog in ask mode, and reports that approval is needed', async () => {

@@ -28,7 +28,7 @@ export default function AddModuleMenu({ onPick }: { onPick: (panelId: WorkspaceP
         }}
         aria-label="Search modules"
         placeholder="Search modules"
-        className="arcos-input w-full rounded-md px-2 py-1.5 text-xs"
+        className="arcrelay-input w-full rounded-md px-2 py-1.5 text-xs"
       />
       <ul aria-label="Modules" className="mt-2 space-y-0.5">
         {matches.map((panel) => (

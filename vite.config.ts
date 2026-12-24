@@ -5,7 +5,7 @@ import renderer from 'vite-plugin-electron-renderer'
 
 // Serve only: a build never includes the fake API, whatever mode it runs in.
 const demo: Plugin = {
-  name: 'arcos-demo',
+  name: 'arcrelay-demo',
   apply: 'serve',
   transformIndexHtml: () => [
     { tag: 'script', attrs: { type: 'module', src: '/src/renderer/demo/fakeElectron.ts' } },

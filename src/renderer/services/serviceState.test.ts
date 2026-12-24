@@ -18,7 +18,7 @@ function view(name: string, facts: Partial<ServiceStatus>, rest: Partial<Service
 }
 const checked = (running: boolean | null, rest: Partial<ServiceStatus> = {}) => ({ running, checkedAt: at(20), ...rest })
 
-describe('a service ARCOS checks', () => {
+describe('a service arcRelay checks', () => {
   it.each(['openclaw', 'fabric', 'ollama', 'arc-memory'])('%s is unknown until it is checked', (name) => {
     expect(view(name, {}).state).toBe('unknown')
   })
@@ -92,8 +92,8 @@ describe('the check and the monitor', () => {
   })
 
   it('passes on what the monitor says to do', () => {
-    expect(view('ollama', checked(false), monitor(monitorEntry('ollama', { ...newer, state: 'failed', consecutiveFailures: 4, refusal: 'Not allowed in readonly mode. Start it yourself outside ARCOS.' }))))
-      .toMatchObject({ state: 'off', detail: 'Not running. Not allowed in readonly mode. Start it yourself outside ARCOS.' })
+    expect(view('ollama', checked(false), monitor(monitorEntry('ollama', { ...newer, state: 'failed', consecutiveFailures: 4, refusal: 'Not allowed in readonly mode. Start it yourself outside arcRelay.' }))))
+      .toMatchObject({ state: 'off', detail: 'Not running. Not allowed in readonly mode. Start it yourself outside arcRelay.' })
   })
 
   it('does not show a plain recipe hint on a stopped service', () => {
@@ -106,7 +106,7 @@ describe('the check and the monitor', () => {
     expect(view('ollama', checked(false), monitor(monitorEntry('ollama', { state: 'failed', consecutiveFailures: 4, refusal: 'Not allowed.' }))).detail).toBe('Not running. Not allowed.')
   })
 
-  // Equal timestamps: the check wins, because it is the answer ARCOS asked for itself.
+  // Equal timestamps: the check wins, because it is the answer arcRelay asked for itself.
   it('believes the check when both looked at the same moment', () => {
     const same = { lastChecked: new Date(at(20)).toISOString() }
     expect(view('openclaw', checked(true), monitor(monitorEntry('openclaw', { ...same, state: 'failed', consecutiveFailures: 4 }))).state).toBe('working')

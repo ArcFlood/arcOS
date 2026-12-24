@@ -152,7 +152,7 @@ export default function MemoryWorkspacePanel() {
 
   return (
     <div className="space-y-4 p-4">
-      <section className="arcos-subpanel rounded-xl p-3">
+      <section className="arcrelay-subpanel rounded-xl p-3">
         <div className="flex flex-wrap gap-2">
           <Tooltip text="Search prior sessions, solutions and citations">
             <input
@@ -163,14 +163,14 @@ export default function MemoryWorkspacePanel() {
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => { if (event.key === 'Enter') handleSearch() }}
               placeholder="Search prior sessions, solutions, and citations..."
-              className="arcos-input min-w-0 flex-[1_1_10rem] rounded-md px-3 py-2 text-sm"
+              className="arcrelay-input min-w-0 flex-[1_1_10rem] rounded-md px-3 py-2 text-sm"
             />
           </Tooltip>
           <Tooltip text={searchOff ?? 'Search the memory index'}>
             <button
               onClick={handleSearch}
               aria-disabled={searchOff ? true : undefined}
-              className={`arcos-action-primary rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-wider ${searchOff ? 'cursor-not-allowed opacity-40' : ''}`}
+              className={`arcrelay-action-primary rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-wider ${searchOff ? 'cursor-not-allowed opacity-40' : ''}`}
             >
               Search
             </button>
@@ -214,15 +214,15 @@ export default function MemoryWorkspacePanel() {
         })}
       </div>
 
-      <section className="arcos-subpanel rounded-xl p-3">
+      <section className="arcrelay-subpanel rounded-xl p-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h3 className="arcos-kicker">Memory Hygiene</h3>
+          <h3 className="arcrelay-kicker">Memory Hygiene</h3>
           <div className="flex flex-wrap gap-2">
             <Tooltip text={scanOff ?? 'Finds empty, under-1KB, duplicate or placeholder memory files'}>
               <button
                 onClick={handleHygieneScan}
                 aria-disabled={scanOff ? true : undefined}
-                className={`arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider ${scanOff ? 'cursor-not-allowed opacity-40' : ''}`}
+                className={`arcrelay-action rounded px-2 py-1 text-[10px] uppercase tracking-wider ${scanOff ? 'cursor-not-allowed opacity-40' : ''}`}
               >
                 {hygieneScanning ? 'Scanning' : 'Scan'}
               </button>
@@ -345,7 +345,7 @@ function MemoryIndex({ status, ingesting, onIngest }: { status: MemoryStatus | n
   const known = Boolean(status?.running)
   const { state, note, disabledReason } = memoryIndexView(status, ingesting)
   return (
-    <section className="arcos-subpanel rounded-xl p-3">
+    <section className="arcrelay-subpanel rounded-xl p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-xs text-text">
           <StatusMark state={state} />
@@ -355,13 +355,13 @@ function MemoryIndex({ status, ingesting, onIngest }: { status: MemoryStatus | n
           <button
             aria-disabled={disabledReason ? true : undefined}
             onClick={disabledReason ? undefined : onIngest}
-            className={`arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider ${disabledReason ? 'cursor-not-allowed opacity-40' : ''}`}
+            className={`arcrelay-action rounded px-2 py-1 text-[10px] uppercase tracking-wider ${disabledReason ? 'cursor-not-allowed opacity-40' : ''}`}
           >
             Re-index
           </button>
         </Tooltip>
       </div>
-      <div className="mt-3 arcos-fit-grid gap-3">
+      <div className="mt-3 arcrelay-fit-grid gap-3">
         <MemoryStat label="Documents" value={known ? String(status?.indexed_docs) : null} />
         <MemoryStat label="Chunks" value={known ? String(status?.indexed_chunks) : null} />
         <MemoryStat label="DB Size" value={known ? `${status?.db_size_mb} MB` : null} />
@@ -385,7 +385,7 @@ function memoryIndexView(status: MemoryStatus | null, ingesting: boolean): { sta
 function MemoryStat({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="rounded-lg border border-border bg-[#12161b] px-3 py-2.5">
-      <p className="arcos-kicker">{label}</p>
+      <p className="arcrelay-kicker">{label}</p>
       <p className="mt-1 break-words text-sm font-medium tabular-nums text-text">
         {value ?? <><span aria-hidden>—</span><span className="sr-only">Not known</span></>}
       </p>

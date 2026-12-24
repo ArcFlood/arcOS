@@ -52,7 +52,7 @@ export default class PanelErrorBoundary extends React.Component<PanelErrorBounda
           )}
           {this.props.onRecoverWorkspace && (
             <Tooltip text="Replace every module on this page with an empty grid. Asks first.">
-              <button onClick={this.props.onRecoverWorkspace} className="arcos-action-primary rounded px-3 py-2 text-xs">
+              <button onClick={this.props.onRecoverWorkspace} className="arcrelay-action-primary rounded px-3 py-2 text-xs">
                 Reset Workspace
               </button>
             </Tooltip>

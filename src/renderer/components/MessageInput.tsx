@@ -98,7 +98,7 @@ function compactThinkingPreview(text: string, max = 900): string {
   return cleaned.length <= max ? cleaned : `${cleaned.slice(0, max)}…`
 }
 
-const ARCOS_VOICE_PLAYBACK_ENABLED = true
+const ARCRELAY_VOICE_PLAYBACK_ENABLED = true
 const LOCAL_CONTEXT_BUDGET_TOKENS = 8192
 const CLAUDE_CONTEXT_BUDGET_TOKENS = 200000
 // Room left for the answer; matches max_tokens for Claude.
@@ -616,7 +616,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
               source: 'chat',
               level: 'info',
               title: 'Model thinking started',
-              detail: 'Ollama is emitting thinking chunks. ARCOS is capturing them in Transparency instead of the Terminal message.',
+              detail: 'Ollama is emitting thinking chunks. arcRelay is capturing them in Transparency instead of the Terminal message.',
               stage: 'local model',
               executionState: 'model_dispatch',
               relatedPanels: ['transparency', 'services'],
@@ -677,7 +677,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
             response: finalText,
             cost,
           })
-          if (ARCOS_VOICE_PLAYBACK_ENABLED && voiceModeRef.current) {
+          if (ARCRELAY_VOICE_PLAYBACK_ENABLED && voiceModeRef.current) {
             const spokenSummary = sanitizeVoiceSummary(buildVoiceSummaryFromPaiResponse(finalText, settings.voiceReadSections))
             if (spokenSummary) {
               window.electron.voiceSynthesize({
@@ -692,7 +692,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
                 const audio = new Audio(result.audioDataUrl)
                 voiceAudioRef.current = audio
                 audio.play().catch((error) => {
-                  setError(`ARCOS voice playback failed: ${String(error)}`)
+                  setError(`arcRelay voice playback failed: ${String(error)}`)
                 })
               }).catch(() => {})
             }
@@ -707,7 +707,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
                   level: result.success ? 'success' : 'warn',
                   title: result.success ? 'Conversation written to ArcVault' : 'Conversation write-back failed',
                   detail: result.success
-                    ? result.filePath ?? 'ARCOS conversation exported to vault.'
+                    ? result.filePath ?? 'arcRelay conversation exported to vault.'
                     : result.error ?? 'Vault write failed.',
                   relatedPanels: ['memory', 'chat', 'history'],
                   entityLabel: conversationForVault.id,
@@ -833,7 +833,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
       return
     }
 
-    if (!ARCOS_VOICE_PLAYBACK_ENABLED) {
+    if (!ARCRELAY_VOICE_PLAYBACK_ENABLED) {
       setError('Voice playback is temporarily disabled while Terminal generation is being debugged.')
       return
     }
@@ -888,7 +888,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
                       type="button"
                       onClick={() => window.electron.openExternal(citation.obsidian_uri)}
                       aria-label={`Open ${citation.title} in Obsidian`}
-                      className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider"
+                      className="arcrelay-action rounded px-2 py-1 text-[10px] uppercase tracking-wider"
                     >
                       Obsidian
                     </button>
@@ -997,7 +997,7 @@ export default function MessageInput({ conversationId, moduleId = null, disabled
               ? `${activePlugin.icon} ${activePlugin.name}`
               : stagedMemory
               ? 'Ask with memory'
-              : 'Message ARCOS'
+              : 'Message arcRelay'
           }
           disabled={disabled || memorySearching}
           rows={1}

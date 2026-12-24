@@ -44,7 +44,7 @@ export default function ApiKeyInput() {
       <p className="text-xs font-medium text-text-muted uppercase tracking-wider">Claude API Key</p>
       {/* Write-only input for setting a new key */}
       <div className="relative">
-        <Tooltip text="Paste a key and press Enter or Save Key. ARCOS never shows a saved key.">
+        <Tooltip text="Paste a key and press Enter or Save Key. arcRelay never shows a saved key.">
           <input
             type={visible ? 'text' : 'password'}
             aria-label="Claude API Key"

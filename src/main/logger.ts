@@ -1,7 +1,7 @@
 /**
- * logger.ts — File-based logger for ARCOS main process.
+ * logger.ts — File-based logger for arcRelay main process.
  *
- * Writes structured log entries to ~/.noah-ai-hub/logs/arcos.log
+ * Writes structured log entries to ~/.noah-ai-hub/logs/arcrelay.log
  * and keeps the last MAX_ENTRIES in memory for the ErrorLog panel.
  * IPC handlers: log:append, log:get-entries, log:clear
  */
@@ -38,7 +38,7 @@ export interface LogEntry {
 
 const MAX_ENTRIES = 500
 const LOG_DIR = path.join(os.homedir(), '.noah-ai-hub', 'logs')
-const LOG_FILE = path.join(LOG_DIR, 'arcos.log')
+const LOG_FILE = path.join(LOG_DIR, 'arcrelay.log')
 
 /** The log before the last rotation, so the two files together stay near twice MAX_LOG_BYTES. */
 const PREVIOUS_LOG_FILE = `${LOG_FILE}.1`
@@ -55,6 +55,11 @@ function ensureLogDir(): void {
   if (!fs.existsSync(LOG_DIR)) {
     fs.mkdirSync(LOG_DIR, { recursive: true })
   }
+  // The log was arcos.log before the rename. It holds the record of blocked actions, so carry it over.
+  const oldLog = path.join(LOG_DIR, 'arcos.log')
+  if (fs.existsSync(LOG_FILE) || !fs.existsSync(oldLog)) return
+  if (fs.existsSync(`${oldLog}.1`)) fs.renameSync(`${oldLog}.1`, PREVIOUS_LOG_FILE)
+  fs.renameSync(oldLog, LOG_FILE)
 }
 
 function formatLine(entry: LogEntry): string {

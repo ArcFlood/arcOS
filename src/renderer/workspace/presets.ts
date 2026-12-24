@@ -58,7 +58,7 @@ export const WORKSPACE_PANELS: WorkspacePanelDefinition[] = [
   {
     id: 'hestia',
     title: 'Hestia',
-    description: 'Real-time visual dashboard for ARCOS process and service state.',
+    description: 'Real-time visual dashboard for arcRelay process and service state.',
     icon: '',
   },
   {

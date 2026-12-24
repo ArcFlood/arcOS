@@ -190,7 +190,7 @@ export async function sendVoiceNotification(params: { message: string; title?: s
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        title: params.title ?? 'ARCOS Voice',
+        title: params.title ?? 'arcRelay Voice',
         message: params.message,
         voice_enabled: true,
         ...(params.voiceId ? { voice_id: params.voiceId } : {}),

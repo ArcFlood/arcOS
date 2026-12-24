@@ -1,7 +1,7 @@
 /**
  * recoveryRecipes.ts — Recovery action maps for known service failures.
  *
- * Each recipe describes what ARCOS should attempt when a service transitions
+ * Each recipe describes what arcRelay should attempt when a service transitions
  * to the 'failed' state and the service name matches.
  */
 
@@ -35,9 +35,9 @@ export const RECOVERY_RECIPES: RecoveryRecipe[] = [
   {
     serviceName: 'arc-memory',
     action: 'start_service',
-    // ARCOS starts it with `uv run arc-serve` in its bundled memory-service folder (see serviceControl.ts).
+    // arcRelay starts it with `uv run arc-serve` in its bundled memory-service folder (see serviceControl.ts).
     command: undefined,
-    hint: 'ARC-Memory is down. Start it from the Services panel. ARCOS runs uv run arc-serve in its memory-service folder.',
+    hint: 'ARC-Memory is down. Start it from the Services panel. arcRelay runs uv run arc-serve in its memory-service folder.',
     maxAttempts: 1, // don't auto-start — requires uv environment
   },
   {
@@ -45,7 +45,7 @@ export const RECOVERY_RECIPES: RecoveryRecipe[] = [
     action: 'notify_only',
     command: undefined,
     // serviceControl.ts cannot start OpenClaw, so the hint names no Start button and no command.
-    hint: 'The OpenClaw gateway does not answer. ARCOS does not start it: start it from your OpenClaw install in ~/.openclaw.',
+    hint: 'The OpenClaw gateway does not answer. arcRelay does not start it: start it from your OpenClaw install in ~/.openclaw.',
     maxAttempts: 0,
   },
 ]
@@ -66,7 +66,7 @@ export function executeRecovery(recipe: RecoveryRecipe): { launched: boolean; re
   }
 
   const denied = enforceExecutePermission(`starting service ${recipe.serviceName}`, { unattended: true })
-  if (denied) return { launched: false, refusal: `${denied.reason} Start it yourself outside ARCOS.` }
+  if (denied) return { launched: false, refusal: `${denied.reason} Start it yourself outside arcRelay.` }
 
   try {
     log.info(`[watchdog] Attempting recovery for ${recipe.serviceName}: ${recipe.command}`)

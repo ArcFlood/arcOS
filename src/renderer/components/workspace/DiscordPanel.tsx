@@ -56,7 +56,7 @@ const SIGN_IN: Record<DiscordConnectionState, { state: StatusState; name: string
 }
 
 const errorClass = 'break-words rounded border border-danger/40 px-2 py-1.5 text-text'
-const tabClass = (on: boolean) => (on ? 'arcos-action-primary arcos-tab-active' : '')
+const tabClass = (on: boolean) => (on ? 'arcrelay-action-primary arcrelay-tab-active' : '')
 
 export default function DiscordPanel() {
   const [status, setStatus] = useState<DiscordGatewayStatus | null>(null)
@@ -177,7 +177,7 @@ export default function DiscordPanel() {
             <IconButton icon={MessageSquare} label="Messages" aria-pressed={tab === 'messages'} onClick={() => setTab('messages')} className={tabClass(tab === 'messages')} />
             <IconButton icon={Settings} label="Settings" tooltip="Channels, projects and auto-respond" aria-pressed={tab === 'config'} onClick={() => setTab('config')} className={tabClass(tab === 'config')} />
             <Tooltip text="Disconnect the bot from Discord">
-              <button type="button" onClick={() => void window.electron.discordDisconnect?.()} className="arcos-action ml-auto rounded px-2 py-0.5">
+              <button type="button" onClick={() => void window.electron.discordDisconnect?.()} className="arcrelay-action ml-auto rounded px-2 py-0.5">
                 Disconnect
               </button>
             </Tooltip>
@@ -202,7 +202,7 @@ export default function DiscordPanel() {
                 type="button"
                 onClick={() => void handleConnect()}
                 aria-disabled={connectOff || undefined}
-                className={`arcos-action-primary rounded px-3 py-1.5 text-sm ${connectOff ? 'cursor-not-allowed opacity-50' : ''}`}
+                className={`arcrelay-action-primary rounded px-3 py-1.5 text-sm ${connectOff ? 'cursor-not-allowed opacity-50' : ''}`}
               >
                 {connecting ? 'Connecting…' : 'Connect'}
               </button>
@@ -220,12 +220,12 @@ export default function DiscordPanel() {
               const watched = status.monitoredChannels.includes(ch.id)
               const project = status.projectMapping[ch.id]
               return (
-                <Tooltip key={ch.id} text={[`Show messages in #${ch.name}`, project && `Project: ${project}`, watched && 'Watched: ARCOS checks it for new messages'].filter(Boolean).join('. ')}>
+                <Tooltip key={ch.id} text={[`Show messages in #${ch.name}`, project && `Project: ${project}`, watched && 'Watched: arcRelay checks it for new messages'].filter(Boolean).join('. ')}>
                   <button
                     type="button"
                     onClick={() => void handleLoadHistory(ch.id)}
                     aria-pressed={activeChannelId === ch.id}
-                    className={`arcos-action inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 ${tabClass(activeChannelId === ch.id)}`}
+                    className={`arcrelay-action inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 ${tabClass(activeChannelId === ch.id)}`}
                   >
                     #{ch.name}
                     {project && <span className="text-accent">{project}</span>}
@@ -275,7 +275,7 @@ export default function DiscordPanel() {
                     type="button"
                     onClick={() => void handleSend()}
                     aria-disabled={sendOff || undefined}
-                    className={`arcos-action-primary rounded px-3 py-1 ${sendOff ? 'cursor-not-allowed opacity-50' : ''}`}
+                    className={`arcrelay-action-primary rounded px-3 py-1 ${sendOff ? 'cursor-not-allowed opacity-50' : ''}`}
                   >
                     {sending ? 'Sending…' : 'Send'}
                   </button>
@@ -339,10 +339,10 @@ function DiscordConfigTab({ status }: { status: DiscordGatewayStatus }) {
               <IconButton
                 icon={watched ? Eye : EyeOff}
                 label={`Watch #${ch.name}`}
-                tooltip={`${watched ? 'Watched' : 'Not watched'}. Watch #${ch.name}: ARCOS checks it for new messages`}
+                tooltip={`${watched ? 'Watched' : 'Not watched'}. Watch #${ch.name}: arcRelay checks it for new messages`}
                 aria-pressed={watched}
                 onClick={() => toggleMonitor(ch.id)}
-                className={watched ? 'arcos-action-primary' : 'text-text-muted'}
+                className={watched ? 'arcrelay-action-primary' : 'text-text-muted'}
               />
               <span className="w-24 truncate">#{ch.name}</span>
               <input
@@ -381,7 +381,7 @@ function DiscordConfigTab({ status }: { status: DiscordGatewayStatus }) {
             type="button"
             onClick={() => { if (unsaved) void handleSave() }}
             aria-disabled={!unsaved || undefined}
-            className={`arcos-action-primary rounded px-3 py-1.5 ${unsaved ? '' : 'cursor-not-allowed opacity-50'}`}
+            className={`arcrelay-action-primary rounded px-3 py-1.5 ${unsaved ? '' : 'cursor-not-allowed opacity-50'}`}
           >
             Save
           </button>

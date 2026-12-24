@@ -81,13 +81,13 @@ export type LayoutFileResult =
 
 /**
  * Checks an imported layout file field by field. Version 1 files hold the old grid and are converted; version 2 files
- * hold the new one. Modules arrive docked and take no chat from the file, because chats are not part of it. Modules
+ * hold the new one. Files from before the rename say ARCOS. Modules arrive docked and take no chat from the file, because chats are not part of it. Modules
  * that were detached are docked last, as dockModule does, so their old place never moves a docked module.
  */
 export function readLayoutFile(file: unknown): LayoutFileResult {
   const fallback = 'Imported Layout'
-  if (!isObject(file) || typeof file.version !== 'number' || (file.product !== undefined && file.product !== 'ARCOS')) {
-    return { status: 'unreadable', label: fallback, reason: 'This is not an ARCOS layout file.' }
+  if (!isObject(file) || typeof file.version !== 'number' || (file.product !== undefined && file.product !== 'arcRelay' && file.product !== 'ARCOS')) {
+    return { status: 'unreadable', label: fallback, reason: 'This is not an arcRelay layout file.' }
   }
   if (file.label !== undefined && typeof file.label !== 'string') return { status: 'unreadable', label: fallback, reason: 'The layout name is not text.' }
   const label = (typeof file.label === 'string' && cut(file.label)) || fallback

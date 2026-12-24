@@ -1,5 +1,5 @@
 /**
- * hookTypes.ts — Canonical hook event type definitions for ARCOS.
+ * hookTypes.ts — Canonical hook event type definitions for arcRelay.
  *
  * Mirrors the 14 required event types specified in HOOKS.md.
  * Used by hookRegistry (main), hookStore (renderer), and

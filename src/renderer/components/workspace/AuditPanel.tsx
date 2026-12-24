@@ -111,7 +111,7 @@ export default function AuditPanel() {
               type="button"
               onClick={() => void handleRunAudit()}
               aria-disabled={running || undefined}
-              className={`arcos-action-primary rounded px-2 py-0.5 text-xs ${running ? 'cursor-not-allowed opacity-50' : ''}`}
+              className={`arcrelay-action-primary rounded px-2 py-0.5 text-xs ${running ? 'cursor-not-allowed opacity-50' : ''}`}
             >
               {running ? 'Running…' : 'Run audit'}
             </button>

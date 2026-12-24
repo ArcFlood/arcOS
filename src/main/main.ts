@@ -3,6 +3,7 @@ import path from 'path'
 import { closeDb } from './database/db'
 import { seedSamplePlugins } from './plugins/loader'
 import { log } from './logger'
+import { keepStoredIdentity, showCurrentName } from './appIdentity'
 import {
   subscribeWindow,
 } from './hooks/hookRegistry'
@@ -53,6 +54,7 @@ import { buildAppMenu, buildTray } from './windows/appMenu'
 import { guardNavigation } from './windows/navigationGuard'
 import { WindowManager } from './windows/windowManager'
 
+keepStoredIdentity()
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
 // app.isPackaged is the reliable Electron way to detect production.
@@ -104,7 +106,8 @@ function connectMainWindow(win: BrowserWindow): void {
 }
 
 app.whenReady().then(() => {
-  log.info(`ARCOS starting — version ${app.getVersion()}, packaged=${app.isPackaged}`)
+  showCurrentName()
+  log.info(`arcRelay starting — version ${app.getVersion()}, packaged=${app.isPackaged}`)
   // Seed sample plugins on first run
   try {
     seedSamplePlugins()

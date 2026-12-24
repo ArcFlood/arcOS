@@ -41,19 +41,19 @@ export default function CodingRuntimePanel() {
       <section className="rounded-xl border border-border bg-[#12161b] p-3">
         {/* The log draws its own "Error Log" title. */}
         <div className="mb-1 flex justify-end">
-          <IconButton icon={Info} label="About the Error Log" tooltip="Main and renderer process logs, for troubleshooting ARCOS." />
+          <IconButton icon={Info} label="About the Error Log" tooltip="Main and renderer process logs, for troubleshooting arcRelay." />
         </div>
         <ErrorLogPanel embedded />
       </section>
 
-      <section className="arcos-subpanel space-y-2 rounded-xl p-3">
+      <section className="arcrelay-subpanel space-y-2 rounded-xl p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="arcos-kicker">Repository</p>
+          <p className="arcrelay-kicker">Repository</p>
           <div className="ml-auto flex gap-1">
             <IconButton
               icon={RefreshCw}
               label="Refresh Dev Tools"
-              tooltip="Read the repository state from Git again. ARCOS asks Git directly, not the terminal."
+              tooltip="Read the repository state from Git again. arcRelay asks Git directly, not the terminal."
               disabledReason={loading ? 'Refreshing' : undefined}
               onClick={() => void refresh()}
             />

@@ -224,7 +224,7 @@ export default memo(function GridModule({
       ref={frameRef}
       data-panel-id={panelId}
       tabIndex={-1}
-      className={`arcos-panel group relative flex min-h-0 flex-col outline-none overflow-hidden transition-all duration-150 ease-out ${isTerminal ? 'ring-1 ring-inset' : ''} ${
+      className={`arcrelay-panel group relative flex min-h-0 flex-col outline-none overflow-hidden transition-all duration-150 ease-out ${isTerminal ? 'ring-1 ring-inset' : ''} ${
         isTerminal
           ? isActiveTerminal
             ? 'ring-accent/80 shadow-[inset_0_0_0_1px_rgba(143,161,179,0.32)]'
@@ -244,7 +244,7 @@ export default memo(function GridModule({
         <ResizeHandle key={handle} handle={handle} onResizeStart={(event) => onDragStart(event, moduleId, sideX, sideY)} />
       ))}
       <header
-        className="titlebar-no-drag arcos-panel-head relative flex cursor-move items-center justify-between border-b px-2 py-1.5"
+        className="titlebar-no-drag arcrelay-panel-head relative flex cursor-move items-center justify-between border-b px-2 py-1.5"
         onMouseDown={(event) => onDragStart(event, moduleId, 0, 0)}
       >
         <div className="min-w-0">
@@ -271,7 +271,7 @@ export default memo(function GridModule({
           <Tooltip text="Detach module">
             <button
               onClick={() => detachPanel(module.id)}
-              className="arcos-action rounded px-1.5 py-1 text-[10px] uppercase tracking-wider"
+              className="arcrelay-action rounded px-1.5 py-1 text-[10px] uppercase tracking-wider"
               aria-label="Detach module"
             >
               <img src={DETACH_ICON_URL} alt="" className="h-3.5 w-3.5 rounded-[2px] object-contain" />
@@ -308,7 +308,7 @@ export default memo(function GridModule({
                   removeModule(module.id)
                 }
               }}
-              className="arcos-action min-h-6 min-w-6 rounded px-1.5 py-1 text-[10px] uppercase tracking-wider"
+              className="arcrelay-action min-h-6 min-w-6 rounded px-1.5 py-1 text-[10px] uppercase tracking-wider"
               aria-label={isTerminal ? 'Close terminal' : 'Remove module'}
             >
               ×

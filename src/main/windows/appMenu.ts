@@ -148,11 +148,11 @@ export function buildTray(win: BrowserWindow, isDev: boolean, dirname: string): 
     icon = nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
   }
   tray = new Tray(icon)
-  tray.setToolTip('ARCOS')
+  tray.setToolTip('arcRelay')
 
   const contextMenu = Menu.buildFromTemplate([
     {
-      label: 'Show ARCOS',
+      label: 'Show arcRelay',
       click: () => { win.show(); win.focus() },
     },
     { type: 'separator' },

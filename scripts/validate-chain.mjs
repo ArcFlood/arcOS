@@ -51,7 +51,7 @@ const validationCases = [
     prompt: [
       'Extract the key ideas, summarize the argument, and pull the most actionable insights from the following design note.',
       '',
-      'ARCOS is the operating surface for PAI. Requests should move through PAI core context, OpenClaw, Fabric when appropriate, the Response Composer, and then the local model. The goal is not a generic chat app. The goal is a visible control plane where runtime stages are inspectable and corrections are easy to make.',
+      'arcRelay is the operating surface for PAI. Requests should move through PAI core context, OpenClaw, Fabric when appropriate, the Response Composer, and then the local model. The goal is not a generic chat app. The goal is a visible control plane where runtime stages are inspectable and corrections are easy to make.',
     ].join('\n'),
   },
 ]
@@ -406,7 +406,7 @@ function buildPluginSummary() {
 
 function buildOpenClawMessage({ prompt, conversationSection, memorySection, pluginSummary }) {
   return [
-    'You are the OpenClaw gateway stage for ARCOS.',
+    'You are the OpenClaw gateway stage for arcRelay.',
     'Analyze the request for orchestration only. Do not answer the user directly.',
     'Return strict JSON with these keys only:',
     '{',
@@ -440,7 +440,7 @@ async function analyzeCase(testCase, shared) {
   const conversationSection = buildConversationSection()
   const memorySection = buildMemorySection()
   const pluginSummary = buildPluginSummary()
-  const sessionKey = `arcos-chain-validation:${testCase.id}:${Date.now()}`
+  const sessionKey = `arcrelay-chain-validation:${testCase.id}:${Date.now()}`
   const message = buildOpenClawMessage({
     prompt: testCase.prompt,
     conversationSection,
@@ -596,7 +596,7 @@ async function analyzeCase(testCase, shared) {
     fabricResult.output,
     '',
     '## Execution Requirement',
-    'You are responding through the ARCOS canonical execution chain. Respect the PAI context above when producing the response.',
+    'You are responding through the arcRelay canonical execution chain. Respect the PAI context above when producing the response.',
   ].join('\n')
 
   const rebuiltUserPrompt = [
@@ -645,7 +645,7 @@ async function analyzeCase(testCase, shared) {
 
 function buildMarkdownReport(report) {
   const lines = [
-    '# ARCOS Chain Validation',
+    '# arcRelay Chain Validation',
     '',
     `Generated: ${report.generatedAt}`,
     '',
@@ -690,11 +690,11 @@ function buildMarkdownReport(report) {
 async function main() {
   const runtime = findOpenClawRuntime()
   const major = Number(process.versions.node.split('.')[0] ?? 0)
-  if ((typeof WebSocket !== 'function' || major < 22) && process.env.ARCOS_CHAIN_VALIDATION_REEXEC !== '1') {
+  if ((typeof WebSocket !== 'function' || major < 22) && process.env.ARCRELAY_CHAIN_VALIDATION_REEXEC !== '1') {
     const rerun = runCommand(runtime.nodePath, [__filename], {
       cwd: repoRoot,
       env: {
-        ARCOS_CHAIN_VALIDATION_REEXEC: '1',
+        ARCRELAY_CHAIN_VALIDATION_REEXEC: '1',
       },
     })
     if (rerun.stdout) process.stdout.write(rerun.stdout)

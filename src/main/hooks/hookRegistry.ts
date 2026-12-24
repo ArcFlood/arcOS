@@ -7,7 +7,7 @@
  *
  * Built-in internal hooks from openclaw-template/workspace/HOOKS.md:
  *   session-memory, command-logger, bootstrap-extra-files, boot-md
- * These are tracked as registry entries but executed in OpenClaw — ARCOS
+ * These are tracked as registry entries but executed in OpenClaw — arcRelay
  * just records that they exist.
  */
 

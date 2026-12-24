@@ -7,7 +7,7 @@
       "title": "Canonical chain, memory loop, and Response Composer pass",
       "status": "current",
       "highlights": [
-        "OpenClaw and Fabric now participate in the normal ARCOS chat chain",
+        "OpenClaw and Fabric now participate in the normal arcRelay chat chain",
         "ARC-Memory write-back and search loop are active against ArcVault",
         "Response Composer now preserves Fabric-backed output into the PAI response structure",
         "Transparency and Execution panels expose clearer latest-stage chain outputs"
@@ -16,18 +16,18 @@
     {
       "version": "2.0.0",
       "date": "2026-04-04",
-      "title": "ARCOS modular workspace rebuild",
+      "title": "arcRelay modular workspace rebuild",
       "status": "major",
       "highlights": [
         "Replaced the old shell with the pocket-grid modular workspace",
-        "Added saved layouts, detached panels, and dense ARCOS visual styling",
+        "Added saved layouts, detached panels, and dense arcRelay visual styling",
         "Promoted routing, memory, transparency, execution, and tools into first-class modules"
       ]
     },
     {
       "version": "1.0.0",
       "date": "2026-04-03",
-      "title": "Initial packaged ARCOS baseline",
+      "title": "Initial packaged arcRelay baseline",
       "status": "baseline",
       "highlights": [
         "Established the packaged desktop app baseline",

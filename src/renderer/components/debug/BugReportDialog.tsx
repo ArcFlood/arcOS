@@ -173,7 +173,7 @@ export default function BugReportDialog({ open, onClose }: Props) {
               <button
                 onClick={handleSubmit}
                 aria-disabled={!title.trim() || submitState === 'submitting' || undefined}
-                className="px-4 py-1.5 text-sm rounded arcos-action-primary transition-colors aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
+                className="px-4 py-1.5 text-sm rounded arcrelay-action-primary transition-colors aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
               >
                 {submitState === 'submitting' ? 'Sending…' : 'Send report'}
               </button>

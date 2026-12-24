@@ -6,7 +6,7 @@
 
 const PANELS = ['services', 'routing', 'runtime', 'tools', 'prompt_inspector', 'memory', 'history', 'cost', 'transparency', 'hestia', 'hooks', 'discord']
 
-// The old layout format on purpose: newer versions of ARCOS convert it, so every version opens the same panels.
+// The old layout format on purpose: newer versions of arcRelay convert it, so every version opens the same panels.
 globalThis.openAllPanels = () => {
   if (globalThis.electron?.platform !== 'demo') throw new Error('Run this in the demo only: it replaces the saved layout.')
   const modules = PANELS.map((panelId, index) => ({

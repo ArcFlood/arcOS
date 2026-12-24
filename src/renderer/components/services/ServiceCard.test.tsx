@@ -70,7 +70,7 @@ it('keeps the focused control in place when a restart begins', async () => {
   expect(document.activeElement).toBe(restart)
 })
 
-it('writes how to start a service ARCOS does not run', () => {
+it('writes how to start a service arcRelay does not run', () => {
   tile({ id: 'openclaw', name: 'OpenClaw', state: 'off', detail: 'Not running' }, { name: 'openclaw', running: false, manageable: false, managementNote: 'Managed from the existing .openclaw runtime' })
   expect(screen.getByText(/Managed from the existing \.openclaw runtime/)).toBeTruthy()
 })
@@ -89,10 +89,10 @@ it('blocks its controls while it starts', () => {
   expect(startService).not.toHaveBeenCalled()
 })
 
-it('tells the person to start Ollama elsewhere, because ARCOS has no button for it', () => {
+it('tells the person to start Ollama elsewhere, because arcRelay has no button for it', () => {
   tile({ id: 'ollama', name: 'Ollama', state: 'off', detail: 'Not running' }, { name: 'ollama', running: false })
   expect(screen.queryByRole('button', { name: /Start/ })).toBeNull()
-  expect(screen.getByText(/Start it outside ARCOS/)).toBeTruthy()
+  expect(screen.getByText(/Start it outside arcRelay/)).toBeTruthy()
 })
 
 it('draws a saved key without any claim that it works', () => {
@@ -156,7 +156,7 @@ it('keeps Restart in place when the restart leaves the service off', async () =>
   expect(document.activeElement).toBe(restart)
 })
 
-it('offers no power buttons for a service ARCOS cannot manage', () => {
+it('offers no power buttons for a service arcRelay cannot manage', () => {
   tile({ id: 'openclaw', name: 'OpenClaw', state: 'working' }, { name: 'openclaw', running: true, manageable: false })
   expect(screen.queryByRole('button', { name: /Start|Stop|Restart/ })).toBeNull()
 })
@@ -172,14 +172,14 @@ it('copies the detail lines, not only the name', async () => {
   expect(copied).toContain('API: http://localhost:11434/api')
 })
 
-it('does not tell the person twice to start Ollama outside ARCOS', () => {
-  tile({ id: 'ollama', name: 'Ollama', state: 'off', detail: 'Not running. Start it yourself outside ARCOS.' }, { name: 'ollama', running: false })
-  expect(screen.getByText('Not running. Start it yourself outside ARCOS.')).toBeTruthy()
+it('does not tell the person twice to start Ollama outside arcRelay', () => {
+  tile({ id: 'ollama', name: 'Ollama', state: 'off', detail: 'Not running. Start it yourself outside arcRelay.' }, { name: 'ollama', running: false })
+  expect(screen.getByText('Not running. Start it yourself outside arcRelay.')).toBeTruthy()
 })
 
 it('never writes two full stops in a row', () => {
   tile({ id: 'ollama', name: 'Ollama', state: 'off', detail: 'Not running.' }, { name: 'ollama', running: false })
-  expect(screen.getByText('Not running. Start it outside ARCOS.')).toBeTruthy()
+  expect(screen.getByText('Not running. Start it outside arcRelay.')).toBeTruthy()
 })
 
 it('only starts a service that was already off when Restart is pressed', async () => {

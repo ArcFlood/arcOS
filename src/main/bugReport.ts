@@ -265,10 +265,12 @@ async function isGhCliAvailable(): Promise<boolean> {
 
 async function submitToGitHub(report: BugReport): Promise<BugReportSubmitResult> {
   const body = reportToMarkdown(report)
-  const labels = 'bug,arcos-auto-report'
+  const labels = 'bug,arcrelay-auto-report'
 
-  // Find a repo dir with a remote
+  // Find a repo dir with a remote. Clones made before the rename are in a folder named arcos.
   const repoCandidates = [
+    path.join(os.homedir(), 'AI Project', 'arcrelay'),
+    path.join(os.homedir(), 'arcrelay'),
     path.join(os.homedir(), 'AI Project', 'arcos'),
     path.join(os.homedir(), 'arcos'),
     process.cwd(),
@@ -286,7 +288,7 @@ async function submitToGitHub(report: BugReport): Promise<BugReportSubmitResult>
     return {
       success: false,
       method: 'github',
-      error: 'Could not find ARCOS git repository directory.',
+      error: 'Could not find arcRelay git repository directory.',
     }
   }
 

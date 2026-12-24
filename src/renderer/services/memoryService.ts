@@ -177,7 +177,7 @@ export function sourceLabel(sourceType: string): string {
   const map: Record<string, string> = {
     chatgpt: 'ChatGPT',
     claude: 'Claude',
-    'arcos': 'ARCOS',
+    'arcos': 'arcRelay',
     obsidian: 'Obsidian',
   }
   return map[sourceType] ?? sourceType

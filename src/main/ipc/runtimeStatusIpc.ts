@@ -94,7 +94,7 @@ export function registerRuntimeStatusIpc(ipcMain: IpcMain, deps: RuntimeStatusIp
   ipcMain.handle('open-path', async (_event, requestedPath: unknown) => {
     try {
       const targetPath = requireString(requestedPath, 'target path', 4096)
-      if (!await isLinkedPath(targetPath, deps)) throw new Error('This path is not one ARCOS links to')
+      if (!await isLinkedPath(targetPath, deps)) throw new Error('This path is not one arcRelay links to')
       const denied = deps.enforceExecutePermission(`opening ${targetPath}`)
       if (denied) return denied
       const error = await shell.openPath(targetPath)

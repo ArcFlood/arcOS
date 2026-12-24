@@ -32,7 +32,7 @@ export default function ServicePanel({ onOpenSettings }: { onOpenSettings: () =>
         <IconButton
           icon={RefreshCw}
           label="Check all services now"
-          tooltip={`Check all services now. ARCOS also checks every 30 seconds.${monitor?.lastSweep ? ` Last monitor check: ${new Date(monitor.lastSweep).toLocaleTimeString()}.` : ''}`}
+          tooltip={`Check all services now. arcRelay also checks every 30 seconds.${monitor?.lastSweep ? ` Last monitor check: ${new Date(monitor.lastSweep).toLocaleTimeString()}.` : ''}`}
           disabledReason={checking ? 'Already checking' : undefined}
           onClick={() => void checkNow()}
         />
@@ -44,7 +44,7 @@ export default function ServicePanel({ onOpenSettings }: { onOpenSettings: () =>
         </p>
       )}
 
-      <div className="arcos-fit-grid gap-2 [--fit:12rem]">
+      <div className="arcrelay-fit-grid gap-2 [--fit:12rem]">
         {views.map((view) => (
           <ServiceCard key={view.id} view={view} service={services.find(({ name }) => name === view.id)} onOpenSettings={onOpenSettings} />
         ))}
@@ -57,7 +57,7 @@ export default function ServicePanel({ onOpenSettings }: { onOpenSettings: () =>
         </div>
         {runs.length === 0 && <p className="text-xs text-text-muted">None yet</p>}
         {runs.map((run) => (
-          <div key={run.id} className="arcos-subpanel rounded-lg p-2.5">
+          <div key={run.id} className="arcrelay-subpanel rounded-lg p-2.5">
             <div className="flex items-start justify-between gap-2">
               <p className="inline-flex min-w-0 items-center gap-2 text-sm text-text">
                 <StatusMark state={RUN_STATES[run.status]} label={RUN_NAMES[run.status]} />

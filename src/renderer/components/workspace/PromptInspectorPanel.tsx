@@ -51,7 +51,7 @@ export default function PromptInspectorPanel() {
     { name: 'Latest message', tokens: estimateTokens(latestUserMessage?.content ?? ''), color: 'bg-text-muted' },
   ]
   const total = parts.reduce((sum, part) => sum + part.tokens, 0)
-  const about = `Estimated at four characters per token. The system prompt is the ARCOS core prompt from its source, or the active plugin's. Recent messages are the others among the last ${RECENT_WINDOW} of this chat: ${fromYou} from you and ${recentMessages.length - fromYou} from the model, of ${chatMessages.length} in this chat.`
+  const about = `Estimated at four characters per token. The system prompt is the arcRelay core prompt from its source, or the active plugin's. Recent messages are the others among the last ${RECENT_WINDOW} of this chat: ${fromYou} from you and ${recentMessages.length - fromYou} from the model, of ${chatMessages.length} in this chat.`
 
   return (
     <div className="space-y-3 p-3">

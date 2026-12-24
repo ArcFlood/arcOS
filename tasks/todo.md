@@ -174,7 +174,7 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 ## Task 17: Unreadable data and layout files (M)
 
-- [x] If nothing can be read, ARCOS offers Try again or Start empty, and saves nothing before that
+- [x] If nothing can be read, arcRelay offers Try again or Start empty, and saves nothing before that
 - [x] Skipped entries are named
 - [x] Exports are version 2; version 1 files are converted on import
 - Verify: Tests with damaged data and with both file versions
@@ -220,7 +220,7 @@ Spec: [SPEC-workspace-dock.md](../spec/SPEC-workspace-dock.md)
 
 - [x] Enter, arrows, Shift+arrows, Enter or Escape do everything the mouse can
 - [x] Focus is never lost when a module appears or goes
-- [x] Settings refuses shortcuts ARCOS already uses
+- [x] Settings refuses shortcuts arcRelay already uses
 - [x] Each result is announced to screen readers
 - Verify: Component tests for each key; try it with VoiceOver
 - Files: `src/renderer/hooks/useGridGesture.ts`, `src/renderer/components/workspace/GridModule.tsx`, `src/renderer/components/Layout.tsx`, `src/renderer/components/settings/SettingsPanel.tsx`, `src/renderer/hooks/useGridGesture.test.tsx`

@@ -1,12 +1,12 @@
-# OpenClaw and Fabric Setup for ARCOS
+# OpenClaw and Fabric Setup for arcRelay
 
-This guide is for anyone setting up ARCOS from GitHub who wants the intended runtime architecture, not just the UI.
+This guide is for anyone setting up arcRelay from GitHub who wants the intended runtime architecture, not just the UI.
 
 ## Required Components
 
-You need all of these for the intended ARCOS stack:
+You need all of these for the intended arcRelay stack:
 
-1. ARCOS
+1. arcRelay
 2. OpenClaw
 3. Fabric
 4. Ollama
@@ -16,13 +16,13 @@ Optional but recommended:
 5. ARC-Memory
 6. Obsidian vault for local memory
 
-## What ARCOS Expects
+## What arcRelay Expects
 
-ARCOS expects OpenClaw to exist outside the app repo, normally at:
+arcRelay expects OpenClaw to exist outside the app repo, normally at:
 
 - `~/.openclaw`
 
-ARCOS also expects OpenClaw to be configured for ARCOS-specific operation, not as a generic standalone bot.
+arcRelay also expects OpenClaw to be configured for arcRelay-specific operation, not as a generic standalone bot.
 
 ## Template Files in This Repo
 
@@ -45,7 +45,7 @@ mkdir -p ~/.openclaw/workspace
 
 Required workspace files:
 - `BOOTSTRAP.md`
-- `ARCOS_RUNTIME.md`
+- `ARCRELAY_RUNTIME.md`
 - `HOOKS.md`
 - `AGENTS.md`
 - `TOOLS.md`
@@ -61,7 +61,7 @@ You must edit this locally. The example file is intentionally sanitized.
 
 5. Make sure Fabric is installed and reachable from the same machine.
 
-ARCOS runs the `fabric` command directly, so no server is needed. Check it with:
+arcRelay runs the `fabric` command directly, so no server is needed. Check it with:
 
 ```bash
 fabric --listpatterns
@@ -73,7 +73,7 @@ fabric --listpatterns
 ollama serve
 ```
 
-7. Validate the OpenClaw workspace from the ARCOS repo:
+7. Validate the OpenClaw workspace from the arcRelay repo:
 
 ```bash
 zsh scripts/openclaw-boot.sh
@@ -96,12 +96,12 @@ Only commit sanitized templates and docs.
 
 ## Why This Matters
 
-ARCOS is not meant to operate as an isolated Electron app. The intended architecture is:
+arcRelay is not meant to operate as an isolated Electron app. The intended architecture is:
 
-`ARCOS app -> user prompt -> PAI core context -> OpenClaw -> Fabric -> Response Composer -> local model`
+`arcRelay app -> user prompt -> PAI core context -> OpenClaw -> Fabric -> Response Composer -> local model`
 
-Without OpenClaw and Fabric, a user may still run parts of ARCOS, but they are not running the intended system.
+Without OpenClaw and Fabric, a user may still run parts of arcRelay, but they are not running the intended system.
 
 ## Current Limitation
 
-At the time of writing, the repo contains the OpenClaw template contract and boot-validation path, and the live ARCOS chain already performs OpenClaw handoff and Fabric selection. Remaining work is in refinement: stronger runtime event plumbing and better Response Composer fidelity.
+At the time of writing, the repo contains the OpenClaw template contract and boot-validation path, and the live arcRelay chain already performs OpenClaw handoff and Fabric selection. Remaining work is in refinement: stronger runtime event plumbing and better Response Composer fidelity.

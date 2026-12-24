@@ -12,7 +12,7 @@ required_workspace_files=(
   "IDENTITY.md"
   "USER.md"
   "TOOLS.md"
-  "ARCOS_RUNTIME.md"
+  "ARCRELAY_RUNTIME.md"
   "HOOKS.md"
 )
 
@@ -22,6 +22,11 @@ required_hook_names=(
   "bootstrap-extra-files"
   "boot-md"
 )
+
+# Workspaces set up before the rename have ARCOS_RUNTIME.md.
+if [[ -f "$WORKSPACE_ROOT/ARCOS_RUNTIME.md" ]]; then
+  required_workspace_files=("${required_workspace_files[@]/ARCRELAY_RUNTIME.md/ARCOS_RUNTIME.md}")
+fi
 
 missing_files=()
 present_files=()

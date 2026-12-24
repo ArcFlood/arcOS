@@ -20,7 +20,7 @@ export default function LayoutRecovery() {
         <div key={tries} role="alert" className="space-y-1">
           <p className="flex items-center gap-2 font-medium">
             <StatusMark state="failed" label="Error" />
-            ARCOS could not read your saved pages and layouts.
+            arcRelay could not read your saved pages and layouts.
           </p>
           <p className="text-xs text-text-muted">{reason}</p>
           {tries > 0 && <p className="text-xs text-text-muted">Still could not read it.</p>}
@@ -28,10 +28,10 @@ export default function LayoutRecovery() {
         <p className="text-xs text-text-muted">Nothing is saved until you pick one.</p>
         <div className="flex gap-2">
           <Tooltip text="Read the saved pages again">
-            <button onClick={tryAgain} className="arcos-action-primary rounded px-2.5 py-1.5 text-xs">Try again</button>
+            <button onClick={tryAgain} className="arcrelay-action-primary rounded px-2.5 py-1.5 text-xs">Try again</button>
           </Tooltip>
           <Tooltip text="Replace the saved pages and layouts with one empty page">
-            <button onClick={startEmpty} className="arcos-action rounded px-2.5 py-1.5 text-xs">Start empty</button>
+            <button onClick={startEmpty} className="arcrelay-action rounded px-2.5 py-1.5 text-xs">Start empty</button>
           </Tooltip>
         </div>
       </div>

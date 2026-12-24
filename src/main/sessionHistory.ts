@@ -175,7 +175,7 @@ export function saveLearning(entry: LearningEntry): string {
     entry.content,
     '',
     '---',
-    '_Saved from ARCOS_',
+    '_Saved from arcRelay_',
   ]
 
   fs.writeFileSync(filePath, lines.join('\n'), 'utf8')

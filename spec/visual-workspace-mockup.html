@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ARCOS visual workspace: throwaway mockup</title>
+<title>arcRelay visual workspace: throwaway mockup</title>
 <!-- PROTOTYPE. For choosing a direction only. Nothing here ships. -->
 <style>
 :root{--bg0:#0f1114;--bg1:#15191e;--bg2:#1b2128;--bg3:#232a33;--line:#313944;--line2:#46515e;--text:#e6edf5;--mute:#a3afbb;--acc:#b7c4d0;--ok:#61c08c;--warn:#d4a25a;--bad:#e08a8d;--off:#8793a0}
@@ -81,7 +81,7 @@ header.top b{font-size:15px}
   <span class="seg" role="group" aria-label="Sample state"><button data-s="ok">All working</button><button data-s="warn">Something broken</button></span>
   <span id="hint"></span>
 </div>
-<header class="top"><b>ARCOS</b><div class="strip" id="strip"></div>
+<header class="top"><b>arcRelay</b><div class="strip" id="strip"></div>
 <button class="ib" id="undo" aria-label="Undo last layout change" data-tip="Undo last layout change"></button><button class="ib" id="tidy" aria-label="Tidy: close the gaps" data-tip="Tidy: close the gaps"></button><button class="ib" id="reset" aria-label="Put the sample layout back" data-tip="Put the sample layout back"></button></header>
 <main id="stage"></main>
 <div id="ghost"></div><div id="tip" role="tooltip"></div>
@@ -105,7 +105,7 @@ term:['Terminal 1','term',()=>`<div class="msg me">Summarize today's notes</div>
 routing:['Routing','route',()=>`<div class="card"><div class="flow">${node('claw','Plan','ok','OpenClaw picked the route')}<div class="link ${state=='ok'?'ok':'warn'}"></div>${node('fab','Fabric',state=='ok'?'ok':'bad',state=='ok'?'Pattern: summarize':'Skipped after an error')}<div class="link ${state=='ok'?'ok':'warn'}"></div>${node('cpu','Model',state=='ok'?'ok':'warn','qwen3:14b, local')}<div class="link ok"></div>${node('reply','Reply','ok','Delivered in 2.1 s')}</div></div>
 <div class="card row wrap"><button ${tip('Monthly budget\n$4.20 of $15.00 spent')}>${ring(28,'28%')}</button><div class="grow"><div class="num">$4.20 <span style="color:var(--mute)">/ $15</span></div></div></div>
 <div class="card"><button class="row" style="width:100%" ${tip('Request tokens (estimate)\n6,100 used of 32,000. 25,900 left.')}>${ico('mem')}<span class="meter"><u style="width:19%"></u></span><span class="num">6.1k / 32k</span></button></div>
-${[['Summarize notes','Simple request, so ARCOS chose the local model.'],['Fix build error','Code request, so ARCOS chose the coding model.']].map(([q,w])=>`<div class="ev"><button class="busy" ${tip('Local model, free\n'+w)}>${ico('cpu')}</button><span>${q}</span><span class="num" style="color:var(--mute)">free</span></div>`).join('')}`],
+${[['Summarize notes','Simple request, so arcRelay chose the local model.'],['Fix build error','Code request, so arcRelay chose the coding model.']].map(([q,w])=>`<div class="ev"><button class="busy" ${tip('Local model, free\n'+w)}>${ico('cpu')}</button><span>${q}</span><span class="num" style="color:var(--mute)">free</span></div>`).join('')}`],
 feed:['Transparency','pulse',()=>[['ok','Planned','OpenClaw returned a route','0.4s'],[state=='ok'?'ok':'bad',state=='ok'?'Fabric: summarize':'Fabric failed','Exit code and output would show here','0.9s'],[state=='ok'?'ok':'warn','Model replied','qwen3:14b','2.1s'],['ok','Saved','Written to history','2.2s']].map(([s,a,b,t])=>`<div class="ev"><button ${tip(`${ST[s][1]}\n${b}`)}>${st(s,16)}</button><span>${a}</span><time class="num">${t}</time></div>`).join('')],
 services:['Services','grid',()=>`<div class="tiles">${svcs().map(([i,n,s,t])=>`<div class="tile ${s}"><button ${tip(`${n}: ${ST[s][1]}\n${t}`)}>${st(s,16)}</button><b>${n}</b><button class="ib" ${tip(s=='ok'||s=='warn'?`Stop ${n}`:`Start ${n}`)}>${ico(s=='ok'||s=='warn'?'stop':'play',14)}</button></div>`).join('')}</div>`]};
 const stage=document.getElementById('stage'),drop=document.createElement('div');drop.id='drop';

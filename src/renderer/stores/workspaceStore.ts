@@ -410,12 +410,12 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
       const fallbackLabel = get().activeLayoutId
         ? get().savedLayouts.find((savedLayout) => savedLayout.id === get().activeLayoutId)?.label
         : null
-      const exportLabel = (label?.trim() || fallbackLabel || 'ARCOS Layout').trim()
+      const exportLabel = (label?.trim() || fallbackLabel || 'arcRelay Layout').trim()
       const result = await window.electron.layoutExport({
         label: exportLabel,
         layout: get().layout,
         exportedAt: new Date().toISOString(),
-        product: 'ARCOS',
+        product: 'arcRelay',
         // Version 2 holds the 24-column grid; version 1 files hold the old rows and columns.
         version: 2,
       })
@@ -510,7 +510,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     resetWorkspace: () => {
       saveLayout(cloneLayout(DEFAULT_WORKSPACE_LAYOUT), {
         activeLayoutId: null,
-        notices: withNotices([], 'info', 'Workspace reset to an empty ARCOS grid.'),
+        notices: withNotices([], 'info', 'Workspace reset to an empty arcRelay grid.'),
         ...setSteps([]),
       })
     },
