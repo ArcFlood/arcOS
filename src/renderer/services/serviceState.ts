@@ -7,7 +7,7 @@ type ServiceViewId = ServiceName | 'claude' | 'voice'
 export interface ServiceView {
   id: ServiceViewId
   name: string
-  /** `key-saved` gets a key icon and no status mark, because ARCOS never tests the key. */
+  /** `key-saved` gets a key icon and no status mark, because arcRelay never tests the key. */
   state: StatusState | 'key-saved'
   detail: string
 }
@@ -17,7 +17,7 @@ export interface ServiceFacts {
   chatModels: number
   modelListError?: string
   monitor: WatchdogStatus | null
-  /** null until ARCOS has looked for a key */
+  /** null until arcRelay has looked for a key */
   claudeKey: boolean | null
   voice: { key: boolean; voiceId: boolean } | null
 }
@@ -37,13 +37,13 @@ function serviceFinding(service: ServiceStatus, facts: ServiceFacts): Finding {
   if (service.failed) return { state: 'failed', detail: service.failed.error }
 
   const monitor = facts.monitor?.services.find((entry) => entry.name === service.name)
-  // On equal timestamps the check wins: it is the answer ARCOS asked for itself.
+  // On equal timestamps the check wins: it is the answer arcRelay asked for itself.
   const monitorIsNewer = Boolean(monitor?.lastChecked && Date.parse(monitor.lastChecked) > (service.checkedAt ?? 0))
   let { running } = service
   // A restart lasts until the monitor reports again, and a stopped service it gave up on stays failed.
   if (monitor && (running !== true || monitorIsNewer)) {
-    if (monitor.state === 'recovering') return { state: 'busy', detail: 'ARCOS is restarting it' }
-    if (monitor.state === 'failed' && monitor.recoveryAttempts > 0) return { state: 'failed', detail: `ARCOS could not restart it. ${monitor.hint}`.trim() }
+    if (monitor.state === 'recovering') return { state: 'busy', detail: 'arcRelay is restarting it' }
+    if (monitor.state === 'failed' && monitor.recoveryAttempts > 0) return { state: 'failed', detail: `arcRelay could not restart it. ${monitor.hint}`.trim() }
   }
   if (monitor && monitorIsNewer) {
     if (monitor.state === 'degraded' || monitor.state === 'failed') {
@@ -74,7 +74,7 @@ function keyFinding(saved: boolean | null, missing: string): Finding {
   return saved ? { state: 'key-saved', detail: 'Key saved, not tested' } : { state: 'setup', detail: missing }
 }
 
-/** The one place that decides what ARCOS may claim about a service. Every screen draws this and adds nothing. */
+/** The one place that decides what arcRelay may claim about a service. Every screen draws this and adds nothing. */
 export function serviceViews(facts: ServiceFacts): ServiceView[] {
   const { voice } = facts
   const local = (['openclaw', 'fabric', 'ollama', 'arc-memory'] as const).flatMap((name) => {

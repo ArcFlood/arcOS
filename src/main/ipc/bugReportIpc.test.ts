@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 // Reports are saved under the home folder, so use a temporary one. Set before the modules load.
 const home = vi.hoisted(() => {
-  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcos-bug-report-`)
+  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcrelay-bug-report-`)
   process.env.HOME = dir
   return dir
 })

@@ -6,7 +6,7 @@ const connected = {
   state: 'connected' as const, botUserId: 'b', error: null, autoRespond: false,
   guilds: [{ id: 'g', name: 'Studio' }],
   channels: [{ id: 'c1', name: 'general', type: 0, guildId: 'g' }, { id: 'c2', name: 'builds', type: 0, guildId: 'g' }],
-  projectMapping: { c1: 'arcos' },
+  projectMapping: { c1: 'arcrelay' },
   monitoredChannels: ['c1'],
 }
 
@@ -70,7 +70,7 @@ it('marks unsaved settings, and clears the mark once they are saved', async () =
   act(() => fireEvent.click(screen.getByRole('button', { name: 'Watch #builds' })))
   expect(screen.getByText('Unsaved')).toBeTruthy()
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })))
-  expect(electron.discordSaveConfig).toHaveBeenCalledWith({ projectMapping: { c1: 'arcos' }, monitoredChannels: ['c1', 'c2'], autoRespond: false })
+  expect(electron.discordSaveConfig).toHaveBeenCalledWith({ projectMapping: { c1: 'arcrelay' }, monitoredChannels: ['c1', 'c2'], autoRespond: false })
   expect(screen.queryByText('Unsaved')).toBeNull()
 })
 
@@ -128,8 +128,8 @@ it('marks a changed project name as unsaved', async () => {
 it('marks the selected tab with the shared tab style, which carries a bar and not only a colour', async () => {
   render(<DiscordPanel />)
   fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
-  expect(screen.getByRole('button', { name: 'Settings' }).classList.contains('arcos-tab-active')).toBe(true)
-  expect(screen.getByRole('button', { name: 'Messages' }).classList.contains('arcos-tab-active')).toBe(false)
+  expect(screen.getByRole('button', { name: 'Settings' }).classList.contains('arcrelay-tab-active')).toBe(true)
+  expect(screen.getByRole('button', { name: 'Messages' }).classList.contains('arcrelay-tab-active')).toBe(false)
 })
 
 it('names the auto-respond switch by its visible label', async () => {

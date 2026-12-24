@@ -8,7 +8,7 @@ import { log } from '../logger'
 import { enforceExecutePermission } from '../permissions/policy'
 import { runCommandAsync } from './commandRunner'
 
-const FABRIC_NOTE = 'Fabric is a command-line tool. ARCOS runs it on demand, so there is no server to start or stop.'
+const FABRIC_NOTE = 'Fabric is a command-line tool. arcRelay runs it on demand, so there is no server to start or stop.'
 const ARC_MEMORY_PORT = 8082
 const SERVICE_NAMES = new Set(['ollama', 'fabric', 'arc-memory', 'openclaw'])
 const serviceProcesses: Record<string, ChildProcess> = {}
@@ -56,7 +56,7 @@ async function checkFabric(): Promise<ServiceCheck> {
     return { running: true }
   } catch (error) {
     const { code, message } = error as Error & { code?: number | string | null }
-    if (code === 'ENOENT') return { running: false, needsSetup: true, problem: 'The fabric command is not installed, or is not on the PATH ARCOS uses.' }
+    if (code === 'ENOENT') return { running: false, needsSetup: true, problem: 'The fabric command is not installed, or is not on the PATH arcRelay uses.' }
     return { running: code === undefined ? null : false, problem: message }
   }
 }
@@ -106,7 +106,7 @@ async function confirmStopped(name: string): Promise<{ success: boolean; error?:
     running = (await getServiceStatus(name)).running
     if (running === false) return { success: true }
   }
-  return { success: false, error: running ? `${name} is still running after ARCOS asked it to stop.` : `ARCOS asked ${name} to stop, but could not confirm that it did.` }
+  return { success: false, error: running ? `${name} is still running after arcRelay asked it to stop.` : `arcRelay asked ${name} to stop, but could not confirm that it did.` }
 }
 
 export function startService(requestedName: unknown) {
@@ -145,7 +145,7 @@ export function startService(requestedName: unknown) {
       return { success: true }
     }
     if (name === 'openclaw') {
-      return { success: false, error: 'OpenClaw is linked from ~/.openclaw and is not started by ARCOS yet.' }
+      return { success: false, error: 'OpenClaw is linked from ~/.openclaw and is not started by arcRelay yet.' }
     }
   } catch (e) { return { success: false, error: String(e) } }
   return { success: false, error: 'Unknown service' }
@@ -176,7 +176,7 @@ export async function stopService(requestedName: unknown) {
       await killPortListeners(ARC_MEMORY_PORT)
     }
     if (name === 'openclaw') {
-      return { success: false, error: 'OpenClaw is managed outside ARCOS right now.' }
+      return { success: false, error: 'OpenClaw is managed outside arcRelay right now.' }
     }
     return await confirmStopped(name)
   } catch (e) { return { success: false, error: String(e) } }

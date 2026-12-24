@@ -218,7 +218,7 @@ contextBridge.exposeInMainWorld('electron', {
   toolsList: () => ipcRenderer.invoke('tools:list'),
 })
 
-contextBridge.exposeInMainWorld('arcos', {
+contextBridge.exposeInMainWorld('arcrelay', {
   models: {
     list: () => ipcRenderer.invoke('ollama-list-models'),
     details: () => ipcRenderer.invoke('ollama-list-model-details'),

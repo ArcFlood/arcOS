@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 
 // Reports are saved under the home folder, so use a temporary one. Set before the modules load.
 const home = vi.hoisted(() => {
-  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcos-gates-`)
+  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcrelay-gates-`)
   process.env.HOME = dir
   return dir
 })
@@ -29,7 +29,7 @@ import { enforceExecutePermission } from './policy'
 
 const ALLOW = 0
 const DENY = 1
-const issueUrl = 'https://github.com/example/arcos/issues/1'
+const issueUrl = 'https://github.com/example/arcrelay/issues/1'
 const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
 const ipcMain = { handle: (name: string, handler: never) => handlers.set(name, handler) } as unknown as IpcMain
 registerBugReportIpc(ipcMain)
@@ -39,7 +39,7 @@ registerModelStreamingIpc(ipcMain, activeStreams, () => '', enforceExecutePermis
 const fetchMock = vi.fn()
 beforeEach(() => {
   expect(os.homedir()).toBe(home)
-  fs.mkdirSync(path.join(home, 'arcos', '.git'), { recursive: true })
+  fs.mkdirSync(path.join(home, 'arcrelay', '.git'), { recursive: true })
   vi.stubGlobal('fetch', fetchMock.mockReset().mockImplementation(async () => new Response('{"status":"success"}\n')))
   showMessageBoxSync.mockReset()
   spawn.mockReset().mockImplementation((_command: string, args: string[]) => {

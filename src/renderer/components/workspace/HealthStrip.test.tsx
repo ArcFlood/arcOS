@@ -66,7 +66,7 @@ it('says a service has not been checked yet instead of giving a time', () => {
   expect(within(screen.getByRole('dialog', { name: 'Ollama' })).getByText('Not checked yet')).toBeTruthy()
 })
 
-it('offers Stop and Restart where ARCOS runs the service, and no Start or Stop where it cannot', () => {
+it('offers Stop and Restart where arcRelay runs the service, and no Start or Stop where it cannot', () => {
   strip()
   open(/^ARC-Memory:/)
   fireEvent.click(screen.getByRole('button', { name: 'Stop ARC-Memory' }))

@@ -1,10 +1,10 @@
-# ARCOS
+# arcRelay
 
-ARCOS is a local-first desktop control surface for a PAI-based workflow. It is not a generic chat shell. It is the operating layer that coordinates prompt composition, routing, observability, memory, and local model execution.
+arcRelay is a local-first desktop control surface for a PAI-based workflow. It is not a generic chat shell. It is the operating layer that coordinates prompt composition, routing, observability, memory, and local model execution.
 
 Core request path:
 
-`ARCOS -> PAI core context + memory -> OpenClaw -> model choice -> Fabric -> Response Composer -> model`
+`arcRelay -> PAI core context + memory -> OpenClaw -> model choice -> Fabric -> Response Composer -> model`
 
 The model is chosen once, before Fabric, so Fabric and the final answer use the same model.
 OpenClaw can suggest a model only in `auto` routing mode and within the daily budget.
@@ -12,13 +12,13 @@ When Claude is chosen, Fabric calls it with Fabric's own Anthropic setup (`fabri
 
 Test path:
 
-`ARCOS -> model`
+`arcRelay -> model`
 
 The test path is available from the Terminal `T` toggle when you need to bypass PAI/OpenClaw/Fabric and send directly to the model.
 
 ## Current Scope
 
-ARCOS currently includes:
+arcRelay currently includes:
 - modular grid workspace with saved layouts and multi-page workspaces
 - Terminal module with queued sends, visible thinking state, model indicator, and optional voice playback
 - Routing, Services, Transparency, History, Memory Search, Dev Tools, Automation, and Hestia modules
@@ -26,7 +26,7 @@ ARCOS currently includes:
 - OpenClaw-aware request composition with runtime files kept internal to the OpenClaw stage
 - Fabric integration for prompt-pattern routing
 - local Ollama execution with request token tracking
-- ElevenLabs playback inside ARCOS
+- ElevenLabs playback inside arcRelay
 - startup overlay and bundled greeting audio
 - a 4-mode permission policy (`readonly` / `workspace-only` / `ask` / `unrestricted`) gating write/execute IPC; loosening it needs a yes in a native dialog
 - Electron hardening in place: `contextIsolation`, `sandbox`, `nodeIntegration: false`, `webSecurity`, allowlisted preload, validated IPC channels
@@ -44,7 +44,7 @@ Required for the intended local stack:
 - OpenClaw
 - Fabric
 
-Optional but expected for the fuller ARCOS experience:
+Optional but expected for the fuller arcRelay experience:
 - ARC-Memory
 - Obsidian vault for memory ingestion and write-back
 - ElevenLabs API key for voice playback
@@ -52,10 +52,10 @@ Optional but expected for the fuller ARCOS experience:
 
 Important architectural note:
 
-If ARCOS is run without OpenClaw and Fabric, the app still functions, but it is not running the intended full orchestration path.
+If arcRelay is run without OpenClaw and Fabric, the app still functions, but it is not running the intended full orchestration path.
 
 Roles:
-- ARCOS: UI, orchestration surface, observability, and operator controls
+- arcRelay: UI, orchestration surface, observability, and operator controls
 - PAI core: base identity and response contract
 - OpenClaw: gateway/orchestration analysis layer
 - Fabric: prompt-skill / pattern layer
@@ -65,8 +65,8 @@ Roles:
 ## Quick Start
 
 ```bash
-git clone <repo-url>
-cd arcos
+git clone <repo-url> arcrelay
+cd arcrelay
 npm install
 ```
 
@@ -97,7 +97,7 @@ This repo includes safe template files for the OpenClaw sidecar workspace under:
 Included templates:
 - [openclaw-template/openclaw.example.json](openclaw-template/openclaw.example.json)
 - [openclaw-template/workspace/BOOTSTRAP.md](openclaw-template/workspace/BOOTSTRAP.md)
-- [openclaw-template/workspace/ARCOS_RUNTIME.md](openclaw-template/workspace/ARCOS_RUNTIME.md)
+- [openclaw-template/workspace/ARCRELAY_RUNTIME.md](openclaw-template/workspace/ARCRELAY_RUNTIME.md)
 - [openclaw-template/workspace/HOOKS.md](openclaw-template/workspace/HOOKS.md)
 - [openclaw-template/workspace/AGENTS.md](openclaw-template/workspace/AGENTS.md)
 - [openclaw-template/workspace/TOOLS.md](openclaw-template/workspace/TOOLS.md)
@@ -144,7 +144,7 @@ Implemented and usable:
 - session history export and archive-to-memory flow
 - memory hygiene scan for short/duplicate/low-value memory files
 - startup greeting overlay
-- direct ARCOS-hosted ElevenLabs playback
+- direct arcRelay-hosted ElevenLabs playback
 - main-process refactor out of a single `main.ts` god file
 - canonical execution chain with degraded-with-warning per stage
 - service watchdog with recovery recipes; daily audit engine

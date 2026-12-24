@@ -1,4 +1,4 @@
-# arc-memory — ARCOS Memory System
+# arc-memory — arcRelay Memory System
 
 Local RAG pipeline for semantic search over 1000+ past AI conversations.
 Runs entirely on-device via Ollama. No API calls, no cost, no data leaving your machine.
@@ -88,5 +88,5 @@ Files without valid `source` frontmatter are skipped (logged, not errors).
 
 - **Phase 1 (current):** Working CLI retrieval + MCP server
 - **Phase 2:** HyDE query expansion + cross-encoder reranking + file watcher
-- **Phase 3:** ARCOS `/memory` slash command integration
-- **Phase 4:** Bidirectional write-back (ARCOS → Obsidian → Memory)
+- **Phase 3:** arcRelay `/memory` slash command integration
+- **Phase 4:** Bidirectional write-back (arcRelay → Obsidian → Memory)

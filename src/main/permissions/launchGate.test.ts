@@ -37,7 +37,7 @@ const activeStreams = new Map<string, AbortController>()
 
 let home: string
 beforeAll(() => {
-  home = fs.mkdtempSync(path.join(os.tmpdir(), 'arcos-launch-gate-'))
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'arcrelay-launch-gate-'))
   vi.stubEnv('HOME', home)
   const write = (file: string, content = '') => {
     fs.mkdirSync(path.dirname(path.join(home, file)), { recursive: true })

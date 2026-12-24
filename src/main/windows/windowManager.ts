@@ -132,7 +132,7 @@ export class WindowManager {
       },
     })
 
-    win.setTitle(`ARCOS · ${title ?? panelId}`)
+    win.setTitle(`arcRelay · ${title ?? panelId}`)
     win.once('ready-to-show', () => (behind ? win.showInactive() : win.show()))
     loadRenderer(win, {
       isDev: this.isDev,

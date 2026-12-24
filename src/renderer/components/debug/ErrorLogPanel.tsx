@@ -12,7 +12,7 @@ import { Bug, Check, Copy, FileText, Info, RefreshCw, X } from '../visual/icons'
 import StatusMark from '../visual/StatusMark'
 import Tooltip from '../visual/Tooltip'
 
-const LOG_FILE = '~/.noah-ai-hub/logs/arcos.log'
+const LOG_FILE = '~/.noah-ai-hub/logs/arcrelay.log'
 
 type LogCategory =
   | 'prompt_delivery' | 'trust_gate' | 'compile' | 'plugin_startup'
@@ -42,7 +42,7 @@ const CATEGORY_LABELS: Record<LogCategory, string> = {
 const CATEGORY_RECOVERY: Record<LogCategory, string> = {
   prompt_delivery: 'Check the active model tier and API key. Try resending or switching to a local model.',
   trust_gate:      'Review budget limits in Settings or confirm the API key has adequate permissions.',
-  compile:         'A schema or build error. Check recent plugin/manifest changes or restart ARCOS.',
+  compile:         'A schema or build error. Check recent plugin/manifest changes or restart arcRelay.',
   plugin_startup:  'Check the plugin JSON for invalid fields. Reinstall from the Tools panel.',
   mcp_startup:     'The MCP server process failed to start. Check its config and logs, then retry from Services.',
   mcp_handshake:   'The MCP server started but tool negotiation failed. Verify server version compatibility.',
@@ -201,7 +201,7 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
                 onClick={() => setFilter(filter === level ? 'all' : level)}
                 aria-pressed={filter === level}
                 aria-label={`${name}: ${counts[level]}`}
-                className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs ${filter === level ? 'arcos-action-primary' : 'arcos-action'}`}
+                className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs ${filter === level ? 'arcrelay-action-primary' : 'arcrelay-action'}`}
               >
                 <LevelMark level={level} label="" />
                 {counts[level]}
@@ -216,7 +216,7 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
             aria-pressed={autoRefresh}
             tooltip={autoRefresh ? 'Live updates every 2 seconds are on. Press to pause.' : 'Live updates are paused. Press to resume.'}
             onClick={() => setAutoRefresh((v) => !v)}
-            className={autoRefresh ? 'arcos-action-primary' : ''}
+            className={autoRefresh ? 'arcrelay-action-primary' : ''}
           />
           <IconButton icon={copying ? Check : Copy} label={copying ? 'Copied' : 'Copy shown entries'} onClick={handleCopyAll} />
           <IconButton icon={FileText} label="Open log file" tooltip={`Open log file: ${LOG_FILE}`} onClick={handleOpenFile} />
@@ -245,7 +245,7 @@ export default function ErrorLogPanel({ open = true, onClose, onOpenBugReport, e
                 aria-pressed={categoryFilter === cat}
                 className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
                   categoryFilter === cat
-                    ? 'arcos-action-primary'
+                    ? 'arcrelay-action-primary'
                     : 'bg-slate-800 border-slate-700 text-text-muted hover:text-slate-300'
                 }`}
               >

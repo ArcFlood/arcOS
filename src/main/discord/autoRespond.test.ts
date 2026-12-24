@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 // The gateway saves its settings under the home folder, so use a temporary one. Set before the modules load.
 const home = vi.hoisted(() => {
-  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcos-discord-`)
+  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcrelay-discord-`)
   process.env.HOME = dir
   return dir
 })
@@ -62,11 +62,11 @@ it('does not send a reply when the policy turns readonly while the reply is bein
 it('drops saved channel ids that are not Discord ids when it loads the settings', async () => {
   const fs = process.getBuiltinModule('fs')
   fs.writeFileSync(`${home}/.noah-ai-hub/discord-config.json`, JSON.stringify({
-    projectMapping: { [channel]: 'arcos', '../webhooks/1/token?': 'x' },
+    projectMapping: { [channel]: 'arcrelay', '../webhooks/1/token?': 'x' },
     monitoredChannels: [channel, '../users/@me?'],
     autoRespond: false,
   }))
   disconnectDiscord()
   await connectDiscord('token')
-  expect(getDiscordStatus()).toMatchObject({ projectMapping: { [channel]: 'arcos' }, monitoredChannels: [channel] })
+  expect(getDiscordStatus()).toMatchObject({ projectMapping: { [channel]: 'arcrelay' }, monitoredChannels: [channel] })
 })

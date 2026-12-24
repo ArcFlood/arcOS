@@ -48,7 +48,7 @@ it('keeps the manual commands reachable and the check-only policy visible', asyn
     'go install github.com/danielmiessler/fabric@latest'
   )
   expect(screen.getByRole('button', { name: 'Copy the Fabric check command' })).toBeTruthy()
-  expect(screen.getByText(/ARCOS never runs update commands/)).toBeTruthy()
+  expect(screen.getByText(/arcRelay never runs update commands/)).toBeTruthy()
 })
 
 it('shows a failed check as an error, not as an empty list', async () => {

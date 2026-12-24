@@ -11,8 +11,8 @@ Examples:
 - Fabric install location
 - model notes
 
-## ARCOS Runtime Notes
+## arcRelay Runtime Notes
 
 - PAI CORE is canonical. Do not duplicate it here.
-- This workspace is for ARCOS-specific runtime behavior and orchestration.
+- This workspace is for arcRelay-specific runtime behavior and orchestration.
 - Prefer local file and coding workflows over generic chatbot behavior.

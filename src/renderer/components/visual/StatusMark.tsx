@@ -4,7 +4,7 @@ import { STATUS_STATES, type StatusState } from './statusState'
 export { STATUS_STATES, type StatusState }
 
 // Cut out of the filled shapes, so it stays readable on any panel.
-const cut = { stroke: 'var(--arcos-bg-0)', strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const
+const cut = { stroke: 'var(--arcrelay-bg-0)', strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const
 const line = { stroke: 'currentColor', strokeWidth: 2.75, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const
 
 /** Each state differs in outline as well as colour, so it can be told apart without colour. */

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Tooltip from './visual/Tooltip'
 
-const ARCOS_ICON_URL = new URL('../../../build/icon.png', import.meta.url).href
-const STARTUP_AUDIO_URL = new URL('../assets/arcos_default_greeting.mp3', import.meta.url).href
+const ARCRELAY_ICON_URL = new URL('../../../build/icon.png', import.meta.url).href
+const STARTUP_AUDIO_URL = new URL('../assets/arcrelay_default_greeting.mp3', import.meta.url).href
 const STARTUP_MAX_VISIBLE_MS = 4_000
 
 export default function StartupSequence() {
@@ -59,15 +59,15 @@ export default function StartupSequence() {
       <Tooltip text="Close start screen. It also closes by itself.">
         <button
           type="button"
-          aria-label="ARCOS: close start screen"
+          aria-label="arcRelay: close start screen"
           onClick={dismiss}
           className="flex flex-col items-center gap-6 rounded-[2rem] border border-white/10 bg-[#121820]/80 px-10 py-9 shadow-2xl"
         >
           <audio ref={audioRef} src={STARTUP_AUDIO_URL} preload="auto" />
-          <span className="arcos-startup-orb">
-            <img src={ARCOS_ICON_URL} alt="" className="h-28 w-28 rounded-[1.75rem] object-cover" />
+          <span className="arcrelay-startup-orb">
+            <img src={ARCRELAY_ICON_URL} alt="" className="h-28 w-28 rounded-[1.75rem] object-cover" />
           </span>
-          <span className="text-xl font-semibold tracking-[0.18em] text-text">ARCOS</span>
+          <span className="text-xl font-semibold tracking-[0.18em] text-text">arcRelay</span>
         </button>
       </Tooltip>
     </div>

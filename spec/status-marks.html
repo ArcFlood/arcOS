@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>ARCOS status marks: approval sheet</title>
+<html lang="en"><head><meta charset="utf-8"><title>arcRelay status marks: approval sheet</title>
 <!-- Draws the real StatusMark component. Open it through `npm run demo`: http://localhost:5173/spec/status-marks.html (use the port the demo prints). -->
 <style>
 body{padding:1.5rem!important;overflow:auto;user-select:text}
-table{border-collapse:collapse}th,td{padding:.6rem 1rem;text-align:left;border-bottom:1px solid var(--arcos-line);font-weight:400}th{color:var(--arcos-text-muted)}
+table{border-collapse:collapse}th,td{padding:.6rem 1rem;text-align:left;border-bottom:1px solid var(--arcrelay-line);font-weight:400}th{color:var(--arcrelay-text-muted)}
 .grey{filter:grayscale(1)}p{max-width:60ch}td svg,td canvas{display:block}
 </style></head><body>
 <h1 style="font-size:1.4rem">Status marks</h1>
@@ -24,7 +24,7 @@ flushSync(()=>createRoot(document.getElementById('sheet')).render(h('table',null
 for(const canvas of document.querySelectorAll('canvas')){
  const svg=canvas.closest('tr').querySelector('svg'),copy=svg.cloneNode(true),css=getComputedStyle(svg)
  copy.setAttribute('xmlns','http://www.w3.org/2000/svg');copy.setAttribute('color',css.color)
- const source=copy.outerHTML.replaceAll('var(--arcos-bg-0)',getComputedStyle(document.documentElement).getPropertyValue('--arcos-bg-0').trim()).replaceAll('currentColor',css.color)
+ const source=copy.outerHTML.replaceAll('var(--arcrelay-bg-0)',getComputedStyle(document.documentElement).getPropertyValue('--arcrelay-bg-0').trim()).replaceAll('currentColor',css.color)
  const image=new Image();image.src='data:image/svg+xml,'+encodeURIComponent(source);await image.decode()
  const c=canvas.getContext('2d');c.filter='grayscale(1)';c.drawImage(image,0,0,14,14)
 }

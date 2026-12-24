@@ -1,5 +1,5 @@
 {
-  "name": "arcos",
+  "name": "arcrelay",
   "version": "2.3.0",
   "description": "Visual orchestration layer for A.R.C. (AI Reasoning Companion) infrastructure",
   "main": "dist-electron/main.js",
@@ -62,8 +62,8 @@
     "vitest": "^5.1.2"
   },
   "build": {
-    "appId": "com.arcos",
-    "productName": "ARCOS",
+    "appId": "com.arcrelay",
+    "productName": "arcRelay",
     "copyright": "Copyright © 2026 Noah Powell",
     "mac": {
       "identity": null,

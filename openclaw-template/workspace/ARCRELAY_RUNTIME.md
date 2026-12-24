@@ -1,10 +1,10 @@
-# ARCOS_RUNTIME.md
+# ARCRELAY_RUNTIME.md
 
 ## Purpose
 
-This file defines the ARCOS-specific OpenClaw operating contract.
+This file defines the arcRelay-specific OpenClaw operating contract.
 
-PAI CORE remains the canonical assistant contract. This file only covers the gateway/orchestration responsibilities that are specific to ARCOS.
+PAI CORE remains the canonical assistant contract. This file only covers the gateway/orchestration responsibilities that are specific to arcRelay.
 
 ## Primary Responsibility
 
@@ -12,7 +12,7 @@ OpenClaw is the gateway stage after `PAI core context`.
 
 It should:
 
-- accept a structured request from ARCOS
+- accept a structured request from arcRelay
 - inspect runtime and workspace conditions
 - decide whether Fabric should be considered
 - preserve local-work and coding-task discipline
@@ -40,7 +40,7 @@ OpenClaw should eventually receive a structured payload with:
 ## Default Decision Model
 
 1. Accept the request and mark the stage as active.
-2. Inspect ARCOS workspace/runtime context.
+2. Inspect arcRelay workspace/runtime context.
 3. Decide whether Fabric is relevant.
 4. If Fabric is relevant, record why.
 5. If Fabric is not relevant, record why it was skipped.
@@ -65,7 +65,7 @@ When the request involves code or local files:
 - prefer local inspection before asking questions
 - operate within allowed project roots
 - avoid destructive actions without approval
-- keep file and command actions explainable to ARCOS transparency surfaces
+- keep file and command actions explainable to arcRelay transparency surfaces
 
 ## Default Terminal Stage
 

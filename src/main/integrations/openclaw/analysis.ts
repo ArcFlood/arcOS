@@ -154,7 +154,7 @@ export async function analyzeWithOpenClaw(request: OpenClawAnalysisRequest): Pro
   const sessionKey = `arcos-gateway:${request.conversationId}`
   const installedFabricPatterns = await listFabricPatternsForAnalysis()
   const message = [
-    'You are the OpenClaw gateway stage for ARCOS.',
+    'You are the OpenClaw gateway stage for arcRelay.',
     'Analyze the request for orchestration only. Do not answer the user directly.',
     'Return strict JSON with these keys only:',
     '{',

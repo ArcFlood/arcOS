@@ -43,9 +43,9 @@ export function WorkspaceNotices() {
       </div>
       {notices.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          <button onClick={clearNotices} className="arcos-action rounded px-2.5 py-1.5 text-xs">Clear</button>
+          <button onClick={clearNotices} className="arcrelay-action rounded px-2.5 py-1.5 text-xs">Clear</button>
           {ordered[0].level === 'error' && (
-            <button onClick={confirmResetWorkspace} className="arcos-action rounded px-2.5 py-1.5 text-xs">Reset workspace</button>
+            <button onClick={confirmResetWorkspace} className="arcrelay-action rounded px-2.5 py-1.5 text-xs">Reset workspace</button>
           )}
         </div>
       )}
@@ -106,14 +106,14 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
   }
 
   return (
-    <div className="arcos-shell flex flex-1 flex-col overflow-hidden">
+    <div className="arcrelay-shell flex flex-1 flex-col overflow-hidden">
       <WorkspaceNotices />
 
       {/* A size container, so rows can be a share of the visible height. */}
       {unreadable ? <LayoutRecovery /> : (
         <main aria-label="Workspace grid" className="min-h-0 flex-1 overflow-auto p-0" style={{ containerType: 'size' }}>
           <div
-            data-arcos-grid-shell="true"
+            data-arcrelay-grid-shell="true"
             className="relative grid gap-px bg-[#12161b]"
             onMouseMove={preview ? undefined : trackEmptyCell}
             onMouseLeave={() => setHover(null)}
@@ -132,7 +132,7 @@ export default function WorkspaceShell(props: WorkspaceShellProps) {
                   type="button"
                   aria-label="Add a module here"
                   onClick={() => setAdding(hover)}
-                  className="arcos-action flex items-center justify-center rounded-md text-sm leading-none"
+                  className="arcrelay-action flex items-center justify-center rounded-md text-sm leading-none"
                   style={{ gridColumn: `${hover.x + 1} / span 1`, gridRow: `${hover.y + 1} / span 1` }}
                 >
                   +

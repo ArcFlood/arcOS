@@ -32,7 +32,7 @@ includes the Routing model choices, and Recent Tool Runs with Stop in Services.
 
 | Screen | Main change |
 |---|---|
-| Top bar | Health strip for six services. Clicking one opens a small popover, never a module: mark, what was checked and when, the fix, Check now, and Start and Stop where ARCOS can do that. Claude and Voice open their settings. Pages, Layouts, Add, Undo, Tidy and Settings become icons, with the page name kept. Re-dock All moves into Layouts |
+| Top bar | Health strip for six services. Clicking one opens a small popover, never a module: mark, what was checked and when, the fix, Check now, and Start and Stop where arcRelay can do that. Claude and Voice open their settings. Pages, Layouts, Add, Undo, Tidy and Settings become icons, with the page name kept. Re-dock All moves into Layouts |
 | Terminal | Status mark that separates idle, busy, done and failed (today idle and offline are also green). Token meter. Queue count on its own chat only. Emoji become icons |
 | Routing | Request flow, 30-day budget gauge, token meter, connection marks. Recent choices show model, request, cost; the reason is in a tooltip |
 | Transparency | Request flow, then a timeline of marks. Filter becomes a four-step control. Errors and next steps stay open |
@@ -42,7 +42,7 @@ includes the Routing model choices, and Recent Tool Runs with Stop in Services.
 | Memory | Count tiles, index mark and age. Dash, not 0, when offline |
 | History, Session History | Icon tabs. Token meter per routing entry |
 | Analytics | Budget gauges, daily spend bars, spend by model |
-| Automation | Event marks. Hooks shown as "declared", because ARCOS does not know if they run |
+| Automation | Event marks. Hooks shown as "declared", because arcRelay does not know if they run |
 | Discord | Sign-in mark, eye icon for watched channels, saved or unsaved mark. Failed sends show an error |
 | Dev Tools | Branch with ahead and behind arrows, one bar for changed files, seven audit marks with the age of the report |
 | Platform Updates | "Installed, not compared with the latest version", never a plain check |
@@ -66,7 +66,7 @@ memory counts have no limit.
   today stays on "Starting download..." for good, shows the refusal.
 - Recovery instructions for Memory and OpenClaw that name a wrong command or a start that does not happen.
 - "Start Ollama automatically" in Settings, a switch that does nothing. It is removed.
-- "Extended Thinking" in Prompt Inspector, a line that says "Disabled" although ARCOS always asks local models to think. It is
+- "Extended Thinking" in Prompt Inspector, a line that says "Disabled" although arcRelay always asks local models to think. It is
   removed, with its unused setting.
 
 ### Deleted

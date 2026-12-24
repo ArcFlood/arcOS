@@ -440,7 +440,7 @@ export default function HestiaPanel() {
         <IconButton
           icon={Info}
           label="About Hestia"
-          tooltip="Local tracking only: CPU, memory, disk, network interfaces, top processes, uptime, and sensors when available. ARCOS chain, routing, and service state live in their own modules. Source: the local MIT-licensed hestia-core dashboard."
+          tooltip="Local tracking only: CPU, memory, disk, network interfaces, top processes, uptime, and sensors when available. arcRelay chain, routing, and service state live in their own modules. Source: the local MIT-licensed hestia-core dashboard."
         />
       </header>
 
@@ -545,7 +545,7 @@ function WidgetShell({
       >
         <div className="min-w-0">
           <Tooltip text={`${definition.description} Move or resize: click for buttons, or press Enter, then arrows move and Shift+arrows resize`}>
-            <button ref={moveRef} type="button" data-move onClick={() => { moveRef.current?.focus(); onMoveClick() }} className="arcos-kicker inline-flex min-h-6 cursor-move items-center rounded-sm">
+            <button ref={moveRef} type="button" data-move onClick={() => { moveRef.current?.focus(); onMoveClick() }} className="arcrelay-kicker inline-flex min-h-6 cursor-move items-center rounded-sm">
               {definition.title}
             </button>
           </Tooltip>
@@ -595,10 +595,10 @@ function Sparkline({
   const latest = values[values.length - 1] ?? 0
   const latestPercent = (latest / ceiling) * 100
   const stroke = latestPercent >= 90
-    ? 'var(--arcos-danger)'
+    ? 'var(--arcrelay-danger)'
     : latestPercent >= 50
-      ? 'var(--arcos-warning)'
-      : 'var(--arcos-success)'
+      ? 'var(--arcrelay-warning)'
+      : 'var(--arcrelay-success)'
   const fill = latestPercent >= 90
     ? 'rgba(221, 92, 92, 0.16)'
     : latestPercent >= 50
@@ -649,10 +649,10 @@ function ProcessGraphList({
       {visible.map((processInfo) => {
         const percent = Math.max(2, (processInfo.cpuPercent / maxCpu) * 100)
         const color = processInfo.cpuPercent >= 90
-          ? 'var(--arcos-danger)'
+          ? 'var(--arcrelay-danger)'
           : processInfo.cpuPercent >= 50
-            ? 'var(--arcos-warning)'
-            : 'var(--arcos-success)'
+            ? 'var(--arcrelay-warning)'
+            : 'var(--arcrelay-success)'
         return (
           <li key={`${processInfo.pid}-${processInfo.command}`} className="text-[10px]">
             <div className="flex items-center justify-between gap-2">

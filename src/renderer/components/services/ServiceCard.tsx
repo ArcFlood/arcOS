@@ -13,7 +13,7 @@ const STOP_EFFECT: Partial<Record<string, string>> = {
 
 interface Props {
   view: ServiceView
-  /** Missing for Claude and Voice, which ARCOS does not run. */
+  /** Missing for Claude and Voice, which arcRelay does not run. */
   service?: ServiceStatus
   onOpenSettings: () => void
 }
@@ -54,7 +54,7 @@ export default function ServiceCard({ view, service, onOpenSettings }: Props) {
     setRestarting(false)
   }
 
-  const ollamaHint = isOllama && state === 'off' && !/start it.*outside ARCOS/i.test(detail) ? 'Start it outside ARCOS.' : null
+  const ollamaHint = isOllama && state === 'off' && !/start it.*outside arcRelay/i.test(detail) ? 'Start it outside arcRelay.' : null
   const managementHint = service?.manageable === false && state === 'off' ? service.managementNote : null
   const hints = [ollamaHint, managementHint].filter(Boolean)
   const summary = hints.length ? [detail.replace(/\.$/, ''), ...hints].join('. ') : detail
@@ -64,7 +64,7 @@ export default function ServiceCard({ view, service, onOpenSettings }: Props) {
     checkedAt,
     service?.port ? `Port ${service.port}` : null,
     isOllama && service?.port ? `API: http://localhost:${service.port}/api` : null,
-    isOllama ? 'Managed outside ARCOS, because a restart here can disconnect loaded models.' : null,
+    isOllama ? 'Managed outside arcRelay, because a restart here can disconnect loaded models.' : null,
     service?.managementNote,
     ...(service?.detailLines ?? []),
   ].filter((line): line is string => Boolean(line))
@@ -76,7 +76,7 @@ export default function ServiceCard({ view, service, onOpenSettings }: Props) {
   }
 
   return (
-    <div className="arcos-subpanel min-w-0 space-y-2 rounded-xl p-2.5">
+    <div className="arcrelay-subpanel min-w-0 space-y-2 rounded-xl p-2.5">
       <span role="status" className="sr-only">{announcement}</span>
       {/* Its own region, so the action above is not read again when Copied clears. */}
       <span role="status" className="sr-only">{copied ? 'Copied' : ''}</span>
@@ -134,7 +134,7 @@ export default function ServiceCard({ view, service, onOpenSettings }: Props) {
               <button
                 key={link.label}
                 onClick={() => void (link.kind === 'url' ? window.electron.openExternal(link.target) : window.electron.openPath(link.target))}
-                className="arcos-action rounded px-2 py-1 text-xs"
+                className="arcrelay-action rounded px-2 py-1 text-xs"
               >
                 {link.label}
               </button>

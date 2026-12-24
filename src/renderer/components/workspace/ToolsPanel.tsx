@@ -96,7 +96,7 @@ export default function ToolsPanel() {
 
   return (
     <div className="space-y-3 p-3">
-      <section className="arcos-subpanel space-y-2 rounded-xl p-3">
+      <section className="arcrelay-subpanel space-y-2 rounded-xl p-3">
         <div className="flex items-center justify-between gap-2">
           <p className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-text">
             <StatusMark state={fabricState} label={`${STATE_NAMES[fabricState]}: ${fabricDetail}`} />
@@ -115,7 +115,7 @@ export default function ToolsPanel() {
           <p className="break-words text-xs text-warning">Sample list: Fabric did not return its patterns</p>
         )}
 
-        <div className="arcos-fit-grid gap-3 [--fit:16rem]">
+        <div className="arcrelay-fit-grid gap-3 [--fit:16rem]">
           <div className="space-y-2">
             <Tooltip text="Search pattern names and descriptions">
               <input
@@ -123,7 +123,7 @@ export default function ToolsPanel() {
                 onChange={(event) => setSearch(event.target.value)}
                 aria-label="Search patterns"
                 placeholder="Search"
-                className="arcos-input w-full rounded-md px-3 py-2 text-sm"
+                className="arcrelay-input w-full rounded-md px-3 py-2 text-sm"
               />
             </Tooltip>
             <div className="max-h-[280px] space-y-1 overflow-y-auto pr-1">
@@ -167,7 +167,7 @@ export default function ToolsPanel() {
                 aria-label="Pattern input"
                 placeholder={selectedPattern ? patternLabel(selectedPattern) : ''}
                 rows={7}
-                className="arcos-input min-h-[160px] w-full rounded-md px-3 py-3 text-sm"
+                className="arcrelay-input min-h-[160px] w-full rounded-md px-3 py-3 text-sm"
               />
             </Tooltip>
 
@@ -177,7 +177,7 @@ export default function ToolsPanel() {
                   type="button"
                   aria-disabled={runBlocked ? true : undefined}
                   onClick={handleRun}
-                  className={`arcos-action-primary rounded px-3 py-1.5 text-xs font-semibold ${runBlocked ? 'cursor-not-allowed opacity-40' : ''}`}
+                  className={`arcrelay-action-primary rounded px-3 py-1.5 text-xs font-semibold ${runBlocked ? 'cursor-not-allowed opacity-40' : ''}`}
                 >
                   Run
                 </button>
@@ -200,7 +200,7 @@ export default function ToolsPanel() {
         </div>
       </section>
 
-      <section className="arcos-subpanel space-y-2 rounded-xl p-3">
+      <section className="arcrelay-subpanel space-y-2 rounded-xl p-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-text">Plugins</h3>
           <div className="flex items-center gap-1">
@@ -214,7 +214,7 @@ export default function ToolsPanel() {
             <IconButton
               icon={FolderOpen}
               label="Open plugins folder"
-              tooltip="Open the plugins folder. ARCOS finds plugins there by itself and keeps them between launches."
+              tooltip="Open the plugins folder. arcRelay finds plugins there by itself and keeps them between launches."
               onClick={openPluginsDir}
             />
           </div>
@@ -235,7 +235,7 @@ export default function ToolsPanel() {
                 value={selectedPluginId}
                 onChange={(event) => setSelectedPluginId(event.target.value)}
                 aria-label="Plugin"
-                className="arcos-input w-full rounded-md px-3 py-2 text-sm"
+                className="arcrelay-input w-full rounded-md px-3 py-2 text-sm"
               >
                 {plugins.map((plugin) => (
                   <option key={plugin.id} value={plugin.id}>
@@ -269,14 +269,14 @@ export default function ToolsPanel() {
                     <>
                       <StatusMark state="working" label={`${selectedPlugin.name} is active`} />
                       <Tooltip text={`Stop using ${selectedPlugin.name} in the chain`}>
-                        <button type="button" onClick={() => deactivatePlugin()} className="arcos-action rounded px-3 py-1.5 text-xs font-semibold">
+                        <button type="button" onClick={() => deactivatePlugin()} className="arcrelay-action rounded px-3 py-1.5 text-xs font-semibold">
                           Deactivate
                         </button>
                       </Tooltip>
                     </>
                   ) : (
                     <Tooltip text={`Use ${selectedPlugin.name}'s commands, prompt override and stage behaviour in the chain`}>
-                      <button type="button" onClick={() => activatePlugin(selectedPlugin.id)} className="arcos-action-primary rounded px-3 py-1.5 text-xs font-semibold">
+                      <button type="button" onClick={() => activatePlugin(selectedPlugin.id)} className="arcrelay-action-primary rounded px-3 py-1.5 text-xs font-semibold">
                         Activate
                       </button>
                     </Tooltip>

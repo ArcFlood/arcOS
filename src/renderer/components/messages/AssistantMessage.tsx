@@ -45,7 +45,7 @@ function BookmarkButton({ message }: { message: Message }) {
           onClick={() => void handleSave()}
           aria-label={label}
           aria-disabled={saving || undefined}
-          className={`arcos-action inline-flex h-7 w-7 items-center justify-center rounded-md text-xs ${saved ? 'text-accent' : 'text-text-muted'}`}
+          className={`arcrelay-action inline-flex h-7 w-7 items-center justify-center rounded-md text-xs ${saved ? 'text-accent' : 'text-text-muted'}`}
         >
           <Star aria-hidden size={14} fill={saved ? 'currentColor' : 'none'} />
         </button>

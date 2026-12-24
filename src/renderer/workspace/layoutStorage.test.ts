@@ -482,18 +482,22 @@ describe('starting sizes', () => {
 describe('layout files', () => {
   it('refuses a file of an unknown version or without a list of modules, with the reason', () => {
     expect(readLayoutFile({ label: 'Mine', version: 3, layout: { modules: [] } })).toEqual({ status: 'unreadable', label: 'Mine', reason: 'Unknown layout file version 3.' })
-    expect(readLayoutFile({ label: 'Mine', version: undefined, layout: undefined })).toEqual({ status: 'unreadable', label: 'Imported Layout', reason: 'This is not an ARCOS layout file.' })
+    expect(readLayoutFile({ label: 'Mine', version: undefined, layout: undefined })).toEqual({ status: 'unreadable', label: 'Imported Layout', reason: 'This is not an arcRelay layout file.' })
     expect(readLayoutFile({ label: 'Mine', version: 2, layout: 'x' })).toEqual({ status: 'unreadable', label: 'Mine', reason: 'The file holds no list of modules.' })
   })
 })
 
 describe('checking a layout file field by field', () => {
-  const file = (more: Record<string, unknown>) => ({ label: 'Mine', version: 2, product: 'ARCOS', layout: { modules: [] }, ...more })
+  const file = (more: Record<string, unknown>) => ({ label: 'Mine', version: 2, product: 'arcRelay', layout: { modules: [] }, ...more })
 
-  it('refuses anything that is not an ARCOS layout file, with the reason', () => {
+  it('refuses anything that is not an arcRelay layout file, with the reason', () => {
     for (const bad of [null, 'x', 7, [], file({ product: 'Other' })]) {
-      expect(readLayoutFile(bad)).toEqual({ status: 'unreadable', label: 'Imported Layout', reason: 'This is not an ARCOS layout file.' })
+      expect(readLayoutFile(bad)).toEqual({ status: 'unreadable', label: 'Imported Layout', reason: 'This is not an arcRelay layout file.' })
     }
+  })
+
+  it.each(['arcRelay', 'ARCOS'])('opens a file saved by %s, the name now or before the rename', (product) => {
+    expect(readLayoutFile(file({ product })).status).toBe('ok')
   })
 
   it('refuses a layout name that is not text, with the reason', () => {

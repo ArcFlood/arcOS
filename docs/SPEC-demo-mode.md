@@ -4,7 +4,7 @@ Status: implemented
 
 ## Objective
 
-`npm run demo` opens the real ARCOS interface in a normal browser with fake data.
+`npm run demo` opens the real arcRelay interface in a normal browser with fake data.
 It is for developing the UI without Electron, Ollama, OpenClaw, Fabric or an API key.
 
 V1 makes three modules work fully: **Terminal**, **Routing** and **Transparency**.
@@ -16,7 +16,7 @@ replaces that one object. No component, store or service changes.
 
 ```mermaid
 flowchart LR
-  UI[Real ARCOS renderer] --> API[window.electron]
+  UI[Real arcRelay renderer] --> API[window.electron]
   API -->|npm run dev| P[preload and main process] --> S[Ollama, OpenClaw, Fabric]
   API -->|npm run demo| F[fake API] --> D[sample data in memory]
 ```
@@ -95,12 +95,12 @@ export const fakeElectron: Window['electron'] = {
 
 - **Always:** keep all fake data inside `src/renderer/demo/`; use invented sample data.
 - **Ask first:** changing any existing component, store or service; adding a dependency.
-- **Never:** contact a real service; read or write the real ARCOS database, vault or
+- **Never:** contact a real service; read or write the real arcRelay database, vault or
   API key; include the fake in a packaged build.
 
 ## Success Criteria
 
-1. With no local services running, `npm run demo` opens ARCOS in a browser showing
+1. With no local services running, `npm run demo` opens arcRelay in a browser showing
    Terminal, Routing and Transparency.
 2. A normal prompt shows thinking, streams a reply, and adds entries to Routing and
    Transparency for every chain stage.

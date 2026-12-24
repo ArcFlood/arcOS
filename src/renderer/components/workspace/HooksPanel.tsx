@@ -16,7 +16,7 @@ const STATUS_MARKS: Record<HookEventStatus, StatusState> = { started: 'busy', co
 const STAGES: HookStage[] = ['intake', 'context', 'routing', 'fabric', 'dispatch', 'tool', 'system']
 const STATUSES = Object.keys(STATUS_MARKS) as HookEventStatus[]
 
-const tabClass = (on: boolean) => `rounded px-2 py-0.5 transition-colors ${on ? 'arcos-tab-active text-text' : 'text-text-muted hover:text-text'}`
+const tabClass = (on: boolean) => `rounded px-2 py-0.5 transition-colors ${on ? 'arcrelay-tab-active text-text' : 'text-text-muted hover:text-text'}`
 
 export default function HooksPanel() {
   const events = useHookStore((s) => s.events)
@@ -48,7 +48,7 @@ export default function HooksPanel() {
   return (
     <div className="flex h-full flex-col text-xs text-text">
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        <Tooltip text="Hooks as ARCOS declares them. ARCOS does not check whether they run.">
+        <Tooltip text="Hooks as arcRelay declares them. arcRelay does not check whether they run.">
           <button type="button" onClick={() => setTab('hooks')} aria-pressed={tab === 'hooks'} className={tabClass(tab === 'hooks')}>Declared</button>
         </Tooltip>
         <Tooltip text={logTab.tip}>
@@ -85,7 +85,7 @@ export default function HooksPanel() {
                     onClick={() => setStatusFilter(statusFilter === st ? 'all' : st)}
                     aria-pressed={statusFilter === st}
                     aria-label={`Only ${st} events`}
-                    className={`inline-flex h-7 w-7 items-center justify-center rounded-md ${statusFilter === st ? 'arcos-tab-active' : 'arcos-action'}`}
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-md ${statusFilter === st ? 'arcrelay-tab-active' : 'arcrelay-action'}`}
                   >
                     <StatusMark state={STATUS_MARKS[st]} label="" />
                   </button>
@@ -120,7 +120,7 @@ export default function HooksPanel() {
 }
 
 function logTabText(load: HookLoad, total: number) {
-  if (load.state === 'ok') return { tip: `Hook events ARCOS recorded: ${total}`, label: `Log, ${total} events` }
+  if (load.state === 'ok') return { tip: `Hook events arcRelay recorded: ${total}`, label: `Log, ${total} events` }
   if (load.state === 'loading') return { tip: 'Reading the hook log', label: 'Log, loading' }
   return { tip: `Could not read the hook log: ${load.error}`, label: 'Log, not read' }
 }
@@ -148,7 +148,7 @@ function HookEventRow({ event }: { event: HookEvent }) {
   ].filter(Boolean).join(' · ')
 
   return (
-    <li className="arcos-subpanel rounded px-2 py-1">
+    <li className="arcrelay-subpanel rounded px-2 py-1">
       <div className="flex flex-wrap items-center gap-x-2">
         <StatusMark state={STATUS_MARKS[event.status] ?? 'unknown'} label={event.status[0].toUpperCase() + event.status.slice(1)} />
         <span className="font-mono text-text-muted">{event.eventType}</span>
@@ -196,9 +196,9 @@ function RegistryTab({ registeredHooks }: { registeredHooks: HookRegistryEntry[]
                 type="button"
                 onClick={() => { if (hook.sourceFile) void window.electron.openPath(hook.sourceFile) }}
                 aria-disabled={hook.sourceFile ? undefined : true}
-                className="arcos-action flex w-full items-center gap-2 rounded px-2 py-1 text-left"
+                className="arcrelay-action flex w-full items-center gap-2 rounded px-2 py-1 text-left"
               >
-                <StatusMark state={hook.active ? 'unknown' : 'off'} label={hook.active ? 'Declared on. ARCOS does not check whether it runs' : 'Declared off'} />
+                <StatusMark state={hook.active ? 'unknown' : 'off'} label={hook.active ? 'Declared on. arcRelay does not check whether it runs' : 'Declared off'} />
                 <span className="break-all font-mono">{hook.name}</span>
               </button>
             </Tooltip>

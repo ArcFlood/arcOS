@@ -7,7 +7,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The log is under the home folder, so use a temporary one. Set before the modules load.
 const home = vi.hoisted(() => {
-  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcos-chain-`)
+  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcrelay-chain-`)
   process.env.HOME = dir
   return dir
 })
@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
   dialog: {
     // The person always confirms a policy change here, so these tests count only the other dialogs.
     showMessageBoxSync: (options: { title: string }) =>
-      options.title === 'ARCOS Permission Policy' ? 1 : showMessageBoxSync(options),
+      options.title === 'arcRelay Permission Policy' ? 1 : showMessageBoxSync(options),
   },
   safeStorage: {},
   shell: {},
@@ -98,7 +98,7 @@ describe.each([
     expect(runs).toHaveBeenCalledTimes(2)
     expect(showMessageBoxSync).toHaveBeenCalledOnce()
     expect(showMessageBoxSync.mock.calls[0][0]).toMatchObject({
-      buttons: ['Allow Until ARCOS Quits', 'Deny'], defaultId: DENY, cancelId: DENY,
+      buttons: ['Allow Until arcRelay Quits', 'Deny'], defaultId: DENY, cancelId: DENY,
     })
   })
 
@@ -145,7 +145,7 @@ it('logs an approval, and log:clear keeps it', async () => {
   await fabric()
   clearLog()
   expect(getLogEntries().at(-1)).toMatchObject({
-    source: 'main', category: 'trust_gate', message: 'User approved this action until ARCOS quits. Action: run Fabric',
+    source: 'main', category: 'trust_gate', message: 'User approved this action until arcRelay quits. Action: run Fabric',
   })
 })
 

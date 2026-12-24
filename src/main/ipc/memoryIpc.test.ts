@@ -55,7 +55,7 @@ describe('memory-status', () => {
 })
 
 describe('memory:vault-write', () => {
-  const vault = fs.mkdtempSync(path.join(os.tmpdir(), 'arcos-vault-'))
+  const vault = fs.mkdtempSync(path.join(os.tmpdir(), 'arcrelay-vault-'))
   const folder = path.join(vault, 'arcos')
   const handlers = new Map<string, (event: unknown, params: unknown) => Promise<{ success: boolean; filePath?: string }>>()
   registerMemoryIpc({ handle: (name: string, handler: never) => handlers.set(name, handler) } as unknown as IpcMain, () => ({ VAULT_PATH: vault }), () => null, () => null)

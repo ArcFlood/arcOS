@@ -9,7 +9,7 @@ vi.mock('electron', () => ({ dialog: { showOpenDialog: async () => ({ canceled: 
 
 import { registerLayoutTransferIpc } from './layoutTransferIpc'
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arcos-layout-import-'))
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arcrelay-layout-import-'))
 const handlers = new Map<string, () => Promise<unknown>>()
 registerLayoutTransferIpc({ handle: (name: string, handler: never) => handlers.set(name, handler) } as unknown as IpcMain, () => undefined)
 const importFile = (name: string, content: string) => {

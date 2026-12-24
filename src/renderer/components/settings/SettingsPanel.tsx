@@ -20,7 +20,7 @@ type Tab = 'general' | 'response_tuner' | 'appearance' | 'connections' | 'models
 
 const TAB_LABELS: Array<{ id: Tab; label: string; kicker: string; icon: LucideIcon }> = [
   { id: 'general', label: 'General', kicker: 'Routing and defaults', icon: SlidersHorizontal },
-  { id: 'response_tuner', label: 'Response Tuner', kicker: 'ARCOS identity and reply shaping', icon: MessageSquare },
+  { id: 'response_tuner', label: 'Response Tuner', kicker: 'arcRelay identity and reply shaping', icon: MessageSquare },
   { id: 'appearance', label: 'Appearance', kicker: 'Theme and typography', icon: Palette },
   { id: 'connections', label: 'Connections', kicker: 'Claude and budget', icon: Plug },
   { id: 'models', label: 'Models', kicker: 'Local runtime inventory', icon: Cpu },
@@ -31,8 +31,8 @@ const TAB_LABELS: Array<{ id: Tab; label: string; kicker: string; icon: LucideIc
 const ROUTING_ABOUT = 'Auto picks a model for each request from its length and content. Cost first leans on the local model and Haiku, Quality first on Sonnet. An active plugin\'s own model comes first. Otherwise, once the daily budget is reached, every mode uses the local model.'
 
 const PERMISSION_TEXT: Record<PermissionPolicy, string> = {
-  readonly: 'Read Only blocks ARCOS write-back/export actions.',
-  'workspace-only': 'Workspace Only allows managed writes inside ARCOS project, app data, and configured vault roots.',
+  readonly: 'Read Only blocks arcRelay write-back/export actions.',
+  'workspace-only': 'Workspace Only allows managed writes inside arcRelay project, app data, and configured vault roots.',
   ask: 'Ask Each Time prompts before write/execute actions.',
   unrestricted: 'Unrestricted allows user-selected export paths.',
 }
@@ -41,7 +41,7 @@ const PAI_VOICE_SECTIONS: Array<{ id: PaiVoiceSection; label: string; descriptio
   { id: 'ANSWER', label: 'Answer', description: 'Full direct answer and details.' },
   { id: 'SUMMARY', label: 'Summary', description: 'High-level response overview.' },
   { id: 'ANALYSIS', label: 'Analysis', description: 'Reasoning and evaluation details.' },
-  { id: 'ACTIONS', label: 'Actions', description: 'What ARCOS did or recommends doing.' },
+  { id: 'ACTIONS', label: 'Actions', description: 'What arcRelay did or recommends doing.' },
   { id: 'RESULTS', label: 'Results', description: 'The concrete output or answer.' },
   { id: 'STATUS', label: 'Status', description: 'Current state after the response.' },
   { id: 'CAPTURE', label: 'Capture', description: 'What should be retained or noted.' },
@@ -49,7 +49,7 @@ const PAI_VOICE_SECTIONS: Array<{ id: PaiVoiceSection; label: string; descriptio
   { id: 'COMPLETED', label: 'Completed', description: 'Completion summary.' },
 ]
 
-/** Label, keys as shown, and the module shortcut ids they take, so Settings can refuse a shortcut ARCOS already uses. */
+/** Label, keys as shown, and the module shortcut ids they take, so Settings can refuse a shortcut arcRelay already uses. */
 const SHORTCUT_ROWS: Array<[string, string, string[]]> = [
   ['New Terminal Session', '⌘K', ['mod+k']],
   ['New Terminal Session', '⌘T', ['mod+t']],
@@ -94,7 +94,7 @@ function KeyCaps({ keys }: { keys: string }) {
 }
 
 /** Shades every panel can use as its background, as in the default theme, for when the page has no styles. */
-const PANEL_BACKGROUNDS: Array<[string, string]> = [['--arcos-bg-0', '#0f1114'], ['--arcos-bg-1', '#15191e'], ['--arcos-bg-2', '#1b2128'], ['--arcos-bg-3', '#232a33']]
+const PANEL_BACKGROUNDS: Array<[string, string]> = [['--arcrelay-bg-0', '#0f1114'], ['--arcrelay-bg-1', '#15191e'], ['--arcrelay-bg-2', '#1b2128'], ['--arcrelay-bg-3', '#232a33']]
 
 /** The worst contrast of a colour on the panel backgrounds, when it is below what it needs, else null. */
 // shortcut: measures against the theme on screen, not one picked but not yet saved; pass the picked theme's colours when themes move into TypeScript.
@@ -152,7 +152,7 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
   const [activeTab, setActiveTab] = useState<Tab>('general')
   const [shortcutRefusal, setShortcutRefusal] = useState('')
   const [escapeWarned, setEscapeWarned] = useState(false)
-  /** undefined while ARCOS asks, null when it could not tell */
+  /** undefined while arcRelay asks, null when it could not tell */
   const [voiceStatus, setVoiceStatus] = useState<{
     healthy: boolean
     port: number
@@ -348,7 +348,7 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
               {activeTab === 'general' && (
                 <div className="space-y-6">
                   <Section title="Routing Policy" about={ROUTING_ABOUT}>
-                    <div className="arcos-fit-grid gap-4 [--fit:14rem]">
+                    <div className="arcrelay-fit-grid gap-4 [--fit:14rem]">
                       <Field label="Mode" tip="Which model answers. Auto chooses for each request.">
                         <select
                           value={local.routingMode}
@@ -379,7 +379,7 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
                   </Section>
 
                   <Section title="Keyboard Shortcuts">
-                    <div className="arcos-fit-grid gap-2 text-xs [--fit:14rem]">
+                    <div className="arcrelay-fit-grid gap-2 text-xs [--fit:14rem]">
                       {SHORTCUT_ROWS.map(([label, shortcut]) => (
                         <div key={`${label} ${shortcut}`} className="flex items-center justify-between gap-4 rounded-lg border border-border bg-[#0f1318] px-3 py-2">
                           <span>{label}</span>
@@ -391,7 +391,7 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
 
                   <Section title="Module Shortcuts" about="Terminal uses ⌘T because more than one Terminal can be open at once.">
                     <p className="mb-3 text-xs text-text-muted">Click a field and press the keys. Backspace clears.</p>
-                    <div className="arcos-fit-grid gap-3 [--fit:14rem]">
+                    <div className="arcrelay-fit-grid gap-3 [--fit:14rem]">
                       {SHORTCUT_ASSIGNABLE_PANELS.map((panel) => (
                         <Field key={panel.id} label={panel.title} tip="Press a shortcut with ⌘, ⌥ or ⇧. Backspace or Delete clears it. Escape leaves the field.">
                           <input
@@ -409,7 +409,7 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
                   </Section>
 
                   <Section title="Permission Policy" about={Object.values(PERMISSION_TEXT).join(' ')}>
-                    <Field label="Current Mode" tip="What ARCOS may write or run without asking">
+                    <Field label="Current Mode" tip="What arcRelay may write or run without asking">
                       <select
                         value={local.permissionPolicy}
                         onChange={(e) => setLocal((s) => ({ ...s, permissionPolicy: e.target.value as PermissionPolicy }))}
@@ -429,7 +429,7 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
               {activeTab === 'appearance' && (
                 <div className="space-y-6">
                   <Section>
-                    <div className="arcos-fit-grid gap-4 [--fit:14rem]">
+                    <div className="arcrelay-fit-grid gap-4 [--fit:14rem]">
                       <Field label="Theme" tip="Colours for the whole app">
                         <select
                           value={local.appearanceTheme}
@@ -462,7 +462,7 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
                   </Section>
 
                   <Section title="Color Controls">
-                    <div className="arcos-fit-grid gap-4 [--fit:10rem]">
+                    <div className="arcrelay-fit-grid gap-4 [--fit:10rem]">
                       <ColorField
                         label="Text Color"
                         value={local.appearanceTextColor}
@@ -488,13 +488,13 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
 
               {activeTab === 'response_tuner' && (
                 <div className="space-y-6">
-                  <Section about="Response Tuner sits at the ARCOS layer. It shapes how ARCOS presents and formats responses without replacing PAI CORE, OpenClaw rules, or Fabric patterns.">
-                    <Field label="ARCOS Identity" tip="How ARCOS names and describes itself">
+                  <Section about="Response Tuner sits at the arcRelay layer. It shapes how arcRelay presents and formats responses without replacing PAI CORE, OpenClaw rules, or Fabric patterns.">
+                    <Field label="arcRelay Identity" tip="How arcRelay names and describes itself">
                       <textarea
                         value={local.responseTunerIdentity}
                         onChange={(e) => setLocal((s) => ({ ...s, responseTunerIdentity: e.target.value }))}
                         className="input-base min-h-[110px] w-full resize-y"
-                        placeholder="Describe how ARCOS should identify itself at the app layer."
+                        placeholder="Describe how arcRelay should identify itself at the app layer."
                       />
                     </Field>
                   </Section>
@@ -511,12 +511,12 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
                   </Section>
 
                   <Section>
-                    <Field label="Additional ARCOS Instructions" tip="Added to every reply ARCOS composes">
+                    <Field label="Additional arcRelay Instructions" tip="Added to every reply arcRelay composes">
                       <textarea
                         value={local.responseTunerInstructions}
                         onChange={(e) => setLocal((s) => ({ ...s, responseTunerInstructions: e.target.value }))}
                         className="input-base min-h-[140px] w-full resize-y"
-                        placeholder="Optional ARCOS-specific instructions that should apply at the response-composition layer."
+                        placeholder="Optional arcRelay-specific instructions that should apply at the response-composition layer."
                       />
                     </Field>
                   </Section>
@@ -541,7 +541,7 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
 
                   <Section title="ElevenLabs">
                     <div className="space-y-1.5 rounded-lg border border-border bg-[#0f1318] px-4 py-3 text-xs leading-5 text-text-muted">
-                      <VoiceRow name="ARCOS Playback">
+                      <VoiceRow name="arcRelay Playback">
                         <StatusMark state={voiceStatus ? (voiceReady ? 'working' : 'setup') : 'unknown'} label={voiceStatus ? (voiceReady ? 'Ready' : 'Not ready') : undefined} />
                       </VoiceRow>
                       <VoiceRow name="Legacy Voice Server">
@@ -580,7 +580,7 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
 
                     <div className="mt-4 rounded-lg border border-border bg-[#0f1318] px-4 py-3">
                       <SectionTitle title="Read Aloud Sections" about="Choose which PAI response sections ElevenLabs reads after the response is visible in Terminal." />
-                      <div className="arcos-fit-grid gap-2 [--fit:11rem]">
+                      <div className="arcrelay-fit-grid gap-2 [--fit:11rem]">
                         {PAI_VOICE_SECTIONS.map((section) => (
                           <label
                             key={section.id}
@@ -604,14 +604,14 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
                       </div>
                       {local.voiceReadSections.length === 0 && (
                         <p className="mt-3 text-[11px] leading-5 text-text-muted">
-                          If every box is unchecked, ARCOS falls back to Results + Next.
+                          If every box is unchecked, arcRelay falls back to Results + Next.
                         </p>
                       )}
                     </div>
                   </Section>
 
-                  <Section title="Budget Policy" about="ARCOS uses these limits to bias routing and to raise warnings inside Analytics when tracked spend approaches or exceeds your configured thresholds.">
-                    <div className="arcos-fit-grid gap-4 [--fit:10rem]">
+                  <Section title="Budget Policy" about="arcRelay uses these limits to bias routing and to raise warnings inside Analytics when tracked spend approaches or exceeds your configured thresholds.">
+                    <div className="arcrelay-fit-grid gap-4 [--fit:10rem]">
                       <Field label="Daily Limit ($)" tip="At this spend in a day, every request goes to the local model">
                         <input
                           type="number"
@@ -643,7 +643,7 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
                         />
                       </Field>
                     </div>
-                    <p className="mt-3 text-xs leading-5 text-text-muted">These limits are local ARCOS policy. They do not get sent to Claude.</p>
+                    <p className="mt-3 text-xs leading-5 text-text-muted">These limits are local arcRelay policy. They do not get sent to Claude.</p>
                   </Section>
                 </div>
               )}
@@ -651,7 +651,7 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
               {activeTab === 'models' && (
                 <div className="space-y-6">
                   <Section>
-                    <Field label="Active Ollama Model" tip="The local model ARCOS uses">
+                    <Field label="Active Ollama Model" tip="The local model arcRelay uses">
                       <select
                         value={availableModels.includes(local.ollamaModel) ? local.ollamaModel : ''}
                         onChange={(e) => setLocal((s) => ({ ...s, ollamaModel: e.target.value }))}
@@ -682,8 +682,8 @@ export default function SettingsPanel({ covered = false }: { covered?: boolean }
               {activeTab === 'about' && (
                 <div className="space-y-4 text-sm text-text-muted">
                   <SectionTitle
-                    title={`ARCOS v${versionHistory.currentVersion}`}
-                    about="ARCOS is the desktop control surface for PAI: the place where services, orchestration, memory, and live task sessions stay visible together."
+                    title={`arcRelay v${versionHistory.currentVersion}`}
+                    about="arcRelay is the desktop control surface for PAI: the place where services, orchestration, memory, and live task sessions stay visible together."
                   />
                   <div className="space-y-2">
                     <p className="font-medium text-text-muted uppercase tracking-wider text-xs">Version History</p>
@@ -758,7 +758,7 @@ function SectionTitle({ title, about }: { title?: string; about?: string }) {
   if (!title && !about) return null
   return (
     <div className="mb-3 flex items-center justify-between gap-2">
-      {title ? <p className="arcos-kicker">{title}</p> : <span />}
+      {title ? <p className="arcrelay-kicker">{title}</p> : <span />}
       {about && <IconButton icon={Info} label={`About ${title ?? 'this section'}`} tooltip={about} />}
     </div>
   )

@@ -227,7 +227,7 @@ type PlatformUpdates = Awaited<ReturnType<NonNullable<Window['electron']['platfo
 /** Normal: local changes. Unknown: no repository. Degraded: behind, and the branch is open twice. Failed: git failed. */
 function codingRuntime(): CodingRuntime {
   const repo: CodingRuntime = {
-    linkedWorkspacePath: '~/.openclaw/workspace', activeRepositoryPath: '~/arcOS', branch: 'feat/visual-screens', headShortSha: '128bada',
+    linkedWorkspacePath: '~/.openclaw/workspace', activeRepositoryPath: '~/arcRelay', branch: 'feat/visual-screens', headShortSha: '128bada',
     upstream: 'origin/feat/visual-screens', aheadCount: 2, behindCount: 0, worktreeCount: 1, stagedChanges: 1, unstagedChanges: 3,
     untrackedFiles: 1, conflictCount: 0, dirty: true, staleBranch: false, mergeReadiness: 'pending_local_changes', branchCollision: false,
     branchCollisionDetails: [], verificationCommands: ['npm run lint'], openClawControlUrl: null, environment: 'development', gitError: null,
@@ -236,7 +236,7 @@ function codingRuntime(): CodingRuntime {
   if (preset === 'unknown') return { ...repo, activeRepositoryPath: null, branch: null, headShortSha: null, upstream: null, aheadCount: 0, stagedChanges: 0, unstagedChanges: 0, untrackedFiles: 0, dirty: false, mergeReadiness: 'unknown', verificationCommands: [] }
   if (preset === 'failed') return { ...repo, aheadCount: 0, stagedChanges: 0, unstagedChanges: 0, untrackedFiles: 0, dirty: false, mergeReadiness: 'unknown', gitError: 'git status --porcelain=v1: fatal: not a git repository (demo)' }
   if (preset === 'degraded') {
-    return { ...repo, behindCount: 3, worktreeCount: 2, staleBranch: true, branchCollision: true, branchCollisionDetails: ['~/arcOS', '~/arcOS-review'] }
+    return { ...repo, behindCount: 3, worktreeCount: 2, staleBranch: true, branchCollision: true, branchCollisionDetails: ['~/arcRelay', '~/arcRelay-review'] }
   }
   return repo
 }
@@ -428,7 +428,7 @@ export const fakeElectron: Window['electron'] = {
       ...DISCORD_SIGNED_OUT, state: 'connected', botUserId: 'demo-bot',
       guilds: [{ id: 'g1', name: 'Demo Studio' }],
       channels: [{ id: '101', name: 'general', type: 0, guildId: 'g1' }, { id: '102', name: 'builds', type: 0, guildId: 'g1' }],
-      projectMapping: { 101: 'arcos' }, monitoredChannels: ['101'],
+      projectMapping: { 101: 'arcrelay' }, monitoredChannels: ['101'],
     })
     return { success: true }
   },

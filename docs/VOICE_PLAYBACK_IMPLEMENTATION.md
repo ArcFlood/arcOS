@@ -1,14 +1,14 @@
-# ARCOS Voice Playback Implementation
+# arcRelay Voice Playback Implementation
 
 ## Current Design
 
-ARCOS owns playback directly. It does not capture microphone input and it does not rely on AppleScript or notification side effects for sound.
+arcRelay owns playback directly. It does not capture microphone input and it does not rely on AppleScript or notification side effects for sound.
 
 Current flow:
 
 1. Terminal response completes.
-2. ARCOS extracts the `RESULTS` and `NEXT` sections from the PAI response.
-3. ARCOS sanitizes and caps the spoken text.
+2. arcRelay extracts the `RESULTS` and `NEXT` sections from the PAI response.
+3. arcRelay sanitizes and caps the spoken text.
 4. The renderer calls `window.electron.voiceSynthesize(...)`.
 5. The Electron main process calls ElevenLabs text-to-speech.
 6. The main process returns an audio data URL to the renderer.
@@ -16,7 +16,7 @@ Current flow:
 
 ## Configuration
 
-ARCOS reads ElevenLabs configuration from the existing PAI voice environment:
+arcRelay reads ElevenLabs configuration from the existing PAI voice environment:
 
 - `~/.claude/.env`
 - `~/pai/.claude/.env`
@@ -29,7 +29,7 @@ Supported keys:
 - `ELEVENLABS_VOICE_ID`
 - `ELEVENLABS_MODEL`
 
-If no model is configured, ARCOS uses `eleven_multilingual_v2`.
+If no model is configured, arcRelay uses `eleven_multilingual_v2`.
 
 ## IPC Surface
 
@@ -67,28 +67,28 @@ The response is returned to the renderer as a base64 audio data URL. The API key
 
 Settings -> Connections shows:
 
-- ARCOS playback readiness
+- arcRelay playback readiness
 - legacy voice server status, if available
 - ElevenLabs API-key configured state
 - default voice ID
 - configured ElevenLabs model
 
-The legacy voice server is not required for ARCOS playback.
+The legacy voice server is not required for arcRelay playback.
 
 ## Boundaries
 
-- ARCOS voice playback happens only after generation completes.
-- ARCOS does not call ElevenLabs during model generation.
-- ARCOS does not capture microphone input.
-- ARCOS does not expose the ElevenLabs API key to the renderer.
+- arcRelay voice playback happens only after generation completes.
+- arcRelay does not call ElevenLabs during model generation.
+- arcRelay does not capture microphone input.
+- arcRelay does not expose the ElevenLabs API key to the renderer.
 
 ## Troubleshooting
 
 If requests are logged by ElevenLabs but no sound plays:
 
 - confirm the Terminal speaker toggle is active
-- confirm Settings -> Connections shows ARCOS playback as ready
-- confirm the browser/runtime allows audio playback for the ARCOS window
+- confirm Settings -> Connections shows arcRelay playback as ready
+- confirm the browser/runtime allows audio playback for the arcRelay window
 - check the Terminal error banner for playback errors
 
 If ElevenLabs returns an error:

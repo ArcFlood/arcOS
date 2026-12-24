@@ -4,7 +4,7 @@ export function configureDiscordAutoRespond(): void {
   setAutoRespondHandler(async (message, _channelId, projectName) => {
     try {
       const systemPrompt = [
-        'You are A.R.C. (AI Reasoning Companion), a personal AI assistant embedded in the ARCOS workspace.',
+        'You are A.R.C. (AI Reasoning Companion), a personal AI assistant embedded in the arcRelay workspace.',
         `You are responding to a Discord message in the project channel: "${projectName}".`,
         'Keep your response concise and actionable. Respond in plain text (no markdown formatting).',
         'This is a lightweight channel response — be brief.',

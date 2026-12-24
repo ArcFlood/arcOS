@@ -5,7 +5,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The log is under the home folder, so use a temporary one. Set before the modules load.
 const home = vi.hoisted(() => {
-  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcos-log-`)
+  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcrelay-log-`)
   process.env.HOME = dir
   return dir
 })
@@ -95,4 +95,17 @@ describe('rotation', () => {
     expect(fileLines()).toEqual([expect.stringContaining('policy blocked')])
     expect(fs.existsSync(previous())).toBe(false)
   })
+})
+
+it('carries the log from before the rename over, with its record of blocked actions', () => {
+  fs.rmSync(getLogFilePath(), { force: true })
+  const old = path.join(path.dirname(getLogFilePath()), 'arcos.log')
+  fs.writeFileSync(old, 'old line\n')
+  fs.writeFileSync(`${old}.1`, 'older line\n')
+
+  appendLog('info', 'main', 'first line after the rename')
+
+  expect(fileLines()).toEqual(['old line', expect.stringContaining('first line after the rename')])
+  expect(fs.readFileSync(`${getLogFilePath()}.1`, 'utf8')).toBe('older line\n')
+  expect(fs.existsSync(old) || fs.existsSync(`${old}.1`)).toBe(false)
 })

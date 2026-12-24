@@ -262,7 +262,7 @@ async function getISMCSensors(projectRoot: string): Promise<HestiaSystemMetrics[
       ? 'Sensor data loaded from the local iSMC CLI backend.'
       : ismcFound
         ? `iSMC is installed but unavailable: ${lastISMCError ?? 'it returned no readings.'}`
-        : 'iSMC was not available as a built local binary or installed CLI. Build arcos/iSMC or install iSMC to enable sensor telemetry.',
+        : 'iSMC was not available as a built local binary or installed CLI. Build iSMC in the arcRelay folder or install iSMC to enable sensor telemetry.',
     temperatures: temperatureReadings,
     fans: fanReadings,
     power: powerReadings,

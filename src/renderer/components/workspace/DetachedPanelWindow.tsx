@@ -39,9 +39,9 @@ export default function DetachedPanelWindow({ panelId, moduleId }: DetachedPanel
   if (!panel) {
     return (
       <div className="flex h-screen items-center justify-center bg-background px-6 text-center text-text">
-        <div className="arcos-panel max-w-lg rounded-2xl border p-6">
-          <p className="arcos-kicker mb-2">Detached Panel</p>
-          <p className="text-sm font-semibold">This panel is no longer registered in ARCOS.</p>
+        <div className="arcrelay-panel max-w-lg rounded-2xl border p-6">
+          <p className="arcrelay-kicker mb-2">Detached Panel</p>
+          <p className="text-sm font-semibold">This panel is no longer registered in arcRelay.</p>
           <p className="mt-2 text-xs leading-5 text-text-muted">
             Close this window and use the recovery controls in the main workspace if needed.
           </p>
@@ -52,9 +52,9 @@ export default function DetachedPanelWindow({ panelId, moduleId }: DetachedPanel
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background text-text">
-      <header className="titlebar-drag arcos-toolbar flex h-14 min-h-14 items-center justify-between border-b px-4">
+      <header className="titlebar-drag arcrelay-toolbar flex h-14 min-h-14 items-center justify-between border-b px-4">
         <div className="min-w-0">
-          <p className="arcos-kicker">Detached Panel</p>
+          <p className="arcrelay-kicker">Detached Panel</p>
           <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-text">
             <h2 className="truncate">{panel.title}</h2>
             {THIS_WINDOW_ONLY.includes(panelId) && (
@@ -70,7 +70,7 @@ export default function DetachedPanelWindow({ panelId, moduleId }: DetachedPanel
           <Tooltip text="Close this window and put the module back on the grid">
             <button
               onClick={redockPanel}
-              className="arcos-action-primary rounded-md px-2.5 py-1.5 text-[11px]"
+              className="arcrelay-action-primary rounded-md px-2.5 py-1.5 text-[11px]"
             >
               Re-dock
             </button>

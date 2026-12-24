@@ -2,9 +2,9 @@
 
 ## Purpose
 
-This file defines the ARCOS-facing hook and event contract for OpenClaw.
+This file defines the arcRelay-facing hook and event contract for OpenClaw.
 
-ARCOS transparency and execution surfaces should ultimately reflect runtime-emitted facts, not inferred UI guesses.
+arcRelay transparency and execution surfaces should ultimately reflect runtime-emitted facts, not inferred UI guesses.
 
 ## Required Event Types
 

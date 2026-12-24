@@ -55,7 +55,7 @@ export interface CanonicalChainResult {
 }
 
 const LEGACY_DEFAULT_RESPONSE_TUNER_IDENTITY =
-  'ARCOS is the operating surface for PAI. It should present itself as the visible control plane coordinating the execution chain, not as a generic assistant shell.'
+  'arcRelay is the operating surface for PAI. It should present itself as the visible control plane coordinating the execution chain, not as a generic assistant shell.'
 const LEGACY_DEFAULT_RESPONSE_TUNER_STYLE =
   'Be direct, structured, and practical. Preserve the required PAI response format and keep the strongest validated upstream findings intact.'
 
@@ -76,7 +76,7 @@ function summarizeInline(text: string, max = 280): string {
 function buildResponseComposerInstruction(fabricExecuted: boolean): string {
   if (fabricExecuted) {
     return [
-      'You are in the ARCOS Response Composer stage.',
+      'You are in the arcRelay Response Composer stage.',
       'Do not perform a fresh full analysis if Fabric output is already present.',
       'Treat the Fabric output as the authoritative intermediate result for this request.',
       'Preserve the substance, priorities, and concrete findings from Fabric.',
@@ -90,7 +90,7 @@ function buildResponseComposerInstruction(fabricExecuted: boolean): string {
   }
 
   return [
-    'You are in the ARCOS Response Composer stage.',
+    'You are in the arcRelay Response Composer stage.',
     'Assemble the final answer from the available PAI core context, OpenClaw analysis, memory context, and user request.',
     'Produce the answer in the required PAI response structure.',
     'Every final response must include all required PAI sections exactly once: ANSWER, SUMMARY, ANALYSIS, ACTIONS, RESULTS, STATUS, CAPTURE, NEXT, COMPLETED.',
@@ -108,23 +108,23 @@ function buildResponseTunerSection(): string {
   const responseTunerInstructions = settings.responseTunerInstructions?.trim()
   const blocks = [
     responseTunerIdentity
-      ? `ARCOS identity:\n${responseTunerIdentity}`
+      ? `arcRelay identity:\n${responseTunerIdentity}`
       : null,
     responseTunerStyle
       ? `Response style:\n${responseTunerStyle}`
       : null,
     responseTunerInstructions
-      ? `Additional ARCOS instructions:\n${responseTunerInstructions}`
+      ? `Additional arcRelay instructions:\n${responseTunerInstructions}`
       : null,
   ].filter(Boolean)
 
   if (blocks.length === 0) {
-    return 'No ARCOS response tuner overrides are configured.'
+    return 'No arcRelay response tuner overrides are configured.'
   }
 
   return [
-    'These instructions apply at the ARCOS layer only.',
-    'They refine how ARCOS presents and composes the response without replacing PAI CORE, OpenClaw rules, or Fabric output.',
+    'These instructions apply at the arcRelay layer only.',
+    'They refine how arcRelay presents and composes the response without replacing PAI CORE, OpenClaw rules, or Fabric output.',
     '',
     ...blocks,
   ].join('\n')
@@ -225,7 +225,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     source: 'chat',
     level: 'info',
     title: 'Received user prompt',
-    detail: 'ARCOS has started the canonical execution chain for this request.',
+    detail: 'arcRelay has started the canonical execution chain for this request.',
     stage: 'user prompt',
     executionState: 'query_received',
     relatedPanels: ['chat', 'transparency'],
@@ -264,7 +264,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     title: opts.services.openClawRunning ? 'OpenClaw stage engaged' : 'OpenClaw stage degraded',
     detail: opts.services.openClawRunning
       ? 'Loading linked OpenClaw workspace context before downstream prompt shaping.'
-      : 'OpenClaw service is not running. ARCOS will still load workspace context files, but live OpenClaw orchestration is unavailable.',
+      : 'OpenClaw service is not running. arcRelay will still load workspace context files, but live OpenClaw orchestration is unavailable.',
     stage: 'OpenClaw',
     executionState: 'service_action',
     relatedPanels: ['services', 'runtime', 'transparency'],
@@ -383,7 +383,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
       : 'Fabric stage degraded',
     detail: opts.services.fabricRunning
       ? (fabricResolution.resolvedPattern
-          ? `OpenClaw suggested ${fabricPatternSuggestion ? `"${fabricPatternSuggestion}"` : `"${fabricIntentSuggestion}"`} and ARCOS resolved it to installed Fabric pattern "${fabricResolution.resolvedPattern}" via ${fabricResolution.strategy} matching.`
+          ? `OpenClaw suggested ${fabricPatternSuggestion ? `"${fabricPatternSuggestion}"` : `"${fabricIntentSuggestion}"`} and arcRelay resolved it to installed Fabric pattern "${fabricResolution.resolvedPattern}" via ${fabricResolution.strategy} matching.`
           : fabricResolution.strategy === 'unresolved'
           ? `${fabricResolution.reason} Requested pattern: ${fabricPatternSuggestion ?? 'none'}. Requested intent: ${fabricIntentSuggestion ?? 'none'}.`
           : 'Fabric is participating in the chain as a shaping checkpoint for this request. No Fabric pattern was selected.')
@@ -518,7 +518,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
         : chainPath === 'openclaw-only'
         ? 'Request path: PAI core context -> OpenClaw runtime -> Response Composer -> model.'
         : chainPath === 'degraded-fallback'
-        ? 'Request path degraded: ARCOS continued without the full intended OpenClaw/Fabric runtime path.'
+        ? 'Request path degraded: arcRelay continued without the full intended OpenClaw/Fabric runtime path.'
         : 'Request path: PAI core context -> Response Composer -> model.',
     stage: 'execution path',
     executionState: chainPath === 'degraded-fallback' ? 'degraded' : 'routing',
@@ -530,7 +530,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     source: 'chat',
     level: 'info',
     title: 'Composing final response package',
-    detail: 'ARCOS is assembling the final response package from PAI core context, OpenClaw context, memory citations, Fabric output, and the user request.',
+    detail: 'arcRelay is assembling the final response package from PAI core context, OpenClaw context, memory citations, Fabric output, and the user request.',
     stage: 'Response Composer',
     executionState: 'model_dispatch',
     relatedPanels: ['prompt_inspector', 'transparency'],
@@ -545,7 +545,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     arcPrompt,
     '',
     '## Execution Requirement',
-    'You are responding through the ARCOS canonical execution chain. Preserve the PAI operating contract across the thread.',
+    'You are responding through the arcRelay canonical execution chain. Preserve the PAI operating contract across the thread.',
   ].join('\n')
 
   const rebuiltUserPrompt = [
@@ -568,7 +568,7 @@ export async function executeCanonicalChain(opts: CanonicalChainOptions): Promis
     '### Fabric Output',
     compactFabricBlock,
     '',
-    '### ARCOS Response Tuner',
+    '### arcRelay Response Tuner',
     responseTunerSection,
     '',
     '## Response Composer Instruction',

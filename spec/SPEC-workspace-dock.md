@@ -61,7 +61,7 @@ Start              Drag right corner left     Past the left edge
   Terminal, and never changes a title, chat or detached state. A module that arrived later stays, and moves down if needed.
 - Reset, opening a saved layout and importing replace the page, so they ask first and clear its undo steps.
 - Undo has a top bar button and an Edit menu item with Option+Cmd+Z, so Cmd+Z still belongs to text fields. Settings refuses
-  a module shortcut that ARCOS already uses.
+  a module shortcut that arcRelay already uses.
 - Each title bar holds one focusable move button, made of its icon and name. Enter starts arranging. Arrows move,
   Shift+arrows resize, Enter keeps, Escape cancels. The app-wide arrow keys that move focus (`Layout.tsx:237`) pause
   meanwhile. Each result is announced to screen readers.
@@ -87,7 +87,7 @@ engine with 12 columns and fixed 23 px rows. The top bar's Undo and Tidy do not 
 **This changes stored data, so please read this part.**
 
 - New data goes under a new key, `arcos-workspace-v3`, with a version number. The old `arcos-workspace-v2` is only read,
-  never changed or deleted. Going back to an older version of ARCOS still finds the old layout.
+  never changed or deleted. Going back to an older version of arcRelay still finds the old layout.
 - Conversion runs once, for the current page, every other page and every saved layout. It converts edges, not sizes, so
   neighbours still touch: `left = round((column − 1) × 24 ÷ C)`, `right = round((column − 1 + width) × 24 ÷ C)`. Rows do the
   same over `max(32, 5 × R)` rows. Old layouts of up to 6 rows still fill the window. Those with 7 or 8 scroll slightly.
@@ -95,7 +95,7 @@ engine with 12 columns and fixed 23 px rows. The top bar's Undo and Tidy do not 
   size in the first gap. Only unknown types, and a second copy of a module allowed once per page, are left out and named.
 - Module ids, chats, titles, page names and detached state are kept.
 - Each page, layout and module converts on its own, so one damaged entry never affects the rest. Skipped ones are named.
-- If nothing can be read, ARCOS says so and saves nothing until the person picks **Try again** or **Start empty**.
+- If nothing can be read, arcRelay says so and saves nothing until the person picks **Try again** or **Start empty**.
 - Exported files become version 2. Import accepts versions 1 and 2, and refuses anything else with a reason. The app checks
   every field of an imported file. Its modules get new ids and arrive docked, and its Terminals start new chats, because
   chats are not part of the file.

@@ -11,6 +11,6 @@ it('never lets a personal colour replace a status colour', () => {
   }))
   render(<App />)
   const { style } = document.documentElement
-  for (const status of ['success', 'warning', 'danger', 'busy']) expect(style.getPropertyValue(`--arcos-${status}`)).toBe('')
-  expect(style.getPropertyValue('--arcos-accent-secondary')).toBe('#654321')
+  for (const status of ['success', 'warning', 'danger', 'busy']) expect(style.getPropertyValue(`--arcrelay-${status}`)).toBe('')
+  expect(style.getPropertyValue('--arcrelay-accent-secondary')).toBe('#654321')
 })

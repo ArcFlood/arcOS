@@ -18,7 +18,7 @@ import { archiveConversationToMemory } from '../utils/exportConversation'
 import useAppBootstrap from '../hooks/useAppBootstrap'
 import { shortcutKey } from '../utils/shortcutKey'
 
-const ARCOS_TOTAL_APP_SECONDS_KEY = 'arcos-total-app-seconds'
+const ARCRELAY_TOTAL_APP_SECONDS_KEY = 'arcos-total-app-seconds'
 
 function matchesModuleShortcut(event: KeyboardEvent, shortcutId?: string): boolean {
   if (!shortcutId || shortcutId === 'none') return false
@@ -97,9 +97,9 @@ function focusNearestElement(direction: 'up' | 'down' | 'left' | 'right'): boole
 }
 
 function addAppTime(seconds: number) {
-  const current = Number.parseInt(localStorage.getItem(ARCOS_TOTAL_APP_SECONDS_KEY) ?? '0', 10)
+  const current = Number.parseInt(localStorage.getItem(ARCRELAY_TOTAL_APP_SECONDS_KEY) ?? '0', 10)
   const next = Number.isFinite(current) ? current + seconds : seconds
-  localStorage.setItem(ARCOS_TOTAL_APP_SECONDS_KEY, String(next))
+  localStorage.setItem(ARCRELAY_TOTAL_APP_SECONDS_KEY, String(next))
 }
 
 export default function Layout() {
@@ -327,13 +327,13 @@ export default function Layout() {
               return
             }
             setModuleConversation(entry.moduleId, null)
-            // ARCOS is quitting either way. A refused delete keeps the chat in history but must not reopen it.
+            // arcRelay is quitting either way. A refused delete keeps the chat in history but must not reopen it.
             if (!(await deleteConversation(entry.conversation.id)).success) closeConversation(entry.conversation.id)
           }
         } else if (action === 'discard') {
           for (const entry of terminalSessions) {
             setModuleConversation(entry.moduleId, null)
-            // ARCOS is quitting either way. A refused delete keeps the chat in history but must not reopen it.
+            // arcRelay is quitting either way. A refused delete keeps the chat in history but must not reopen it.
             if (!(await deleteConversation(entry.conversation.id)).success) closeConversation(entry.conversation.id)
           }
         }

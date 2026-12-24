@@ -1,5 +1,5 @@
 /**
- * discordGateway.ts — Discord REST API client for ARCOS.
+ * discordGateway.ts — Discord REST API client for arcRelay.
  *
  * Uses the Discord REST API (not discord.js) to:
  *   - List guilds and channels

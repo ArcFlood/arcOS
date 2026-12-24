@@ -65,7 +65,7 @@ it('does not guess about a service it does not know', async () => {
   expect(await getServiceStatus('nonsense')).toMatchObject({ running: null })
 })
 
-it('stops the command ARCOS starts, and says so only once it is gone', async () => {
+it('stops the command arcRelay starts, and says so only once it is gone', async () => {
   let running = true
   command.mockImplementation(async (name, args) => {
     if (name === 'pkill' && new RegExp(args[1]).test('/app/memory-service/.venv/bin/python /app/memory-service/.venv/bin/arc-serve')) running = false

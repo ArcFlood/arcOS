@@ -29,7 +29,7 @@ const DEFAULT_SETTINGS: AppSettings = {
 interface SettingsStore {
   settings: AppSettings
   settingsPanelOpen: boolean
-  /** null until ARCOS has looked */
+  /** null until arcRelay has looked */
   hasApiKey: boolean | null
   checkApiKey: () => Promise<void>
   setApiKey: (key: string) => Promise<boolean>   // write-only — never stored in renderer state
@@ -128,7 +128,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       console.error('[SettingsStore] DB load failed:', e)
     }
     // Outside the try, so a broken settings blob does not leave the key unchecked.
-    // A failed check leaves the key Not checked yet, because ARCOS does not know.
+    // A failed check leaves the key Not checked yet, because arcRelay does not know.
     await get().checkApiKey().catch((error) => console.error('[SettingsStore] API key check failed:', error))
   },
 

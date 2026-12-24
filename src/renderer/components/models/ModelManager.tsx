@@ -236,7 +236,7 @@ function InstalledModelCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             {selected && (
-              <Tooltip text="In use: the local model ARCOS chats with">
+              <Tooltip text="In use: the local model arcRelay chats with">
                 <span role="img" tabIndex={0} aria-label="In use" className="inline-flex rounded text-success">
                   <CircleCheck size={14} aria-hidden />
                 </span>

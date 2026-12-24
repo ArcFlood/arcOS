@@ -20,7 +20,7 @@ export default function IconButton({ icon: Icon, label, tooltip, disabledReason,
         aria-label={label}
         aria-disabled={disabledReason ? true : undefined}
         onClick={disabledReason ? undefined : onClick}
-        className={`arcos-action inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${disabledReason ? 'cursor-not-allowed opacity-50' : ''} ${className}`}
+        className={`arcrelay-action inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${disabledReason ? 'cursor-not-allowed opacity-50' : ''} ${className}`}
       >
         <Icon size={14} aria-hidden />
       </button>

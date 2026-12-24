@@ -36,7 +36,7 @@ One folder, `src/renderer/components/visual/`, holds every shared part. Nothing 
 A value kept after a failed refresh also gets a small clock and its age.
 
 Status colours get their own tokens, which personal colours never overwrite. Today the person's secondary accent colour
-replaces `--arcos-warning` (`App.tsx:24`), and model tiers reuse the success and warning colours. Both stop.
+replaces `--arcrelay-warning` (`App.tsx:24`), and model tiers reuse the success and warning colours. Both stop.
 
 ### Escape
 
@@ -51,7 +51,7 @@ Without these, a visual would be wrong. Each gets a failing test before the fix.
 |---|---|
 | A service that was never checked looks stopped | Record when it was last checked. No time means `unknown` |
 | A check that times out or cannot run is reported as "not running" | Main returns running, not running or could not check, with the reason. "Could not check" becomes `unknown` |
-| A refused or failed stop is shown as stopped, and main reports success even when nothing stopped | Check again after a stop. Show `off` only if that check finds it stopped. Main looks for the command ARCOS really starts |
+| A refused or failed stop is shown as stopped, and main reports success even when nothing stopped | Check again after a stop. Show `off` only if that check finds it stopped. Main looks for the command arcRelay really starts |
 | A start error disappears at the next 30 s poll | Keep it until the service is seen running or is started again |
 | Starting, stopping and checking look the same, so marks would blink every 30 s | Separate them. A routine check keeps the last mark |
 | A failed model list looks like "no models" | Keep "list failed" apart from "none installed" |

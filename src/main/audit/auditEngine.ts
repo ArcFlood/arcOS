@@ -72,7 +72,9 @@ async function probeUrl(url: string, timeoutMs = 2500): Promise<boolean> {
 
 async function checkWorkspaceIntegrity(): Promise<AuditCheckResult> {
   const workspacePath = path.join(os.homedir(), '.openclaw', 'workspace')
-  const required = ['AGENTS.md', 'BOOTSTRAP.md', 'SOUL.md', 'IDENTITY.md', 'USER.md', 'TOOLS.md', 'ARCOS_RUNTIME.md', 'HOOKS.md']
+  // Workspaces set up before the rename have ARCOS_RUNTIME.md.
+  const runtimeFile = fs.existsSync(path.join(workspacePath, 'ARCOS_RUNTIME.md')) ? 'ARCOS_RUNTIME.md' : 'ARCRELAY_RUNTIME.md'
+  const required = ['AGENTS.md', 'BOOTSTRAP.md', 'SOUL.md', 'IDENTITY.md', 'USER.md', 'TOOLS.md', runtimeFile, 'HOOKS.md']
   const missing: string[] = []
   const present: string[] = []
 
@@ -113,11 +115,13 @@ async function checkServiceHealth(): Promise<AuditCheckResult> {
 }
 
 async function checkChainQuality(): Promise<AuditCheckResult> {
-  // Look for CHAIN_VALIDATION_LATEST.md in arcos docs
+  // Look for CHAIN_VALIDATION_LATEST.md in the repository's docs. Clones made before the rename are in a folder named arcos.
   const candidates = [
-    path.join(os.homedir(), 'AI Project', 'arcos', 'docs', 'CHAIN_VALIDATION_LATEST.md'),
-    path.join(os.homedir(), 'arcos', 'docs', 'CHAIN_VALIDATION_LATEST.md'),
-  ]
+    path.join(os.homedir(), 'AI Project', 'arcrelay'),
+    path.join(os.homedir(), 'arcrelay'),
+    path.join(os.homedir(), 'AI Project', 'arcos'),
+    path.join(os.homedir(), 'arcos'),
+  ].map((repo) => path.join(repo, 'docs', 'CHAIN_VALIDATION_LATEST.md'))
 
   for (const p of candidates) {
     if (fs.existsSync(p)) {

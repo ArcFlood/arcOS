@@ -69,7 +69,7 @@ export const usePluginStore = create<PluginState>((set, get) => ({
         source: 'tool',
         level: 'warn',
         title: `Deactivated plugin ${active.name}`,
-        detail: 'Plugin override removed from the active ARCOS prompt stack.',
+        detail: 'Plugin override removed from the active arcRelay prompt stack.',
         relatedPanels: ['tools', 'prompt_inspector'],
         entityLabel: active.id,
       })

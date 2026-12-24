@@ -14,7 +14,7 @@ it('shows the recovery screen instead of the grid while the saved pages cannot b
   const open = () => {}
   const { container } = render(<><WorkspaceTopBar onOpenSettings={open} /><WorkspaceShell onOpenHistory={open} onOpenMemory={open} onOpenLog={open} onOpenSettings={open} /></>)
   expect(screen.getByRole('alert').textContent).toContain('could not read your saved pages')
-  expect(container.querySelector('[data-arcos-grid-shell]')).toBeNull()
+  expect(container.querySelector('[data-arcrelay-grid-shell]')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Start empty' }))
   expect(screen.queryByRole('alert')).toBeNull()
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add' }))
@@ -39,7 +39,7 @@ describe('adding on empty space', () => {
   // 24 columns by 32 rows of 10 px each.
   beforeEach(() => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const size = (this as HTMLElement).dataset.arcosGridShell ? { width: 240, height: 320 } : { width: 0, height: 0 }
+      const size = (this as HTMLElement).dataset.arcrelayGridShell ? { width: 240, height: 320 } : { width: 0, height: 0 }
       return { left: 0, top: 0, x: 0, y: 0, right: size.width, bottom: size.height, ...size, toJSON: () => ({}) }
     })
   })
@@ -49,7 +49,7 @@ describe('adding on empty space', () => {
     useWorkspaceStore.setState({ unreadable: null, layout: { modules: [{ id: 'a', panelId: 'tools', x: 0, y: 0, w: 6, h: 11 }] } })
     const open = () => {}
     const { container } = render(<WorkspaceShell onOpenHistory={open} onOpenMemory={open} onOpenLog={open} onOpenSettings={open} />)
-    return container.querySelector('[data-arcos-grid-shell]')!
+    return container.querySelector('[data-arcrelay-grid-shell]')!
   }
   const plus = () => screen.queryByRole('button', { name: 'Add a module here' })
 

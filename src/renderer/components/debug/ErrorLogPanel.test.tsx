@@ -61,7 +61,7 @@ it('asks before Clear empties the log file, and does nothing when the person say
 it('names its icon buttons, and puts the log file path in a tooltip, not a title', async () => {
   await open()
   const file = screen.getByRole('button', { name: 'Open log file' })
-  expect(file.getAttribute('aria-description')).toMatch(/arcos\.log/)
+  expect(file.getAttribute('aria-description')).toMatch(/arcrelay\.log/)
   expect(screen.getByRole('button', { name: /copy/i })).toBeTruthy()
   expect(document.querySelector('[title]')).toBeNull()
 })

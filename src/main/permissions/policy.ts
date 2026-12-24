@@ -90,9 +90,9 @@ function confirmLooserPolicy(current: PermissionPolicy, requested: PermissionPol
     buttons: [`Keep ${POLICY_LABELS[current]}`, `Change to ${POLICY_LABELS[requested]}`],
     defaultId: 0,
     cancelId: 0,
-    title: 'ARCOS Permission Policy',
+    title: 'arcRelay Permission Policy',
     message: `Change the permission policy from ${POLICY_LABELS[current]} to ${POLICY_LABELS[requested]}?`,
-    detail: 'This lets ARCOS do more without asking you. If you did not just change this setting, keep the current policy.',
+    detail: 'This lets arcRelay do more without asking you. If you did not just change this setting, keep the current policy.',
   }
   const mainWindow = getMainWindow()
   const result = mainWindow ? dialog.showMessageBoxSync(mainWindow, options) : dialog.showMessageBoxSync(options)
@@ -213,22 +213,22 @@ function requestPermissionApproval(
   const mainWindow = getMainWindow()
   const options: Electron.MessageBoxSyncOptions = {
     type: 'warning',
-    buttons: [untilQuit ? 'Allow Until ARCOS Quits' : 'Allow Once', 'Deny'],
+    buttons: [untilQuit ? 'Allow Until arcRelay Quits' : 'Allow Once', 'Deny'],
     defaultId: 1,
     cancelId: 1,
-    title: 'ARCOS Permission Approval',
-    message: `Allow ARCOS to ${action}?`,
+    title: 'arcRelay Permission Approval',
+    message: `Allow arcRelay to ${action}?`,
     detail: [
       `Active policy: ${policy}`,
       `Required policy: ${requiredPolicy}`,
       targetPath ? `Target: ${targetPath}` : null,
-      untilQuit ? 'Either answer lasts until ARCOS quits or the permission policy changes.' : null,
+      untilQuit ? 'Either answer lasts until arcRelay quits or the permission policy changes.' : null,
       content !== undefined ? `\nExactly this will be used:\n${visibleText(content)}` : null,
     ].filter(Boolean).join('\n'),
   }
   const result = mainWindow ? dialog.showMessageBoxSync(mainWindow, options) : dialog.showMessageBoxSync(options)
   const approved = result === 0
-  const reason = approved ? `User approved this action ${untilQuit ? 'until ARCOS quits' : 'once'}.` : 'User denied this action.'
+  const reason = approved ? `User approved this action ${untilQuit ? 'until arcRelay quits' : 'once'}.` : 'User denied this action.'
   const digest = content !== undefined ? ` Content sha256: ${createHash('sha256').update(content).digest('hex')}` : ''
   if (approved) appendLog('info', 'main', `${reason} Action: ${action}${digest}`, targetPath, 'trust_gate')
   notifyPermissionEvent({
@@ -272,12 +272,12 @@ function checkApprovedRoots(action: string, targetPath: string, policy: Permissi
   return allowed ? null : permissionDenied(`${action} outside approved workspace roots`, policy, 'unrestricted', `Path is outside approved workspace roots: ${resolved}`, targetPath)
 }
 
-/** For records ARCOS keeps by itself on every message. Read Only keeps them off disk without logging a refusal for each one. */
+/** For records arcRelay keeps by itself on every message. Read Only keeps them off disk without logging a refusal for each one. */
 export function allowsAutomaticRecords(): boolean {
   return getPermissionPolicy() !== 'readonly'
 }
 
-/** For records ARCOS saves by itself after each reply, at a path it built. Like workspace-only, ask mode does not prompt. */
+/** For records arcRelay saves by itself after each reply, at a path it built. Like workspace-only, ask mode does not prompt. */
 export function enforceAutomaticWritePermission(action: string, targetPath: string): PermissionDeniedResult | null {
   const policy = getPermissionPolicy()
   return policy === 'ask' ? checkApprovedRoots(action, targetPath, policy) : enforceWritePermission(action, targetPath)
@@ -290,7 +290,7 @@ export function forgetRunAnswers(): void {
   runAnswers.clear()
 }
 
-/** For steps that run on most chat messages. Ask mode prompts once for each action and keeps the answer until ARCOS quits. */
+/** For steps that run on most chat messages. Ask mode prompts once for each action and keeps the answer until arcRelay quits. */
 export function enforceRunPermission(action: string): PermissionDeniedResult | null {
   const policy = getPermissionPolicy()
   if (policy !== 'ask') return enforceExecutePermission(action)
@@ -298,7 +298,7 @@ export function enforceRunPermission(action: string): PermissionDeniedResult | n
   runAnswers.set(action, approved)
   return approved
     ? null
-    : permissionDenied(action, policy, 'workspace-only', `User denied this action: ${action}. ARCOS asks again after it restarts or the permission policy changes.`)
+    : permissionDenied(action, policy, 'workspace-only', `User denied this action: ${action}. arcRelay asks again after it restarts or the permission policy changes.`)
 }
 
 /**

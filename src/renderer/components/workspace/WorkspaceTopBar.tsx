@@ -91,9 +91,9 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
   }, [openMenu])
 
   return (
-    <header className="titlebar-drag arcos-toolbar flex h-14 min-h-14 items-center justify-between border-b px-4">
+    <header className="titlebar-drag arcrelay-toolbar flex h-14 min-h-14 items-center justify-between border-b px-4">
       <Tooltip text="Personal AI Infrastructure">
-        <h1 tabIndex={0} className="shrink-0 rounded text-sm font-semibold text-text">ARCOS</h1>
+        <h1 tabIndex={0} className="shrink-0 rounded text-sm font-semibold text-text">arcRelay</h1>
       </Tooltip>
 
       <div className="flex min-w-0 flex-1 justify-center px-3">
@@ -134,7 +134,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
               const text = arrangeModules(tidied) ? 'Closed gaps' : 'Layout changed in another window'
               setResult((previous) => reannounce(previous, text))
             } : undefined}
-            className={`arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors ${canTidy ? '' : 'cursor-not-allowed opacity-50'}`}
+            className={`arcrelay-action rounded-md px-3 py-1.5 text-[11px] transition-colors ${canTidy ? '' : 'cursor-not-allowed opacity-50'}`}
           >
             Tidy
           </button>
@@ -151,7 +151,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
         <MenuButton label={`Pages: ${activePage?.label ?? 'Page 1'}`} open={openMenu === 'pages'} onClick={() => toggleMenu('pages')}>
           <MenuItem
             label="New Page"
-            description="Create another grid layer for separate ARCOS work."
+            description="Create another grid layer for separate arcRelay work."
             onClick={() => {
               createPage()
               closeMenu()
@@ -225,7 +225,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
           />
           <MenuItem
             label="Export Current Layout"
-            description="Save the current grid layout as a portable ARCOS file"
+            description="Save the current grid layout as a portable arcRelay file"
             onClick={() => {
               void exportCurrentLayout()
               closeMenu()
@@ -233,7 +233,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
           />
           <MenuItem
             label="Import Layout"
-            description="Open an ARCOS layout file on this page and keep it in saved layouts"
+            description="Open an arcRelay layout file on this page and keep it in saved layouts"
             onClick={() => {
               void confirmImportLayout()
               closeMenu()
@@ -312,7 +312,7 @@ export default function WorkspaceTopBar({ onOpenSettings }: WorkspaceTopBarProps
           />
           <MenuItem
             label="Settings"
-            description="Open ARCOS appearance and runtime settings"
+            description="Open arcRelay appearance and runtime settings"
             onClick={() => {
               onOpenSettings()
               closeMenu()
@@ -344,7 +344,7 @@ function MenuButton({
       {...data}
       onClick={onClick}
       aria-expanded={open}
-      className="arcos-action rounded-md px-3 py-1.5 text-[11px] transition-colors"
+      className="arcrelay-action rounded-md px-3 py-1.5 text-[11px] transition-colors"
     >
       {label}
     </button>
@@ -391,7 +391,7 @@ function MenuDivider() {
 
 function MiniAction({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider">
+    <button onClick={onClick} className="arcrelay-action rounded px-2 py-1 text-[10px] uppercase tracking-wider">
       {label}
     </button>
   )
@@ -424,17 +424,17 @@ function NameForm({
         onChange={(event) => setValue(event.target.value)}
         aria-label={label}
         placeholder={label}
-        className="arcos-input w-full rounded-md px-2 py-1.5 text-xs"
+        className="arcrelay-input w-full rounded-md px-2 py-1.5 text-xs"
       />
       <div className="mt-2 flex gap-2">
         <button
           type="submit"
           disabled={!value.trim()}
-          className="arcos-action-primary rounded px-2 py-1 text-[10px] uppercase tracking-wider disabled:opacity-50"
+          className="arcrelay-action-primary rounded px-2 py-1 text-[10px] uppercase tracking-wider disabled:opacity-50"
         >
           Save
         </button>
-        <button type="button" onClick={onCancel} className="arcos-action rounded px-2 py-1 text-[10px] uppercase tracking-wider">
+        <button type="button" onClick={onCancel} className="arcrelay-action rounded px-2 py-1 text-[10px] uppercase tracking-wider">
           Cancel
         </button>
       </div>

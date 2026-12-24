@@ -289,7 +289,7 @@ describe('importing a layout file', () => {
   it('refuses a file that holds nothing, saying it is not a layout file', async () => {
     Object.assign(window.electron, { layoutImport: async () => ({ success: true, payload: null }) })
     expect(await store().importLayout(() => true)).toBe(false)
-    expect(store().notices).toEqual([{ level: 'error', text: 'Layout "Imported Layout" could not be read: This is not an ARCOS layout file.' }])
+    expect(store().notices).toEqual([{ level: 'error', text: 'Layout "Imported Layout" could not be read: This is not an arcRelay layout file.' }])
   })
 
   it('gives imported modules new ids and new chats for Terminals, so nothing is shared with the page it came from', async () => {

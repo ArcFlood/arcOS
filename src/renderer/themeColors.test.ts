@@ -13,10 +13,10 @@ it.each(Object.keys(config.theme!.extend!.colors!))('%s works with opacity and u
   const content = [{ raw: `bg-${name}/10` }]
   const { css } = await postcss([tailwindcss({ ...config, content })]).process('@tailwind utilities', { from: undefined })
   expect(css).toContain('calc(0.1 * 100%)')
-  expect(indexCss).toContain(`${css.match(/var\((--arcos-[\w-]+)\)/)?.[1]}:`)
+  expect(indexCss).toContain(`${css.match(/var\((--arcrelay-[\w-]+)\)/)?.[1]}:`)
 })
 
-const cssVariables = (css: string) => Object.fromEntries([...css.matchAll(/--arcos-([\w-]+):\s*(#[\da-f]{6})/g)].map((match) => [match[1], match[2]]))
+const cssVariables = (css: string) => Object.fromEntries([...css.matchAll(/--arcrelay-([\w-]+):\s*(#[\da-f]{6})/g)].map((match) => [match[1], match[2]]))
 const rootRules = [...indexCss.matchAll(/:root(?:\[data-theme='([\w-]+)'\])? \{([^}]*)\}/g)]
 const base = cssVariables(rootRules[0][2])
 const themes = rootRules.map(([, name = 'default', css]) => ({ name, colors: { ...base, ...cssVariables(css) } as Record<string, string> }))

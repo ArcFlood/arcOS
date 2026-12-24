@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 
 const setApplicationMenu = vi.hoisted(() => vi.fn())
 vi.mock('electron', () => ({
-  app: { name: 'ARCOS' },
+  app: { name: 'arcRelay' },
   Menu: { buildFromTemplate: (template: unknown) => template, setApplicationMenu },
   nativeImage: {},
   shell: {},

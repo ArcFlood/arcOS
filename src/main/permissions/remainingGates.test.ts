@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Hook and routing records go under the home folder, so use a temporary one. Set before the modules load.
 const home = vi.hoisted(() => {
-  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcos-remaining-`)
+  const dir = process.getBuiltinModule('fs').mkdtempSync(`${process.getBuiltinModule('os').tmpdir()}/arcrelay-remaining-`)
   process.env.HOME = dir
   return dir
 })
@@ -87,7 +87,7 @@ const actions = [
   { name: 'db:spending:clear', run: () => call('db:spending:clear'), done: () => db.clearSpending.mock.calls.length },
   {
     name: 'discord:save-config',
-    run: () => call('discord:save-config', { projectMapping: { [channel]: 'arcos' }, monitoredChannels: [channel], autoRespond: true }),
+    run: () => call('discord:save-config', { projectMapping: { [channel]: 'arcrelay' }, monitoredChannels: [channel], autoRespond: true }),
     done: () => discord.setProjectMapping.mock.calls.length + discord.setMonitoredChannels.mock.calls.length + discord.setAutoRespond.mock.calls.length,
     times: 3,
   },
@@ -142,11 +142,11 @@ describe('the ask-mode dialog shows exactly what the action will use (C12)', () 
   })
 
   it('discord:save-config shows every setting it then saves', async () => {
-    await call('discord:save-config', { projectMapping: { [channel]: 'arcos' }, monitoredChannels: [channel], autoRespond: true })
+    await call('discord:save-config', { projectMapping: { [channel]: 'arcrelay' }, monitoredChannels: [channel], autoRespond: true })
     expect(JSON.parse(dialogDetail().split('Exactly this will be used:\n')[1])).toEqual({
       autoRespond: true,
       monitoredChannels: [channel],
-      projectMapping: { [channel]: 'arcos' },
+      projectMapping: { [channel]: 'arcrelay' },
     })
     expect(discord.setAutoRespond).toHaveBeenCalledWith(true)
   })

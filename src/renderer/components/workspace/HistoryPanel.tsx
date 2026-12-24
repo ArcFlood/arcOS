@@ -86,7 +86,7 @@ export default function HistoryPanel() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="arcos-panel-head flex flex-wrap items-center gap-1 border-b border-border px-3 py-1.5">
+      <div className="arcrelay-panel-head flex flex-wrap items-center gap-1 border-b border-border px-3 py-1.5">
         {TABS.map(({ id, label, tooltip, icon }) => (
           <IconButton
             key={id}
@@ -95,7 +95,7 @@ export default function HistoryPanel() {
             tooltip={tooltip}
             aria-pressed={activeTab === id}
             onClick={() => setActiveTab(id)}
-            className={activeTab === id ? 'arcos-tab-active text-text' : 'text-text-muted'}
+            className={activeTab === id ? 'arcrelay-tab-active text-text' : 'text-text-muted'}
           />
         ))}
         <span className="ml-auto">
@@ -114,7 +114,7 @@ export default function HistoryPanel() {
                   aria-label="Routing log date"
                   value={selectedRoutingDate}
                   onChange={(event) => loadRoutingDate(event.target.value)}
-                  className="arcos-input rounded-md px-2 py-1 text-xs"
+                  className="arcrelay-input rounded-md px-2 py-1 text-xs"
                 >
                   {routingDates.map((date) => (
                     <option key={date} value={date}>{date}</option>
@@ -187,7 +187,7 @@ function FileBrowser({ item, list, selected, file, onOpen }: {
 function RoutingEntryCard({ entry }: { entry: RoutingEntry }) {
   const reason = [entry.reason.replace(/\.$/, ''), entry.estimatedCost !== undefined && `Estimated cost: $${entry.estimatedCost}`].filter(Boolean).join('. ')
   return (
-    <div className="arcos-subpanel min-w-0 rounded-lg px-2.5 py-2 text-xs">
+    <div className="arcrelay-subpanel min-w-0 rounded-lg px-2.5 py-2 text-xs">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <Tooltip text={reason}>
           <span tabIndex={0} className="rounded font-medium text-text">{entry.chosenTier}</span>
